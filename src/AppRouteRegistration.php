@@ -61,6 +61,22 @@ trait AppRouteRegistration
             $actor = $this->requireAuth();
             $this->respondJson(['sent' => $this->friendService->requestFromGame($actor, (string) $m[1])]);
         });
+        $r->map('GET', '#^/trades$#', function (): void {
+            $this->renderTrades();
+        });
+        $r->map('GET', '#^/api/v1/trades/items/([0-9]+)$#', function (array $m): void {
+            $actor = $this->requireAuth();
+            $this->respondJson(['items' => $this->itemTradeService->friendItems($actor, (int) $m[1])]);
+        });
+        $r->map('POST', '#^/api/v1/trades$#', function (): void {
+            $actor = $this->requireAuth();
+            $in = $this->jsonInput();
+            $this->respondJson($this->itemTradeService->offer($actor, (int) ($in['to'] ?? 0), (array) ($in['give'] ?? []), (array) ($in['get'] ?? [])), 201);
+        });
+        $r->map('POST', '#^/api/v1/trades/([0-9]+)/(accept|decline|cancel)$#', function (array $m): void {
+            $actor = $this->requireAuth();
+            $this->respondJson($this->itemTradeService->decide($actor, (int) $m[1], (string) $m[2]));
+        });
         $r->map('GET', '#^/moderation$#', function (): void {
             $this->renderModeration();
         });
@@ -453,7 +469,7 @@ trait AppRouteRegistration
 
         $r->map('GET', '#^/([a-z0-9-]+)$#', function (array $m): ?bool {
             $seg = $m[1];
-            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile', 'shop', 'pay', 'watch', 'friends', 'rating', 'moderation', 'boards'];
+            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile', 'shop', 'pay', 'watch', 'friends', 'rating', 'moderation', 'boards', 'trades'];
             if (in_array($seg, $reservedSingle, true)) {
                 return false;
             }

@@ -520,3 +520,18 @@ CREATE TABLE IF NOT EXISTS login_streaks (
 ALTER TABLE game_board_templates ADD COLUMN IF NOT EXISTS review_status VARCHAR(10) NOT NULL DEFAULT 'none';
 ALTER TABLE game_board_templates ADD COLUMN IF NOT EXISTS review_note VARCHAR(500);
 ALTER TABLE game_board_templates ADD COLUMN IF NOT EXISTS is_player_board BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Обмен косметикой между друзьями: только вещь на вещь, без денег.
+CREATE TABLE IF NOT EXISTS item_trades (
+  id BIGSERIAL PRIMARY KEY,
+  from_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  give JSONB NOT NULL,
+  get JSONB NOT NULL,
+  status VARCHAR(10) NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'accepted', 'declined', 'cancelled', 'failed')),
+  note VARCHAR(200),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  decided_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_item_trades_to ON item_trades (to_id, status);
+CREATE INDEX IF NOT EXISTS idx_item_trades_from ON item_trades (from_id, created_at);

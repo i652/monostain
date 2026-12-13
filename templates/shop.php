@@ -11,6 +11,7 @@ ob_start();
     <div class="ms-topbar">
       <h1 class="ms-topbar__title">Магазин</h1>
       <span class="muted small">Только оформление: покупки не влияют на исход партии.</span>
+      <a class="ms-btn ms-btn--sm ms-btn--ghost" href="/trades">Обмен с друзьями</a>
     </div>
     <?php if (!empty($shop['test_mode'])): ?>
       <div class="ms-banner" role="note">Тестовый режим: оплата эмулируется, деньги не списываются.</div>
