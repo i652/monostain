@@ -11,6 +11,37 @@ final class Bot
 {
     private const RESERVE = 150;
 
+    /** Уровни сложности: лёгкий держит большой запас и не торгует, сильный рискует и перебивает чужие группы. */
+    public const LEVELS = ['easy' => 'Лёгкие', 'normal' => 'Обычные', 'hard' => 'Сильные'];
+
+    public static function level(array $s, int $pi): string
+    {
+        if (!($s['players'][$pi]['bot'] ?? false)) {
+            return 'normal'; // автоход за человека — всегда обычный
+        }
+        $l = (string) ($s['players'][$pi]['bot_level'] ?? $s['rules']['bot_level'] ?? 'normal');
+        return isset(self::LEVELS[$l]) ? $l : 'normal';
+    }
+
+    private static function reserve(array $s, int $pi): int
+    {
+        return ['easy' => 400, 'normal' => self::RESERVE, 'hard' => 110][self::level($s, $pi)];
+    }
+
+    /** Покупка клетки закрыла бы группу сопернику — сильный бот её перехватывает. */
+    public static function blocksOpponent(array $s, int $pi, int $pos): bool
+    {
+        foreach ($s['players'] as $oi => $o) {
+            if ($oi === $pi || $o['out'] || (($o['team'] ?? null) !== null && ($o['team'] ?? null) === ($s['players'][$pi]['team'] ?? null))) {
+                continue;
+            }
+            if (self::completesGroup($s, $oi, $pos)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static function decide(array $s, int $pi): array
     {
         $p = $s['players'][$pi];
@@ -18,6 +49,16 @@ final class Bot
         switch ($s['phase']) {
             case 'roll':
                 if ($p['jail'] > 0) {
+                    // Сильный бот в поздней игре сидит в тюрьме: там не платят чужую аренду.
+                    if (self::level($s, $pi) === 'hard' && $s['round'] > 15) {
+                        $danger = 0;
+                        foreach ($s['props'] as $prop) {
+                            $danger += $prop['owner'] !== $pi ? (int) $prop['houses'] : 0;
+                        }
+                        if ($danger >= 6) {
+                            return ['action' => 'roll'];
+                        }
+                    }
                     if ($p['jail_cards'] > 0) {
                         return ['action' => 'use_jail_card'];
                     }
@@ -27,12 +68,16 @@ final class Bot
                 }
                 return ['action' => 'roll'];
             case 'branch':
+                if (self::level($s, $pi) === 'easy') {
+                    return ['action' => 'choose_path', 'to' => (int) $s['pending']['options'][0]['to']];
+                }
                 return ['action' => 'choose_path', 'to' => self::bestPath($s, $pi)];
             case 'buy':
                 $pos = (int) $s['pending']['pos'];
                 $price = $s['board']['cells'][$pos]['price'];
-                $wantsGroup = self::completesGroup($s, $pi, $pos);
-                if ($p['cash'] >= $price && ($p['cash'] - $price >= self::RESERVE || $wantsGroup)) {
+                $wantsGroup = self::completesGroup($s, $pi, $pos)
+                    || (self::level($s, $pi) === 'hard' && self::blocksOpponent($s, $pi, $pos));
+                if ($p['cash'] >= $price && ($p['cash'] - $price >= self::reserve($s, $pi) || $wantsGroup)) {
                     return ['action' => 'buy'];
                 }
                 return ['action' => 'decline'];
@@ -60,6 +105,12 @@ final class Bot
                 $build = self::buildTarget($s, $pi, $e);
                 if ($build !== null) {
                     return ['action' => 'build', 'pos' => $build];
+                }
+                if (self::level($s, $pi) === 'hard' && ($s['rules']['build'] ?? true) !== false) {
+                    $m = self::mortgageForHouses($s, $pi, $e);
+                    if ($m !== null) {
+                        return ['action' => 'mortgage', 'pos' => $m];
+                    }
                 }
                 foreach ($s['props'] as $pos => $prop) {
                     if ($prop['owner'] === $pi && $prop['mortgaged']
@@ -134,8 +185,8 @@ final class Bot
     public static function tradeMove(array $s, int $pi): ?array
     {
         $p = $s['players'][$pi];
-        if (!$p['bot']) {
-            return null; // за людей по таймеру не торгуем
+        if (!$p['bot'] || self::level($s, $pi) === 'easy') {
+            return null; // за людей по таймеру не торгуем; лёгкие боты не торгуют
         }
         foreach ($s['trades'] as $id => $t) {
             if ($t['status'] === 'open' && $t['from'] === $pi) {
@@ -276,6 +327,39 @@ final class Bot
         return true;
     }
 
+    /**
+     * Сильный бот: есть собранная группа, где меньше трёх домов, а денег на дом не хватает —
+     * закладывает одиночную улицу (не из своей группы, без домов), если после этого хватит на дом.
+     */
+    private static function mortgageForHouses(array $s, int $pi, Engine $e): ?int
+    {
+        $cash = $s['players'][$pi]['cash'];
+        $need = null;
+        foreach ($s['props'] as $pos => $prop) {
+            $cell = $s['board']['cells'][$pos];
+            if ($prop['owner'] === $pi && $cell['type'] === 'property' && !$prop['mortgaged'] && $prop['houses'] < 3
+                && $e->ownsGroup($pi, (int) $cell['group'])) {
+                $need = $need === null ? (int) $cell['house'] : min($need, (int) $cell['house']);
+            }
+        }
+        if ($need === null || $cash - $need >= self::reserve($s, $pi) * 2) {
+            return null;
+        }
+        foreach ($s['props'] as $pos => $prop) {
+            $cell = $s['board']['cells'][$pos];
+            if ($prop['owner'] !== $pi || $prop['mortgaged'] || $prop['houses'] > 0) {
+                continue;
+            }
+            if ($cell['type'] === 'property' && $e->ownsGroup($pi, (int) $cell['group'])) {
+                continue;
+            }
+            if ($cash + intdiv((int) $cell['price'], 2) - $need >= self::reserve($s, $pi) * 2) {
+                return (int) $pos;
+            }
+        }
+        return null;
+    }
+
     private static function buildTarget(array $s, int $pi, Engine $e): ?int
     {
         if (($s['rules']['build'] ?? true) === false) {
@@ -289,7 +373,7 @@ final class Bot
             if ($prop['owner'] !== $pi || $cell['type'] !== 'property' || $prop['houses'] >= Engine::MAX_HOUSES) {
                 continue;
             }
-            if ($cash - $cell['house'] < self::RESERVE * 2 || !$e->ownsGroup($pi, (int) $cell['group'])) {
+            if ($cash - $cell['house'] < self::reserve($s, $pi) * 2 || !$e->ownsGroup($pi, (int) $cell['group'])) {
                 continue;
             }
             $ok = true;
@@ -358,8 +442,11 @@ final class Bot
         $a = $s['pending'];
         $cell = $s['board']['cells'][$a['pos']];
         $cash = $s['players'][$pi]['cash'];
-        $limit = (int) ($cell['price'] * (self::completesGroup($s, $pi, (int) $a['pos']) ? 1.5 : 0.9));
-        $limit = min($limit, $cash - self::RESERVE);
+        $level = self::level($s, $pi);
+        $key = self::completesGroup($s, $pi, (int) $a['pos']) || ($level === 'hard' && self::blocksOpponent($s, $pi, (int) $a['pos']));
+        $factor = ['easy' => [0.6, 1.0], 'normal' => [0.9, 1.5], 'hard' => [1.1, 1.8]][$level][$key ? 1 : 0];
+        $limit = (int) ($cell['price'] * $factor);
+        $limit = min($limit, $cash - self::reserve($s, $pi));
         $next = max(10, $a['bid'] + 10);
         return $next <= $limit ? $next : 0;
     }

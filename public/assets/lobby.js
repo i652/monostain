@@ -131,6 +131,7 @@
       turn_seconds: Number(fd.get('turn_seconds')),
       duration_minutes: Number(fd.get('duration_minutes')),
       mode: String(fd.get('mode') || 'classic'),
+      bot_level: String(fd.get('bot_level') || 'normal'),
       start_cash: Number(fd.get('start_cash')),
       auction: form.elements.auction.checked,
       is_public: fd.get('is_public') === 'on'

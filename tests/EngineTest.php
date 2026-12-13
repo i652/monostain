@@ -32,6 +32,7 @@ final class EngineTest
         self::testRuleModes();
         self::testTeams();
         self::testCreditNoJailSpeed();
+        self::testBotLevels();
         self::testQuestSelection();
         self::testBotSimulation();
     }
@@ -231,6 +232,30 @@ final class EngineTest
         $e->apply(101, ['action' => 'roll']);
         $s = $e->state();
         self::assertTrue($s['dice'] === [1, 2, 2] && $s['players'][0]['pos'] === 5, 'скорость: 1+2+2 = 5 клеток');
+    }
+
+    private static function testBotLevels(): void
+    {
+        self::assertTrue(Engine::normalizeRules(['bot_level' => 'zzz'])['bot_level'] === 'normal', 'неизвестный уровень → обычный');
+        $mk = static function (string $level): array {
+            $s = Engine::create(Board::classic(), [['id' => 1, 'name' => 'Б1', 'bot' => true], ['id' => 2, 'name' => 'Б2', 'bot' => true]], ['bot_level' => $level], 'lvl', self::T0);
+            // Б2 владеет Липовой (1); Б1 стоит на Кленовой (3) — покупка закроет группу сопернику не даст, а перехватит.
+            $s['props'][1] = ['owner' => 1, 'houses' => 0, 'mortgaged' => false];
+            $s['phase'] = 'buy';
+            $s['pending'] = ['type' => 'turn', 'pos' => 3, 'double' => false];
+            $s['players'][0]['cash'] = 200; // после покупки 140: меньше запаса обычного бота
+            return $s;
+        };
+        self::assertTrue(Bot::decide($mk('normal'), 0)['action'] === 'decline', 'обычный бот бережёт запас');
+        self::assertTrue(Bot::decide($mk('hard'), 0)['action'] === 'buy', 'сильный перехватывает улицу из группы соперника');
+        $s = $mk('easy');
+        $s['players'][0]['cash'] = 1000;
+        self::assertTrue(Bot::decide($s, 0)['action'] === 'buy' && Bot::tradeMove($s, 0) === null, 'лёгкий покупает при большом запасе и не торгует');
+        $s['players'][0]['cash'] = 300;
+        self::assertTrue(Bot::decide($s, 0)['action'] === 'decline', 'лёгкий осторожничает');
+        // Автоход за человека не зависит от уровня ботов.
+        $s['players'][0]['bot'] = false;
+        self::assertTrue(Bot::level($s, 0) === 'normal', 'за человека — обычный уровень');
     }
 
     private static function testQuestSelection(): void

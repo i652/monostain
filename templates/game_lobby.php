@@ -60,6 +60,13 @@ ob_start();
           <label class="ms-field">Из них ботов
             <select name="bots" id="ms-bots"></select>
           </label>
+          <label class="ms-field">Сложность ботов
+            <select name="bot_level">
+              <option value="easy">Лёгкие: осторожные, не торгуют</option>
+              <option value="normal" selected>Обычные</option>
+              <option value="hard">Сильные: перехватывают группы, закладывают ради домов</option>
+            </select>
+          </label>
         </div>
         <div class="ms-form__row">
           <label class="ms-field">Время на ход

@@ -174,6 +174,7 @@ final class Engine
             'duration_minutes' => max(0, min(600, (int) ($r['duration_minutes'] ?? 0))),
             'auction' => (bool) ($r['auction'] ?? true),
             'double_rent' => (bool) ($r['double_rent'] ?? true),
+            'bot_level' => in_array($r['bot_level'] ?? 'normal', ['easy', 'normal', 'hard'], true) ? (string) ($r['bot_level'] ?? 'normal') : 'normal',
         ];
         return self::MODES[$mode]['fixed'] + $rules;
     }
