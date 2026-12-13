@@ -32,17 +32,25 @@ final class ShopService
         $equipped = $this->equippedOf($row);
         $items = [];
         $currentPass = Catalog::season()['pass_item'];
+        $offers = Catalog::weeklyOffers();
         foreach (Catalog::items() as $code => $it) {
             if ($it['kind'] === 'pass' && $code !== $currentPass) {
                 continue; // пропуски прошлых и будущих сезонов не продаются
             }
+            $price = is_int($it['price']) && $it['price'] > 0 ? Catalog::priceNow($code) : $it['price'];
+            $offer = in_array($code, $offers['codes'], true);
             $items[] = [
                 'code' => $code,
                 'kind' => $it['kind'],
                 'title' => $it['title'],
                 'desc' => $it['desc'],
-                'price' => $it['price'],
-                'price_text' => $it['price'] ? Catalog::rub($it['price']) : null,
+                // Откуда предмет: shop — покупается, default — есть у всех, plus — подписка, reward — сезон, праздник, турнир.
+                'source' => $it['price'] === 0 ? 'default' : (is_int($it['price']) ? 'shop' : (!empty($it['plus']) ? 'plus' : 'reward')),
+                'offer' => $offer,
+                'price' => $price,
+                'price_text' => $price ? Catalog::rub($price) : null,
+                'price_full_text' => $offer ? Catalog::rub((int) $it['price']) : null,
+                'discount' => $offer ? (int) round(100 - $price * 100 / $it['price']) : 0,
                 'glyph' => $it['glyph'] ?? null,
                 'style' => $it['style'] ?? null,
                 'plus' => (bool) ($it['plus'] ?? false),
@@ -52,6 +60,7 @@ final class ShopService
         }
         return [
             'items' => $items,
+            'offers' => ['resets_at' => $offers['resets_at'], 'codes' => $offers['codes']],
             'equipped' => $equipped,
             'plus_until' => $row['plus_until'] ?? null,
             'has_plus' => $this->truthy($row['has_plus'] ?? false),
@@ -102,8 +111,25 @@ final class ShopService
             'xp_in_level' => $level >= $s['levels'] ? $s['xp_per_level'] : $xp % $s['xp_per_level'],
             'has_pass' => $this->truthy($p['has_pass']),
             'rewards' => $rewards,
+            'next_reward' => $this->nextReward($rewards, $xp, $s, $this->truthy($p['has_pass'])),
             'quests' => $this->questsView($userId),
         ];
+    }
+
+    /**
+     * Ближайшая награда, до которой игрок ещё не дошёл: сначала на своей дорожке
+     * (бесплатная или с пропуском), сколько опыта до неё и есть ли рядом награда пропуска.
+     */
+    private function nextReward(array $rewards, int $xp, array $s, bool $hasPass): ?array
+    {
+        $level = Catalog::levelFor($xp, $s);
+        foreach ($rewards as $r) {
+            if ($r['level'] <= $level || ($r['track'] === 'pass' && !$hasPass)) {
+                continue;
+            }
+            return $r + ['xp_left' => max(0, $r['level'] * $s['xp_per_level'] - $xp)];
+        }
+        return null;
     }
 
     /** Все предметы, доступные пользователю: купленные, по умолчанию, по подписке и наградам сезона. */
@@ -368,7 +394,7 @@ final class ShopService
             $list = [];
             foreach ($quests as $code => $q) {
                 $r = $rows[$period . '|' . $code] ?? ['progress' => 0, 'done' => false];
-                $list[] = ['code' => $code, 'title' => $q['title'], 'goal' => $q['goal'], 'xp' => $q['xp'], 'progress' => $r['progress'], 'done' => $r['done']];
+                $list[] = ['code' => $code, 'metric' => $q['metric'], 'title' => $q['title'], 'goal' => $q['goal'], 'xp' => $q['xp'], 'progress' => $r['progress'], 'done' => $r['done']];
             }
             $out[$kind] = ['resets_at' => $resets[$period[0]], 'items' => $list];
         }
@@ -384,6 +410,8 @@ final class ShopService
         if ($it === null || !is_int($it['price']) || $it['price'] <= 0) {
             throw new \InvalidArgumentException('Этот предмет не продаётся');
         }
+        // Цену считает сервер: для «Предложений недели» — со скидкой на момент заказа.
+        $price = Catalog::priceNow($itemCode) ?? $it['price'];
         if (!preg_match('/^[A-Za-z0-9_-]{8,64}$/', $idempotencyKey)) {
             throw new \InvalidArgumentException('Некорректный ключ запроса');
         }
@@ -396,7 +424,7 @@ final class ShopService
         if ($it['kind'] === 'pass' && $this->truthy($this->shop->season($userId, Catalog::season()['code'])['has_pass'])) {
             throw new \InvalidArgumentException('Пропуск сезона уже куплен');
         }
-        $order = $this->shop->createOrder(self::uuid(), $userId, $itemCode, $it['price'], $idempotencyKey);
+        $order = $this->shop->createOrder(self::uuid(), $userId, $itemCode, $price, $idempotencyKey);
         if ($order === [] || (string) $order['item_code'] !== $itemCode) {
             throw new \InvalidArgumentException('Повторите покупку');
         }
