@@ -354,6 +354,8 @@ else
 fi
 ufw status | head -8
 
+# Команды от пользователя monostain не должны стартовать из /root, куда у него нет доступа.
+cd /
 say "Код из GitHub ($REPO, ветка $BRANCH)"
 SRC=$(mktemp -d /tmp/monostain-src.XXXXXX)
 trap 'rm -rf -- "$SRC"' EXIT

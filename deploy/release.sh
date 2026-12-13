@@ -11,6 +11,7 @@ KEEP=5
 SHA="${1:?нужен sha релиза}"
 REL="$APP_DIR/releases/$SHA"
 [[ -d "$REL" ]] || { echo "Нет каталога $REL" >&2; exit 1; }
+cd "$REL"
 # shellcheck disable=SC1091
 source "$APP_DIR/shared/deploy.env"
 PHP_BIN=${PHP_BIN:-php}

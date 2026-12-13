@@ -3,6 +3,7 @@
 # Каждая доля держит свой lock-файл, поэтому наложение запусков безопасно.
 set -uo pipefail
 APP_DIR=/srv/monostain
+cd "$APP_DIR" || exit 1
 SHARDS=$(grep -E '^TICK_SHARDS=' "$APP_DIR/shared/.env" 2>/dev/null | tail -1 | cut -d= -f2 | tr -dc '0-9')
 SHARDS=${SHARDS:-1}
 PHP_BIN=$(grep -E '^PHP_BIN=' "$APP_DIR/shared/deploy.env" 2>/dev/null | cut -d= -f2)
