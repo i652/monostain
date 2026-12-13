@@ -20,7 +20,8 @@ if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
 $pdo = \Stain\Database::pdo();
 $service = new \Stain\Services\GameService(
     new \Stain\Repositories\GameRepository($pdo),
-    new \Stain\Repositories\UserRepository($pdo)
+    new \Stain\Repositories\UserRepository($pdo),
+    new \Stain\Services\ShopService(new \Stain\Repositories\ShopRepository($pdo))
 );
 
 $seconds = max(1, min(300, (int) ($argv[1] ?? 55)));

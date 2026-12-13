@@ -63,6 +63,8 @@ final class Engine
                 'doubles' => 0,
                 'out' => false,
                 'afk' => 0,
+                // Косметика (фишка, кубики, тема поля). На правила не влияет.
+                'skin' => is_array($p['skin'] ?? null) ? array_intersect_key($p['skin'], ['glyph' => 1, 'dice' => 1, 'theme' => 1, 'token' => 1]) : null,
             ];
         }
         $state = [

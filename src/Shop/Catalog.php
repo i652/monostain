@@ -1,0 +1,92 @@
+<?php
+declare(strict_types=1);
+
+namespace Stain\Shop;
+
+/**
+ * Каталог магазина. Цены и состав — только здесь, на сервере; клиент цену не присылает.
+ * Всё косметическое: ни один предмет не влияет на ход партии.
+ */
+final class Catalog
+{
+    public const SLOTS = ['token', 'dice', 'theme', 'frame'];
+
+    /** Предметы по умолчанию есть у всех. */
+    public const DEFAULTS = ['token' => 'token_classic', 'dice' => 'dice_classic', 'theme' => 'theme_classic', 'frame' => 'frame_none'];
+
+    public const SEASON = [
+        'code' => 's1',
+        'title' => 'Сезон 1: Перекрёстки',
+        'ends' => '2027-03-31',
+        'xp_per_level' => 200,
+        'levels' => 30,
+        'pass_item' => 'pass_s1',
+    ];
+
+    /** Награды сезона: уровень => [дорожка free|pass, предмет]. */
+    public const SEASON_REWARDS = [
+        3 => ['pass', 'dice_season'],
+        5 => ['free', 'token_compass'],
+        10 => ['pass', 'token_fork'],
+        15 => ['free', 'dice_route'],
+        20 => ['pass', 'theme_crossroads'],
+        30 => ['pass', 'frame_season'],
+    ];
+
+    /**
+     * kind: token | dice | theme | frame | subscription | pass
+     * price: копейки; 0 — бесплатно; null — не продаётся (награда или подписка).
+     * glyph — знак на фишке, style — класс оформления.
+     */
+    public static function items(): array
+    {
+        return [
+            // Фишки
+            'token_classic' => ['kind' => 'token', 'title' => 'Классическая', 'desc' => 'Первая буква имени', 'price' => 0, 'glyph' => ''],
+            'token_star' => ['kind' => 'token', 'title' => 'Звезда', 'desc' => 'Фишка со звездой', 'price' => 4900, 'glyph' => '★'],
+            'token_crown' => ['kind' => 'token', 'title' => 'Корона', 'desc' => 'Для тех, кто собирает все улицы', 'price' => 7900, 'glyph' => '♛'],
+            'token_diamond' => ['kind' => 'token', 'title' => 'Бриллиант', 'desc' => 'Гранёная фишка', 'price' => 7900, 'glyph' => '◆'],
+            'token_heart' => ['kind' => 'token', 'title' => 'Сердце', 'desc' => 'Играем с любовью', 'price' => 4900, 'glyph' => '♥'],
+            'token_plus' => ['kind' => 'token', 'title' => 'Плюс', 'desc' => 'Для подписчиков «Моностейн+»', 'price' => null, 'glyph' => '✚', 'plus' => true],
+            'token_compass' => ['kind' => 'token', 'title' => 'Компас', 'desc' => 'Награда сезона, 5 уровень', 'price' => null, 'glyph' => '✦'],
+            'token_fork' => ['kind' => 'token', 'title' => 'Развилка', 'desc' => 'Награда пропуска, 10 уровень', 'price' => null, 'glyph' => '⑂'],
+            // Кубики
+            'dice_classic' => ['kind' => 'dice', 'title' => 'Белые', 'desc' => 'Классический пластик', 'price' => 0, 'style' => 'classic'],
+            'dice_gold' => ['kind' => 'dice', 'title' => 'Золотые', 'desc' => 'Блестят на каждом броске', 'price' => 9900, 'style' => 'gold'],
+            'dice_night' => ['kind' => 'dice', 'title' => 'Ночные', 'desc' => 'Тёмный камень, светлые точки', 'price' => 9900, 'style' => 'night'],
+            'dice_mint' => ['kind' => 'dice', 'title' => 'Мятные', 'desc' => 'Свежий цвет', 'price' => 6900, 'style' => 'mint'],
+            'dice_plus' => ['kind' => 'dice', 'title' => 'Индиго+', 'desc' => 'Для подписчиков «Моностейн+»', 'price' => null, 'style' => 'plus', 'plus' => true],
+            'dice_season' => ['kind' => 'dice', 'title' => 'Сезонные', 'desc' => 'Награда пропуска, 3 уровень', 'price' => null, 'style' => 'season'],
+            'dice_route' => ['kind' => 'dice', 'title' => 'Маршрут', 'desc' => 'Награда сезона, 15 уровень', 'price' => null, 'style' => 'route'],
+            // Темы поля (видите только вы)
+            'theme_classic' => ['kind' => 'theme', 'title' => 'Классика', 'desc' => 'Светлое поле', 'price' => 0, 'style' => 'classic'],
+            'theme_paper' => ['kind' => 'theme', 'title' => 'Бумага', 'desc' => 'Тёплые тона старой карты', 'price' => 14900, 'style' => 'paper'],
+            'theme_mint' => ['kind' => 'theme', 'title' => 'Мята', 'desc' => 'Спокойные зелёные клетки', 'price' => 14900, 'style' => 'mint'],
+            'theme_sunset' => ['kind' => 'theme', 'title' => 'Закат', 'desc' => 'Персиковые и розовые клетки', 'price' => 19900, 'style' => 'sunset'],
+            'theme_crossroads' => ['kind' => 'theme', 'title' => 'Перекрёстки', 'desc' => 'Награда пропуска, 20 уровень', 'price' => null, 'style' => 'crossroads'],
+            // Рамки профиля
+            'frame_none' => ['kind' => 'frame', 'title' => 'Без рамки', 'desc' => '', 'price' => 0, 'style' => 'none'],
+            'frame_plus' => ['kind' => 'frame', 'title' => 'Рамка «Плюс»', 'desc' => 'Для подписчиков «Моностейн+»', 'price' => null, 'style' => 'plus', 'plus' => true],
+            'frame_season' => ['kind' => 'frame', 'title' => 'Рамка сезона', 'desc' => 'Награда пропуска, 30 уровень', 'price' => null, 'style' => 'season'],
+            // Подписка и пропуск
+            'plus_30' => ['kind' => 'subscription', 'title' => 'Моностейн+ на 30 дней', 'desc' => 'Фишка, кубики и рамка «Плюс», двойной опыт сезона. Ничего, что влияет на исход партии.', 'price' => 12900, 'days' => 30],
+            'pass_s1' => ['kind' => 'pass', 'title' => 'Пропуск «Сезон 1: Перекрёстки»', 'desc' => 'Платная дорожка наград: кубики, фишка «Развилка», тема поля и рамка.', 'price' => 24900],
+        ];
+    }
+
+    public static function item(string $code): ?array
+    {
+        $items = self::items();
+        return isset($items[$code]) ? ['code' => $code] + $items[$code] : null;
+    }
+
+    public static function levelFor(int $xp): int
+    {
+        return min(self::SEASON['levels'], intdiv(max(0, $xp), self::SEASON['xp_per_level']));
+    }
+
+    public static function rub(int $kop): string
+    {
+        return number_format($kop / 100, $kop % 100 === 0 ? 0 : 2, ',', ' ') . ' ₽';
+    }
+}

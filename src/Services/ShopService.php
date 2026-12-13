@@ -1,0 +1,386 @@
+<?php
+declare(strict_types=1);
+
+namespace Stain\Services;
+
+use Stain\Config;
+use Stain\Repositories\ShopRepository;
+use Stain\Shop\Catalog;
+
+/**
+ * Магазин косметики, подписка «Моностейн+», сезонный пропуск и приём платежей.
+ *
+ * Платёжная цепочка одинакова для эмулятора и будущего настоящего провайдера:
+ *   1) createOrder — заказ с ценой из каталога (клиент цену не передаёт), ключ идемпотентности;
+ *   2) провайдер присылает вебхук с подписью HMAC-SHA256 — handleWebhook проверяет подпись,
+ *      сумму и валюту, отбрасывает повторы по event_id;
+ *   3) в одной транзакции: статус заказа, запись в журнал, начисление предмета.
+ */
+final class ShopService
+{
+    public const PROVIDER = 'emulator';
+
+    public function __construct(private readonly ShopRepository $shop) {}
+
+    // ------------------------------------------------------------------ витрина
+
+    public function storefront(array $actor): array
+    {
+        $userId = (int) $actor['sub'];
+        $owned = $this->ownedSet($userId);
+        $row = $this->shop->userShopRow($userId);
+        $equipped = $this->equippedOf($row);
+        $items = [];
+        foreach (Catalog::items() as $code => $it) {
+            $items[] = [
+                'code' => $code,
+                'kind' => $it['kind'],
+                'title' => $it['title'],
+                'desc' => $it['desc'],
+                'price' => $it['price'],
+                'price_text' => $it['price'] ? Catalog::rub($it['price']) : null,
+                'glyph' => $it['glyph'] ?? null,
+                'style' => $it['style'] ?? null,
+                'plus' => (bool) ($it['plus'] ?? false),
+                'owned' => isset($owned[$code]),
+                'equipped' => in_array($code, $equipped, true),
+            ];
+        }
+        return [
+            'items' => $items,
+            'equipped' => $equipped,
+            'plus_until' => $row['plus_until'] ?? null,
+            'has_plus' => $this->truthy($row['has_plus'] ?? false),
+            'season' => $this->seasonView($userId),
+            'orders' => array_map(fn(array $o): array => $this->orderView($o), $this->shop->listOrders($userId, 10)),
+            'test_mode' => $this->mode() === 'emulator',
+        ];
+    }
+
+    public function seasonView(int $userId): array
+    {
+        $s = Catalog::SEASON;
+        $p = $this->shop->season($userId, $s['code']);
+        $xp = (int) $p['xp'];
+        $level = Catalog::levelFor($xp);
+        $rewards = [];
+        foreach (Catalog::SEASON_REWARDS as $lvl => [$track, $code]) {
+            $it = Catalog::item($code);
+            $rewards[] = ['level' => $lvl, 'track' => $track, 'code' => $code, 'title' => $it['title'] ?? $code, 'kind' => $it['kind'] ?? '',
+                'glyph' => $it['glyph'] ?? null, 'style' => $it['style'] ?? null,
+                'unlocked' => $level >= $lvl && ($track === 'free' || $this->truthy($p['has_pass']))];
+        }
+        return [
+            'code' => $s['code'], 'title' => $s['title'], 'ends' => $s['ends'],
+            'xp' => $xp, 'level' => $level, 'levels' => $s['levels'], 'xp_per_level' => $s['xp_per_level'],
+            'xp_in_level' => $level >= $s['levels'] ? $s['xp_per_level'] : $xp % $s['xp_per_level'],
+            'has_pass' => $this->truthy($p['has_pass']),
+            'rewards' => $rewards,
+        ];
+    }
+
+    /** Все предметы, доступные пользователю: купленные, по умолчанию, по подписке и наградам сезона. */
+    private function ownedSet(int $userId, ?array $row = null): array
+    {
+        $owned = array_fill_keys(array_values(Catalog::DEFAULTS), true);
+        foreach ($this->shop->ownedItems($userId) as $code) {
+            $owned[$code] = true;
+        }
+        $row ??= $this->shop->userShopRow($userId);
+        if ($this->truthy($row['has_plus'] ?? false)) {
+            foreach (Catalog::items() as $code => $it) {
+                if (!empty($it['plus'])) {
+                    $owned[$code] = true;
+                }
+            }
+        }
+        $season = $this->seasonView($userId);
+        foreach ($season['rewards'] as $r) {
+            if ($r['unlocked']) {
+                $owned[$r['code']] = true;
+            }
+        }
+        return $owned;
+    }
+
+    private function equippedOf(?array $row): array
+    {
+        $eq = $row['equipped'] ?? [];
+        if (is_string($eq)) {
+            $eq = json_decode($eq, true) ?: [];
+        }
+        $out = Catalog::DEFAULTS;
+        foreach (Catalog::SLOTS as $slot) {
+            $code = (string) ($eq[$slot] ?? '');
+            $it = Catalog::item($code);
+            if ($it !== null && $it['kind'] === $slot) {
+                $out[$slot] = $code;
+            }
+        }
+        return $out;
+    }
+
+    public function equip(array $actor, string $code): array
+    {
+        $userId = (int) $actor['sub'];
+        $it = Catalog::item($code);
+        if ($it === null || !in_array($it['kind'], Catalog::SLOTS, true)) {
+            throw new \InvalidArgumentException('Этот предмет нельзя надеть');
+        }
+        $row = $this->shop->userShopRow($userId);
+        if (!isset($this->ownedSet($userId, $row)[$code])) {
+            throw new \InvalidArgumentException('Сначала получите этот предмет');
+        }
+        $eq = $this->equippedOf($row);
+        $eq[$it['kind']] = $code;
+        $this->shop->setEquipped($userId, $eq);
+        return ['equipped' => $eq];
+    }
+
+    /**
+     * Оформление игроков для партии: только то, что им действительно доступно.
+     * @param int[] $userIds
+     * @return array<int, array{token:string, glyph:string, dice:string, theme:string}>
+     */
+    public function skinsFor(array $userIds): array
+    {
+        $out = [];
+        foreach ($this->shop->shopRowsFor($userIds) as $userId => $row) {
+            $eq = $this->equippedOf($row);
+            $owned = $this->ownedSet($userId, $row);
+            foreach ($eq as $slot => $code) {
+                if (!isset($owned[$code])) {
+                    $eq[$slot] = Catalog::DEFAULTS[$slot];
+                }
+            }
+            $out[$userId] = [
+                'token' => $eq['token'],
+                'glyph' => (string) (Catalog::item($eq['token'])['glyph'] ?? ''),
+                'dice' => (string) (Catalog::item($eq['dice'])['style'] ?? 'classic'),
+                'theme' => (string) (Catalog::item($eq['theme'])['style'] ?? 'classic'),
+            ];
+        }
+        return $out;
+    }
+
+    /** Опыт сезона за законченную партию; подписчикам — вдвое больше. */
+    public function awardGameXp(int $userId, bool $won, bool $online): void
+    {
+        $xp = 40 + ($won ? 60 : 0) + ($online ? 20 : 0);
+        $row = $this->shop->userShopRow($userId);
+        if ($this->truthy($row['has_plus'] ?? false)) {
+            $xp *= 2;
+        }
+        $this->shop->addSeasonXp($userId, Catalog::SEASON['code'], $xp);
+    }
+
+    // ------------------------------------------------------------------ заказы
+
+    public function createOrder(array $actor, string $itemCode, string $idempotencyKey): array
+    {
+        $userId = (int) $actor['sub'];
+        $it = Catalog::item($itemCode);
+        if ($it === null || !is_int($it['price']) || $it['price'] <= 0) {
+            throw new \InvalidArgumentException('Этот предмет не продаётся');
+        }
+        if (!preg_match('/^[A-Za-z0-9_-]{8,64}$/', $idempotencyKey)) {
+            throw new \InvalidArgumentException('Некорректный ключ запроса');
+        }
+        if (in_array($it['kind'], Catalog::SLOTS, true) && in_array($itemCode, $this->shop->ownedItems($userId), true)) {
+            throw new \InvalidArgumentException('Этот предмет у вас уже есть');
+        }
+        if ($it['kind'] === 'pass' && $this->truthy($this->shop->season($userId, Catalog::SEASON['code'])['has_pass'])) {
+            throw new \InvalidArgumentException('Пропуск сезона уже куплен');
+        }
+        $order = $this->shop->createOrder(self::uuid(), $userId, $itemCode, $it['price'], $idempotencyKey);
+        if ($order === [] || (string) $order['item_code'] !== $itemCode) {
+            throw new \InvalidArgumentException('Повторите покупку');
+        }
+        return $this->orderView($order) + ['pay_url' => '/pay/emulator/' . $order['id']];
+    }
+
+    public function getOrder(array $actor, string $orderId): array
+    {
+        self::requireUuid($orderId);
+        $o = $this->shop->findOrder($orderId);
+        if ($o === null || (int) $o['user_id'] !== (int) $actor['sub']) {
+            throw new \RuntimeException('Not found');
+        }
+        return $this->orderView($o);
+    }
+
+    private function orderView(array $o): array
+    {
+        $it = Catalog::item((string) $o['item_code']);
+        return [
+            'id' => (string) $o['id'],
+            'item_code' => (string) $o['item_code'],
+            'title' => $it['title'] ?? (string) $o['item_code'],
+            'amount' => (int) $o['amount_kop'],
+            'amount_text' => Catalog::rub((int) $o['amount_kop']),
+            'status' => (string) $o['status'],
+            'created_at' => (string) $o['created_at'],
+        ];
+    }
+
+    // ------------------------------------------------------------------ вебхук и эмулятор
+
+    public function mode(): string
+    {
+        return (string) Config::get('PAYMENTS_MODE', 'emulator');
+    }
+
+    private function secret(): string
+    {
+        $s = (string) Config::get('PAYMENT_WEBHOOK_SECRET', '');
+        if (strlen($s) < 32) {
+            if (Config::get('APP_ENV', 'prod') !== 'dev' && $this->mode() !== 'emulator') {
+                throw new \RuntimeException('PAYMENT_WEBHOOK_SECRET не задан');
+            }
+            // Эмулятор и dev: секрет выводится из JWT_SECRET, наружу не показывается.
+            $s = hash('sha256', 'payments|' . Config::get('JWT_SECRET', 'dev-secret-change-me-dev-secret-change-me'));
+        }
+        return $s;
+    }
+
+    public function sign(string $body): string
+    {
+        return hash_hmac('sha256', $body, $this->secret());
+    }
+
+    /**
+     * Приём уведомления провайдера. Идемпотентно: повтор того же event_id ничего не меняет.
+     * @return array{ok:bool, result:string}
+     */
+    public function handleWebhook(string $provider, string $rawBody, string $signature): array
+    {
+        if ($provider !== self::PROVIDER) {
+            throw new \InvalidArgumentException('Неизвестный провайдер');
+        }
+        if ($signature === '' || !hash_equals($this->sign($rawBody), $signature)) {
+            throw new \RuntimeException('Forbidden');
+        }
+        $e = json_decode($rawBody, true);
+        if (!is_array($e) || !isset($e['event_id'], $e['type'], $e['order_id'])) {
+            throw new \InvalidArgumentException('Некорректное уведомление');
+        }
+        $eventId = substr((string) $e['event_id'], 0, 80);
+        $orderId = (string) $e['order_id'];
+        if (!preg_match('/^[0-9a-f-]{36}$/', $orderId)) {
+            throw new \InvalidArgumentException('Некорректный заказ');
+        }
+        $pdo = $this->shop->pdo();
+        $pdo->beginTransaction();
+        try {
+            if (!$this->shop->insertEvent($provider, $eventId, $orderId, (string) $e['type'], $e)) {
+                $pdo->commit();
+                return ['ok' => true, 'result' => 'duplicate'];
+            }
+            $order = $this->shop->findOrder($orderId, true);
+            $result = $this->applyEvent($order, $e);
+            $this->shop->setEventResult($provider, $eventId, $result);
+            $pdo->commit();
+            return ['ok' => true, 'result' => $result];
+        } catch (\Throwable $ex) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $ex;
+        }
+    }
+
+    private function applyEvent(?array $order, array $e): string
+    {
+        if ($order === null) {
+            return 'order_not_found';
+        }
+        if ($order['status'] !== 'pending') {
+            return 'already_' . $order['status'];
+        }
+        $type = (string) $e['type'];
+        if ($type === 'payment.failed' || $type === 'payment.cancelled') {
+            $this->shop->setOrderStatus((string) $order['id'], $type === 'payment.failed' ? 'failed' : 'cancelled', (string) ($e['payment_id'] ?? '') ?: null);
+            return 'marked_' . $type;
+        }
+        if ($type !== 'payment.succeeded') {
+            return 'ignored';
+        }
+        if ((int) ($e['amount_kop'] ?? -1) !== (int) $order['amount_kop'] || strtoupper((string) ($e['currency'] ?? '')) !== $order['currency']) {
+            $this->shop->setOrderStatus((string) $order['id'], 'failed', null);
+            return 'amount_mismatch';
+        }
+        $userId = (int) $order['user_id'];
+        $code = (string) $order['item_code'];
+        $it = Catalog::item($code);
+        $this->shop->setOrderStatus((string) $order['id'], 'paid', (string) ($e['payment_id'] ?? '') ?: null);
+        $this->shop->addLedger($userId, (string) $order['id'], 'payment', $code, (int) $order['amount_kop'], 'оплата заказа');
+        if ($it === null) {
+            return 'paid_unknown_item';
+        }
+        if ($it['kind'] === 'subscription') {
+            $this->shop->extendPlus($userId, (int) $it['days']);
+        } elseif ($it['kind'] === 'pass') {
+            $this->shop->grantPass($userId, Catalog::SEASON['code']);
+        } else {
+            $this->shop->grantItem($userId, $code, 'purchase');
+        }
+        $this->shop->addLedger($userId, (string) $order['id'], 'grant', $code, 0, 'начислено: ' . $it['title']);
+        return 'granted';
+    }
+
+    /**
+     * Эмулятор провайдера: «платёжная страница» решает исход и шлёт подписанный вебхук
+     * тем же путём, что и настоящий провайдер (handleWebhook).
+     */
+    public function emulatorComplete(array $actor, string $orderId, bool $success): array
+    {
+        if ($this->mode() !== 'emulator') {
+            throw new \RuntimeException('Forbidden');
+        }
+        self::requireUuid($orderId);
+        $order = $this->shop->findOrder($orderId);
+        if ($order === null || (int) $order['user_id'] !== (int) $actor['sub']) {
+            throw new \RuntimeException('Not found');
+        }
+        $body = json_encode([
+            'event_id' => 'emu_' . bin2hex(random_bytes(10)),
+            'type' => $success ? 'payment.succeeded' : 'payment.cancelled',
+            'order_id' => (string) $order['id'],
+            'payment_id' => 'emu_pay_' . substr(hash('sha256', (string) $order['id']), 0, 16),
+            'amount_kop' => (int) $order['amount_kop'],
+            'currency' => (string) $order['currency'],
+            'created_at' => gmdate('c'),
+        ], JSON_UNESCAPED_UNICODE);
+        return $this->handleWebhook(self::PROVIDER, (string) $body, $this->sign((string) $body));
+    }
+
+    public function findOrderForUser(array $actor, string $orderId): array
+    {
+        self::requireUuid($orderId);
+        $o = $this->shop->findOrder($orderId);
+        if ($o === null || (int) $o['user_id'] !== (int) $actor['sub']) {
+            throw new \RuntimeException('Not found');
+        }
+        return $this->orderView($o);
+    }
+
+    private static function requireUuid(string $id): void
+    {
+        if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $id)) {
+            throw new \RuntimeException('Not found');
+        }
+    }
+
+    private function truthy(mixed $v): bool
+    {
+        return $v === true || $v === 't' || $v === 1 || $v === '1' || $v === 'true';
+    }
+
+    private static function uuid(): string
+    {
+        $d = random_bytes(16);
+        $d[6] = chr((ord($d[6]) & 0x0f) | 0x40);
+        $d[8] = chr((ord($d[8]) & 0x3f) | 0x80);
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($d), 4));
+    }
+}
