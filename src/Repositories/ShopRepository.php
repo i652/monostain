@@ -252,4 +252,113 @@ final class ShopRepository
         $upd->execute(['u' => $userId, 'p' => $period, 'q' => $quest]);
         return $upd->rowCount() === 1;
     }
+    // ------------------------------------------------------------------ оплата целиком: отказ, возврат, чеки
+
+    public function setOrderOutcome(string $id, string $status, ?string $paymentId, ?string $method, ?string $reason): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE shop_orders SET status = :s, provider_payment_id = COALESCE(:p, provider_payment_id), method = COALESCE(:m, method),
+                    fail_reason = :r, paid_at = CASE WHEN :s2 = 'paid' THEN NOW() ELSE paid_at END WHERE id = :id"
+        );
+        $stmt->execute(['s' => $status, 's2' => $status, 'p' => $paymentId, 'm' => $method, 'r' => $reason, 'id' => $id]);
+    }
+
+    public function requestRefund(string $id, int $amountKop, string $reason): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE shop_orders SET refund_status = 'requested', refund_amount_kop = :a, refund_reason = :r, refund_note = NULL, refund_requested_at = NOW() WHERE id = :id"
+        );
+        $stmt->execute(['a' => $amountKop, 'r' => $reason, 'id' => $id]);
+    }
+
+    public function setRefundStatus(string $id, string $status, ?string $note, ?int $amountKop = null): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE shop_orders SET refund_status = :s, refund_note = COALESCE(:n, refund_note), refund_amount_kop = COALESCE(:a, refund_amount_kop),
+                    refund_requested_at = COALESCE(refund_requested_at, NOW()) WHERE id = :id'
+        );
+        $stmt->bindValue(':s', $status);
+        $stmt->bindValue(':n', $note);
+        $stmt->bindValue(':a', $amountKop, $amountKop === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+        $stmt->bindValue(':id', $id);
+        $stmt->execute();
+    }
+
+    public function markRefunded(string $id, int $amountKop): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE shop_orders SET status = 'refunded', refund_status = 'done', refund_amount_kop = :a, refunded_at = NOW() WHERE id = :id"
+        );
+        $stmt->execute(['a' => $amountKop, 'id' => $id]);
+    }
+
+    public function addReceipt(string $orderId, string $kind, int $amountKop, ?string $email, array $payload): void
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO shop_receipts (order_id, kind, amount_kop, email, payload) VALUES (:o, :k, :a, :e, :p::jsonb)
+             ON CONFLICT (order_id, kind) DO NOTHING'
+        );
+        $stmt->execute(['o' => $orderId, 'k' => $kind, 'a' => $amountKop, 'e' => $email, 'p' => json_encode($payload, JSON_UNESCAPED_UNICODE)]);
+    }
+
+    public function findReceipt(string $orderId, string $kind): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM shop_receipts WHERE order_id = :o AND kind = :k');
+        $stmt->execute(['o' => $orderId, 'k' => $kind]);
+        return $stmt->fetch() ?: null;
+    }
+
+    /** @return string[] виды чеков по заказам: [order_id => [kind, ...]] */
+    public function receiptKinds(array $orderIds): array
+    {
+        if ($orderIds === []) {
+            return [];
+        }
+        $in = implode(',', array_fill(0, count($orderIds), '?'));
+        $stmt = $this->pdo->prepare("SELECT order_id, kind FROM shop_receipts WHERE order_id IN ({$in}) ORDER BY id");
+        $stmt->execute(array_values($orderIds));
+        $out = [];
+        foreach ($stmt->fetchAll() ?: [] as $r) {
+            $out[(string) $r['order_id']][] = (string) $r['kind'];
+        }
+        return $out;
+    }
+
+    public function revokeItem(int $userId, string $itemCode): void
+    {
+        $stmt = $this->pdo->prepare('DELETE FROM user_items WHERE user_id = :u AND item_code = :i');
+        $stmt->execute(['u' => $userId, 'i' => $itemCode]);
+    }
+
+    public function shortenPlus(int $userId, int $days): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE users SET plus_until = plus_until - make_interval(days => :d) WHERE id = :u AND plus_until IS NOT NULL');
+        $stmt->execute(['d' => $days, 'u' => $userId]);
+    }
+
+    public function revokePass(int $userId, string $season): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE season_progress SET has_pass = FALSE WHERE user_id = :u AND season = :s');
+        $stmt->execute(['u' => $userId, 's' => $season]);
+    }
+
+    public function userEmail(int $userId): ?string
+    {
+        $stmt = $this->pdo->prepare('SELECT email FROM users WHERE id = :u');
+        $stmt->execute(['u' => $userId]);
+        $v = $stmt->fetchColumn();
+        return $v === false ? null : (string) $v;
+    }
+
+    /** Заказы для админки: сначала заявки на возврат, потом свежие. */
+    public function listOrdersAdmin(int $limit = 100): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT o.*, u.nickname, u.email FROM shop_orders o JOIN users u ON u.id = o.user_id
+             ORDER BY (o.refund_status = 'requested') DESC NULLS LAST, o.created_at DESC LIMIT :l"
+        );
+        $stmt->bindValue(':l', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll() ?: [];
+    }
 }

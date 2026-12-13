@@ -15,6 +15,7 @@ ob_start();
           <a class="ms-btn ms-btn--sm<?= $p === $analytics['days'] ? ' ms-btn--primary' : ' ms-btn--ghost' ?>" href="/panel/analytics?days=<?= (int) $p ?>"<?= $p === $analytics['days'] ? ' aria-current="page"' : '' ?>><?= (int) $p ?> дней</a>
         <?php endforeach; ?>
       </nav>
+      <a class="small" href="/panel/payments">Платежи</a>
       <a class="small" href="/panel/status">Состояние сервиса</a>
     </div>
     <div id="ms-an-app"></div>

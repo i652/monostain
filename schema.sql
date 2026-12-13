@@ -683,3 +683,26 @@ CREATE TABLE IF NOT EXISTS user_identities (
   PRIMARY KEY (provider, subject)
 );
 CREATE INDEX IF NOT EXISTS idx_user_identities_user ON user_identities (user_id);
+
+-- Эмуляция оплаты целиком: способ, причина отказа, возвраты и чеки (54-ФЗ, в эмуляторе — не фискальные).
+ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS method VARCHAR(12);
+ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS fail_reason VARCHAR(120);
+ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS refund_status VARCHAR(12);
+ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS refund_reason VARCHAR(300);
+ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS refund_note VARCHAR(300);
+ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS refund_amount_kop INT;
+ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS refund_requested_at TIMESTAMPTZ;
+ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS refunded_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS idx_shop_orders_refund ON shop_orders (refund_status) WHERE refund_status IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS shop_receipts (
+  id BIGSERIAL PRIMARY KEY,
+  order_id UUID NOT NULL REFERENCES shop_orders(id),
+  kind VARCHAR(16) NOT NULL CHECK (kind IN ('income', 'income_return')),
+  amount_kop INT NOT NULL,
+  email VARCHAR(190),
+  payload JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (order_id, kind)
+);
+

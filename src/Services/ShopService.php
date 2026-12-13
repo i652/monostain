@@ -57,7 +57,8 @@ final class ShopService
             'has_plus' => $this->truthy($row['has_plus'] ?? false),
             'season' => $this->seasonView($userId),
             'streak' => $this->streakView($userId),
-            'orders' => array_map(fn(array $o): array => $this->orderView($o), $this->shop->listOrders($userId, 10)),
+            'orders' => $this->ordersView($userId, 10),
+            'legal' => \Stain\Legal::enabled(),
             'test_mode' => $this->mode() === 'emulator',
         ];
     }
@@ -412,17 +413,187 @@ final class ShopService
         return $this->orderView($o);
     }
 
-    private function orderView(array $o): array
+    private function orderView(array $o, ?array $receipts = null, ?array $quote = null): array
     {
         $it = Catalog::item((string) $o['item_code']);
-        return [
-            'id' => (string) $o['id'],
+        $id = (string) $o['id'];
+        $receipts ??= $this->shop->receiptKinds([$id])[$id] ?? [];
+        $view = [
+            'id' => $id,
             'item_code' => (string) $o['item_code'],
             'title' => $it['title'] ?? (string) $o['item_code'],
             'amount' => (int) $o['amount_kop'],
             'amount_text' => Catalog::rub((int) $o['amount_kop']),
             'status' => (string) $o['status'],
+            'method' => $o['method'] ?? null,
+            'fail_reason' => $o['fail_reason'] ?? null,
             'created_at' => (string) $o['created_at'],
+            'paid_at' => $o['paid_at'] ?? null,
+            'refund_status' => $o['refund_status'] ?? null,
+            'refund_note' => $o['refund_note'] ?? null,
+            'refund_amount_text' => isset($o['refund_amount_kop']) ? Catalog::rub((int) $o['refund_amount_kop']) : null,
+            'receipts' => $receipts,
+        ];
+        if ($quote !== null) {
+            $view['refund'] = $quote['ok'] ? ['amount' => $quote['amount'], 'amount_text' => Catalog::rub($quote['amount'])] : null;
+            $view['refund_why'] = $quote['why'];
+        }
+        return $view;
+    }
+
+    /** Заказы игрока с чеками и тем, можно ли вернуть деньги. */
+    public function ordersView(int $userId, int $limit = 20): array
+    {
+        $orders = $this->shop->listOrders($userId, $limit);
+        $kinds = $this->shop->receiptKinds(array_map(static fn(array $o): string => (string) $o['id'], $orders));
+        return array_map(fn(array $o): array => $this->orderView($o, $kinds[(string) $o['id']] ?? [], $this->refundQuote($o)), $orders);
+    }
+
+    /** Условия возврата для заказа по текущему состоянию игрока. */
+    public function refundQuote(array $o, ?int $now = null): array
+    {
+        $userId = (int) $o['user_id'];
+        $code = (string) $o['item_code'];
+        $it = Catalog::item($code);
+        $ctx = [];
+        if ($it !== null && in_array($it['kind'], Catalog::SLOTS, true)) {
+            $ctx['owned'] = in_array($code, $this->shop->ownedItems($userId), true);
+        } elseif (($it['kind'] ?? '') === 'subscription') {
+            $ctx['plus_until'] = $this->shop->userShopRow($userId)['plus_until'] ?? null;
+        } elseif (($it['kind'] ?? '') === 'pass') {
+            $season = Catalog::seasonByPass($code);
+            if ($season !== null) {
+                $p = $this->shop->season($userId, $season['code']);
+                foreach ($this->seasonRewards($season, $p) as $r) {
+                    if ($r['track'] === 'pass' && $r['unlocked']) {
+                        $ctx['pass_rewards'] = true;
+                    }
+                }
+            }
+        }
+        return \Stain\Shop\Refunds::quote($o, $ctx, $now ?? time());
+    }
+
+    /** Игрок просит вернуть деньги. Решение принимает администратор в /panel/payments. */
+    public function requestRefund(array $actor, string $orderId, string $reason): array
+    {
+        self::requireUuid($orderId);
+        $o = $this->shop->findOrder($orderId);
+        if ($o === null || (int) $o['user_id'] !== (int) $actor['sub']) {
+            throw new \RuntimeException('Not found');
+        }
+        $q = $this->refundQuote($o);
+        if (!$q['ok']) {
+            throw new \InvalidArgumentException((string) $q['why']);
+        }
+        $reason = mb_substr(trim($reason), 0, 300);
+        $this->shop->requestRefund($orderId, $q['amount'], $reason !== '' ? $reason : 'Без причины');
+        \Stain\Log::info('заявка на возврат', ['order' => $orderId, 'amount' => $q['amount']]);
+        return $this->orderView($this->shop->findOrder($orderId) ?? $o, null, $this->refundQuote($this->shop->findOrder($orderId) ?? $o));
+    }
+
+    /**
+     * Решение администратора: вернуть (в эмуляторе — подписанный вебхук refund.succeeded тем же путём,
+     * что у настоящего провайдера) или отказать с пояснением. Вернуть можно и без заявки игрока.
+     */
+    public function decideRefund(array $actor, string $orderId, bool $approve, string $note): array
+    {
+        if (($actor['role'] ?? '') !== 'admin') {
+            throw new \RuntimeException('Forbidden');
+        }
+        self::requireUuid($orderId);
+        $o = $this->shop->findOrder($orderId);
+        if ($o === null) {
+            throw new \RuntimeException('Not found');
+        }
+        if ($o['status'] !== 'paid') {
+            throw new \InvalidArgumentException('Вернуть можно только оплаченный заказ');
+        }
+        $note = mb_substr(trim($note), 0, 300);
+        if (!$approve) {
+            $this->shop->setRefundStatus($orderId, 'declined', $note !== '' ? $note : 'Условия возврата не выполнены');
+            return ['ok' => true, 'result' => 'declined'];
+        }
+        $amount = (string) ($o['refund_status'] ?? '') === 'requested' && (int) ($o['refund_amount_kop'] ?? 0) > 0
+            ? (int) $o['refund_amount_kop'] : (int) $o['amount_kop'];
+        if ($note !== '') {
+            $this->shop->setRefundStatus($orderId, (string) ($o['refund_status'] ?? 'requested') ?: 'requested', $note);
+        }
+        if ($this->mode() !== 'emulator') {
+            throw new \RuntimeException('Возврат через настоящего провайдера ещё не подключён');
+        }
+        $body = (string) json_encode([
+            'event_id' => 'emu_' . bin2hex(random_bytes(10)),
+            'type' => 'refund.succeeded',
+            'order_id' => $orderId,
+            'refund_id' => 'emu_ref_' . bin2hex(random_bytes(6)),
+            'amount_kop' => $amount,
+            'currency' => (string) $o['currency'],
+            'created_at' => gmdate('c'),
+        ], JSON_UNESCAPED_UNICODE);
+        return $this->handleWebhook(self::PROVIDER, $body, $this->sign($body));
+    }
+
+    /** Заказы для админки. */
+    public function adminOrders(array $actor): array
+    {
+        if (($actor['role'] ?? '') !== 'admin') {
+            throw new \RuntimeException('Forbidden');
+        }
+        $rows = $this->shop->listOrdersAdmin(100);
+        $kinds = $this->shop->receiptKinds(array_map(static fn(array $o): string => (string) $o['id'], $rows));
+        return array_map(fn(array $o): array => $this->orderView($o, $kinds[(string) $o['id']] ?? []) + [
+            'nickname' => (string) ($o['nickname'] ?? ''),
+            'refund_reason' => $o['refund_reason'] ?? null,
+            'refund_amount' => isset($o['refund_amount_kop']) ? (int) $o['refund_amount_kop'] : null,
+        ], $rows);
+    }
+
+    /** Чек заказа (приход или возврат прихода): владелец заказа или администратор. */
+    public function receipt(array $actor, string $orderId, string $kind): array
+    {
+        self::requireUuid($orderId);
+        $o = $this->shop->findOrder($orderId);
+        if ($o === null || ((int) $o['user_id'] !== (int) $actor['sub'] && ($actor['role'] ?? '') !== 'admin')) {
+            throw new \RuntimeException('Not found');
+        }
+        $r = in_array($kind, ['income', 'income_return'], true) ? $this->shop->findReceipt($orderId, $kind) : null;
+        if ($r === null) {
+            throw new \RuntimeException('Not found');
+        }
+        $payload = is_string($r['payload']) ? (json_decode($r['payload'], true) ?: []) : (array) $r['payload'];
+        return $payload + ['created_at' => (string) $r['created_at'], 'email' => $r['email']];
+    }
+
+    /** Состав чека по 54-ФЗ. В эмуляторе — не фискальный документ, номер с префиксом ЭМУ. */
+    private function buildReceipt(array $order, string $kind, int $amountKop, ?string $method): array
+    {
+        $it = Catalog::item((string) $order['item_code']);
+        $email = $this->shop->userEmail((int) $order['user_id']);
+        if ($email !== null && str_ends_with($email, '@oauth.monostain.invalid')) {
+            $email = null;
+        }
+        $legal = \Stain\Legal::enabled();
+        return [
+            'kind' => $kind,
+            'kind_title' => $kind === 'income' ? 'Приход' : 'Возврат прихода',
+            'seller' => $legal ? \Stain\Legal::sellerName() : 'ИП (данные продавца не заданы)',
+            'inn' => $legal ? \Stain\Config::get('SELLER_INN', '') : '—',
+            'tax_system' => \Stain\Legal::taxSystem() === 'НПД' ? 'НПД' : 'УСН доход',
+            'site' => rtrim(\Stain\Config::get('APP_URL', 'https://monostain.ru'), '/'),
+            'items' => [[
+                'name' => $it['title'] ?? (string) $order['item_code'],
+                'qty' => 1,
+                'price_kop' => $amountKop,
+                'vat' => 'Без НДС',
+                'payment_subject' => 'Услуга',
+                'payment_mode' => 'Полный расчёт',
+            ]],
+            'total_kop' => $amountKop,
+            'paid_by' => $method === 'sbp' ? 'Безналичными (СБП)' : 'Безналичными (карта)',
+            'email' => $email,
+            'number' => 'ЭМУ-' . strtoupper(substr(hash('sha256', $order['id'] . $kind), 0, 10)),
+            'emulated' => $this->mode() === 'emulator',
         ];
     }
 
@@ -499,26 +670,32 @@ final class ShopService
         if ($order === null) {
             return 'order_not_found';
         }
+        $type = (string) $e['type'];
+        if ($type === 'refund.succeeded') {
+            return $this->applyRefund($order, $e);
+        }
         if ($order['status'] !== 'pending') {
             return 'already_' . $order['status'];
         }
-        $type = (string) $e['type'];
+        $method = in_array($e['method'] ?? null, ['card', 'sbp'], true) ? (string) $e['method'] : null;
         if ($type === 'payment.failed' || $type === 'payment.cancelled') {
-            $this->shop->setOrderStatus((string) $order['id'], $type === 'payment.failed' ? 'failed' : 'cancelled', (string) ($e['payment_id'] ?? '') ?: null);
+            $reason = isset($e['reason']) ? mb_substr((string) $e['reason'], 0, 120) : null;
+            $this->shop->setOrderOutcome((string) $order['id'], $type === 'payment.failed' ? 'failed' : 'cancelled', (string) ($e['payment_id'] ?? '') ?: null, $method, $reason);
             return 'marked_' . $type;
         }
         if ($type !== 'payment.succeeded') {
             return 'ignored';
         }
         if ((int) ($e['amount_kop'] ?? -1) !== (int) $order['amount_kop'] || strtoupper((string) ($e['currency'] ?? '')) !== $order['currency']) {
-            $this->shop->setOrderStatus((string) $order['id'], 'failed', null);
+            $this->shop->setOrderOutcome((string) $order['id'], 'failed', null, $method, 'Сумма не совпала с заказом');
             return 'amount_mismatch';
         }
         $userId = (int) $order['user_id'];
         $code = (string) $order['item_code'];
         $it = Catalog::item($code);
-        $this->shop->setOrderStatus((string) $order['id'], 'paid', (string) ($e['payment_id'] ?? '') ?: null);
+        $this->shop->setOrderOutcome((string) $order['id'], 'paid', (string) ($e['payment_id'] ?? '') ?: null, $method, null);
         $this->shop->addLedger($userId, (string) $order['id'], 'payment', $code, (int) $order['amount_kop'], 'оплата заказа');
+        $this->shop->addReceipt((string) $order['id'], 'income', (int) $order['amount_kop'], null, $this->buildReceipt($order, 'income', (int) $order['amount_kop'], $method));
         if ($it === null) {
             return 'paid_unknown_item';
         }
@@ -534,11 +711,45 @@ final class ShopService
         return 'granted';
     }
 
+    /** Возврат: статус, журнал, чек возврата и снятие купленного. */
+    private function applyRefund(array $order, array $e): string
+    {
+        if ($order['status'] !== 'paid') {
+            return 'refund_not_paid_' . $order['status'];
+        }
+        $amount = (int) ($e['amount_kop'] ?? 0);
+        if ($amount <= 0 || $amount > (int) $order['amount_kop'] || strtoupper((string) ($e['currency'] ?? '')) !== $order['currency']) {
+            return 'refund_amount_invalid';
+        }
+        $userId = (int) $order['user_id'];
+        $code = (string) $order['item_code'];
+        $it = Catalog::item($code);
+        $this->shop->markRefunded((string) $order['id'], $amount);
+        $this->shop->addLedger($userId, (string) $order['id'], 'refund', $code, $amount, 'возврат по заказу');
+        $this->shop->addReceipt((string) $order['id'], 'income_return', $amount, null, $this->buildReceipt($order, 'income_return', $amount, $order['method'] ?? null));
+        if ($it === null) {
+            return 'refunded';
+        }
+        if ($it['kind'] === 'subscription') {
+            $this->shop->shortenPlus($userId, \Stain\Shop\Refunds::plusDays($amount, (int) $order['amount_kop'], (int) $it['days']));
+        } elseif ($it['kind'] === 'pass') {
+            $this->shop->revokePass($userId, (Catalog::seasonByPass($code) ?? Catalog::season())['code']);
+        } elseif (in_array($it['kind'], Catalog::SLOTS, true)) {
+            $this->shop->revokeItem($userId, $code);
+            $eq = $this->equippedOf($this->shop->userShopRow($userId));
+            if (($eq[$it['kind']] ?? '') === $code) {
+                $eq[$it['kind']] = Catalog::DEFAULTS[$it['kind']];
+                $this->shop->setEquipped($userId, $eq);
+            }
+        }
+        return 'refunded';
+    }
+
     /**
      * Эмулятор провайдера: «платёжная страница» решает исход и шлёт подписанный вебхук
      * тем же путём, что и настоящий провайдер (handleWebhook).
      */
-    public function emulatorComplete(array $actor, string $orderId, bool $success): array
+    public function emulatorComplete(array $actor, string $orderId, array|bool $input): array
     {
         if ($this->mode() !== 'emulator') {
             throw new \RuntimeException('Forbidden');
@@ -548,13 +759,22 @@ final class ShopService
         if ($order === null || (int) $order['user_id'] !== (int) $actor['sub']) {
             throw new \RuntimeException('Not found');
         }
+        $out = \Stain\Shop\PaymentEmulator::outcome(is_bool($input) ? ['success' => $input] : $input);
+        if ($out['type'] === 'invalid') {
+            throw new \InvalidArgumentException((string) $out['reason']);
+        }
+        if ($out['type'] === 'needs_3ds') {
+            return ['ok' => false, 'step' => '3ds'];
+        }
         $body = json_encode([
             'event_id' => 'emu_' . bin2hex(random_bytes(10)),
-            'type' => $success ? 'payment.succeeded' : 'payment.cancelled',
+            'type' => $out['type'],
             'order_id' => (string) $order['id'],
             'payment_id' => 'emu_pay_' . substr(hash('sha256', (string) $order['id']), 0, 16),
             'amount_kop' => (int) $order['amount_kop'],
             'currency' => (string) $order['currency'],
+            'method' => $out['method'],
+            'reason' => $out['reason'],
             'created_at' => gmdate('c'),
         ], JSON_UNESCAPED_UNICODE);
         return $this->handleWebhook(self::PROVIDER, (string) $body, $this->sign((string) $body));
