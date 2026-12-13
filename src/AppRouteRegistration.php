@@ -348,6 +348,9 @@ trait AppRouteRegistration
         $r->map('POST', '#^/api/v1/boards$#', function (): void {
             $this->handleBoardSaveApi(null);
         });
+        $r->map('POST', '#^/api/v1/boards/simulate$#', function (): void {
+            $this->handleBoardSimulateApi();
+        });
         $r->map('POST', '#^/api/v1/boards/([0-9]+)$#', function (array $m): void {
             $this->handleBoardSaveApi((int) $m[1]);
         });

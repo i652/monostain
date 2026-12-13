@@ -31,7 +31,7 @@ $formatRuDate = static function (string $raw): string {
           <div class="panel-list-item__text">
             <strong><?= htmlspecialchars((string) (($game['board_template_name'] ?? '') ?: 'Без шаблона'), ENT_QUOTES, 'UTF-8') ?></strong>
             <div class="meta">
-              Статус: <?= htmlspecialchars((string) ($game['status'] ?? ''), ENT_QUOTES, 'UTF-8') ?> ·
+              Статус: <?= htmlspecialchars(['waiting' => 'ждёт игроков', 'active' => 'идёт', 'finished' => 'завершена', 'cancelled' => 'отменена'][(string) ($game['status'] ?? '')] ?? (string) ($game['status'] ?? ''), ENT_QUOTES, 'UTF-8') ?> ·
               Игроков: <?= (int) ($game['players_count'] ?? 0) ?> ·
               Финальные монеты: <?= (int) ($game['final_cash'] ?? 0) ?> ·
               <?= htmlspecialchars($formatRuDate((string) ($game['created_at'] ?? '')), ENT_QUOTES, 'UTF-8') ?>

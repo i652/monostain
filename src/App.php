@@ -1249,6 +1249,12 @@ final class App
         $this->respondJson($this->gameService->saveBoard($actor, $this->jsonInput(), $templateId));
     }
 
+    private function handleBoardSimulateApi(): void
+    {
+        $actor = $this->requireAuth();
+        $this->respondJson($this->gameService->simulateBoard($actor, $this->jsonInput()));
+    }
+
     private function translateErrorMessage(string $message): string
     {
         return match ($message) {

@@ -417,7 +417,10 @@ final class GameRepository
     /** @param array<int, array{position:int,cell_type:string,title:string,buy_price:int,rent_rules:array,extra_json:array}> $cells */
     public function replaceBoardCells(int $templateId, array $cells): void
     {
-        $this->pdo->beginTransaction();
+        $own = !$this->pdo->inTransaction();
+        if ($own) {
+            $this->pdo->beginTransaction();
+        }
         try {
             $del = $this->pdo->prepare('DELETE FROM game_board_cells WHERE board_template_id = :template_id');
             $del->execute(['template_id' => $templateId]);
@@ -440,9 +443,13 @@ final class GameRepository
             }
             $touch = $this->pdo->prepare('UPDATE game_board_templates SET updated_at = NOW() WHERE id = :id');
             $touch->execute(['id' => $templateId]);
-            $this->pdo->commit();
+            if ($own) {
+                $this->pdo->commit();
+            }
         } catch (\Throwable $e) {
-            $this->pdo->rollBack();
+            if ($own && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
             throw $e;
         }
     }

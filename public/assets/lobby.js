@@ -1,0 +1,174 @@
+/* Моностейн: лобби — быстрая игра, открытые столы, создание партии. */
+(function () {
+  'use strict';
+
+  var root = document.getElementById('ms-lobby-root');
+  if (!root || !window.MSBoard) return;
+  var data = JSON.parse(document.getElementById('ms-lobby-data').textContent || '{}');
+  var form = document.getElementById('ms-create');
+  var selectedBoard = null;
+
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function api(method, url, body) {
+    var opts = { method: method, credentials: 'same-origin', headers: { 'Accept': 'application/json' } };
+    if (body !== undefined) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(body);
+    }
+    return fetch(url, opts).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) throw new Error(d.error || ('Ошибка ' + r.status));
+        return d;
+      });
+    });
+  }
+
+  function plural(n, one, few, many) {
+    var m10 = n % 10;
+    var m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return one;
+    if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return few;
+    return many;
+  }
+
+  // --- поля
+  var boardsBox = document.getElementById('ms-boards');
+  var boards = (data.boards || []).filter(function (b) { return b.valid; });
+  boards.forEach(function (b, i) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ms-board-pick';
+    btn.setAttribute('data-id', b.id);
+    btn.appendChild(window.MSBoard.mini(b.preview || []));
+    var meta = document.createElement('div');
+    meta.innerHTML = '<div class="ms-board-pick__name">' + esc(b.name) + '</div><div class="small muted">' + b.cells + ' ' + plural(b.cells, 'клетка', 'клетки', 'клеток') +
+      (b.branches ? ' · ' + b.branches + ' ' + plural(b.branches, 'развилка', 'развилки', 'развилок') : ' · по кругу') +
+      (!b.published ? ' · <span class="ms-pill ms-pill--red">черновик</span>' : '') + '</div>';
+    btn.appendChild(meta);
+    btn.addEventListener('click', function () { pick(b.id); });
+    boardsBox.appendChild(btn);
+    if (i === 0) selectedBoard = b.id;
+  });
+  if (!boards.length) {
+    boardsBox.innerHTML = '<p class="muted small">Нет опубликованных полей.' + (data.isAdmin ? ' <a href="/panel/game-boards">Создайте поле</a>.' : '') + '</p>';
+  }
+  function pick(id) {
+    selectedBoard = id;
+    boardsBox.querySelectorAll('.ms-board-pick').forEach(function (b) {
+      b.classList.toggle('is-active', Number(b.getAttribute('data-id')) === id);
+    });
+  }
+  if (selectedBoard !== null) pick(selectedBoard);
+
+  // --- места и боты
+  var maxSel = document.getElementById('ms-max');
+  var botSel = document.getElementById('ms-bots');
+  var hint = document.getElementById('ms-create-hint');
+  function fillBots() {
+    var max = Number(maxSel.value);
+    var cur = botSel.value === '' ? max - 1 : Number(botSel.value);
+    botSel.innerHTML = '';
+    for (var i = 0; i < max; i++) {
+      var o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = i === 0 ? 'Без ботов' : String(i);
+      botSel.appendChild(o);
+    }
+    botSel.value = String(Math.min(cur, max - 1));
+    updateHint();
+  }
+  function updateHint() {
+    var max = Number(maxSel.value);
+    var bots = Number(botSel.value);
+    var humans = max - bots;
+    hint.textContent = humans === 1
+      ? 'Партия начнётся сразу: вы и ' + bots + ' ' + plural(bots, 'бот', 'бота', 'ботов') + '.'
+      : 'Ждём ещё ' + (humans - 1) + ' ' + plural(humans - 1, 'игрока', 'игроков', 'игроков') + '. Можно начать раньше — свободные места займут боты.';
+  }
+  maxSel.addEventListener('change', fillBots);
+  botSel.addEventListener('change', updateHint);
+  fillBots();
+
+  // --- создание
+  var errBox = document.getElementById('ms-create-error');
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    errBox.classList.add('hidden');
+    var fd = new FormData(form);
+    var body = {
+      board_template_id: selectedBoard,
+      max_players: Number(fd.get('max_players')),
+      bots: Number(fd.get('bots')),
+      turn_seconds: Number(fd.get('turn_seconds')),
+      duration_minutes: Number(fd.get('duration_minutes')),
+      start_cash: Number(fd.get('start_cash')),
+      auction: fd.get('auction') === 'on',
+      is_public: fd.get('is_public') === 'on'
+    };
+    var btn = document.getElementById('ms-create-btn');
+    btn.disabled = true;
+    api('POST', '/api/v1/game', body)
+      .then(function (r) { location.href = r.url; })
+      .catch(function (e) {
+        errBox.textContent = e.message;
+        errBox.classList.remove('hidden');
+        btn.disabled = false;
+      });
+  });
+
+  // --- быстрая игра
+  document.getElementById('ms-quick').addEventListener('click', function (ev) {
+    var btn = ev.currentTarget;
+    btn.disabled = true;
+    btn.textContent = 'Ищем стол…';
+    api('POST', '/api/v1/game/quick', {})
+      .then(function (r) { location.href = r.url; })
+      .catch(function (e) {
+        btn.disabled = false;
+        btn.textContent = 'Быстрая игра';
+        errBox.textContent = e.message;
+        errBox.classList.remove('hidden');
+      });
+  });
+
+  // --- открытые столы
+  var openBox = document.getElementById('ms-open');
+  var openCount = document.getElementById('ms-open-count');
+  function renderOpen(list) {
+    openCount.textContent = list.length ? list.length + ' ' + plural(list.length, 'стол', 'стола', 'столов') : '';
+    if (!list.length) {
+      openBox.innerHTML = '<p class="muted">Свободных столов нет. Создайте свой или нажмите «Быстрая игра».</p>';
+      return;
+    }
+    openBox.innerHTML = list.map(function (g) {
+      var seats = '';
+      for (var i = 0; i < g.max; i++) {
+        seats += '<span class="ms-seat' + (i < g.players ? ' is-taken' : (i >= g.max - g.bots ? ' is-bot' : '')) + '"></span>';
+      }
+      var full = g.players >= g.max;
+      return '<div class="ms-table-row"><div><b>' + esc(g.board) + '</b><div class="small muted">создатель ' + esc(g.creator) + ' · ход ' + g.turn_seconds + ' с' +
+        (g.duration_minutes ? ' · ' + g.duration_minutes + ' мин' : '') + '</div></div>' +
+        '<span class="ms-seats" title="' + g.players + ' из ' + g.max + '">' + seats + '</span>' +
+        '<button type="button" class="ms-btn ms-btn--primary ms-btn--sm" data-join="' + esc(g.id) + '"' + (full ? ' disabled' : '') + '>Сесть</button></div>';
+    }).join('');
+  }
+  openBox.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-join]');
+    if (!b) return;
+    var id = b.getAttribute('data-join');
+    b.disabled = true;
+    api('POST', '/api/v1/game/' + id + '/join', {})
+      .then(function () { location.href = '/game/' + id; })
+      .catch(function (e) { b.disabled = false; errBox.textContent = e.message; errBox.classList.remove('hidden'); });
+  });
+  renderOpen(data.open || []);
+  setInterval(function () {
+    if (document.hidden) return;
+    api('GET', '/api/v1/game/open').then(function (r) { renderOpen(r.games || []); }).catch(function () {});
+  }, 5000);
+})();

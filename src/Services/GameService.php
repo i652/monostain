@@ -86,7 +86,8 @@ final class GameService
                 return ['url' => '/game/' . $g['id']];
             }
         }
-        $r = $this->createGame($actor, ['max_players' => 4, 'bots' => 3, 'turn_seconds' => 45]);
+        // Быстрая партия ограничена часом: потом победа по капиталу.
+        $r = $this->createGame($actor, ['max_players' => 4, 'bots' => 3, 'turn_seconds' => 45, 'duration_minutes' => 60]);
         return ['url' => $r['url']];
     }
 
@@ -542,7 +543,40 @@ final class GameService
             throw new \InvalidArgumentException('Укажите название поля');
         }
         $published = $this->truthy($data['is_published'] ?? false);
-        $raw = $data['board'] ?? [];
+        $board = $this->boardFromInput($data['board'] ?? []);
+        $errors = Board::validate($board);
+        if ($published && $errors !== []) {
+            throw new \InvalidArgumentException('Опубликовать нельзя: ' . implode('; ', array_slice($errors, 0, 3)));
+        }
+        $same = $this->games->findBoardTemplateByName($name);
+        if ($same !== null && (int) $same['id'] !== (int) ($templateId ?? 0)) {
+            throw new \InvalidArgumentException('Поле с таким названием уже существует');
+        }
+        $pdo = $this->games->pdo();
+        $pdo->beginTransaction();
+        try {
+            if ($templateId === null) {
+                $templateId = (int) ($this->games->createBoardTemplate((int) $actor['sub'], $name, $published)['id'] ?? 0);
+            } else {
+                if ($this->games->findBoardTemplateById($templateId) === null) {
+                    throw new \RuntimeException('Not found');
+                }
+                $this->games->updateBoardTemplateMeta($templateId, $name, $published);
+            }
+            $this->writeBoard($templateId, $board);
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+        return ['id' => $templateId, 'name' => $name, 'errors' => $errors];
+    }
+
+    /** Разбирает поле из JSON редактора: нормализует клетки, отбрасывает битые связи. */
+    private function boardFromInput(mixed $raw): array
+    {
         if (is_string($raw)) {
             $raw = json_decode($raw, true) ?: [];
         }
@@ -572,35 +606,53 @@ final class GameService
         if (count($cells) > 300) {
             throw new \InvalidArgumentException('Слишком много клеток (максимум 300)');
         }
-        $board = ['cells' => $cells, 'links' => $links];
+        return ['cells' => $cells, 'links' => $links];
+    }
+
+    /**
+     * Тест-прогон поля ботами: несколько партий без БД, статистика длины и посещаемость клеток.
+     * @return array{errors:string[],games:array,landings:array<int,int>}
+     */
+    public function simulateBoard(array $actor, array $data): array
+    {
+        $this->requireAdmin($actor);
+        $board = $this->boardFromInput($data['board'] ?? []);
         $errors = Board::validate($board);
-        if ($published && $errors !== []) {
-            throw new \InvalidArgumentException('Опубликовать нельзя: ' . implode('; ', array_slice($errors, 0, 3)));
+        if ($errors !== []) {
+            return ['errors' => $errors, 'games' => [], 'landings' => []];
         }
-        $same = $this->games->findBoardTemplateByName($name);
-        if ($same !== null && (int) $same['id'] !== (int) ($templateId ?? 0)) {
-            throw new \InvalidArgumentException('Поле с таким названием уже существует');
-        }
-        $pdo = $this->games->pdo();
-        $pdo->beginTransaction();
-        try {
-            if ($templateId === null) {
-                $templateId = (int) ($this->games->createBoardTemplate((int) $actor['sub'], $name, $published)['id'] ?? 0);
-            } else {
-                if ($this->games->findBoardTemplateById($templateId) === null) {
-                    throw new \RuntimeException('Not found');
+        $gamesCount = max(1, min(5, (int) ($data['games'] ?? 3)));
+        $playersCount = max(2, min(8, (int) ($data['players'] ?? 4)));
+        $landings = [];
+        $games = [];
+        $started = microtime(true);
+        for ($g = 0; $g < $gamesCount; $g++) {
+            $players = [];
+            for ($i = 1; $i <= $playersCount; $i++) {
+                $players[] = ['id' => $i, 'name' => 'Бот ' . $i, 'bot' => true];
+            }
+            $now = 1_000_000;
+            $state = Engine::create($board, $players, ['turn_seconds' => 30], FairDice::newSeed(), $now);
+            $prev = array_column($state['players'], 'pos');
+            $ticks = 0;
+            while ($state['phase'] !== 'finished' && $state['round'] <= 250 && $ticks < 20000 && microtime(true) - $started < 6) {
+                $now += 2;
+                $e = new Engine($state, $now);
+                $e->tick();
+                $state = $e->state();
+                $ticks++;
+                foreach ($state['players'] as $i => $p) {
+                    // Остановка на развилке посреди хода — не посещение.
+                    if ($p['pos'] !== $prev[$i] && !($state['phase'] === 'branch' && $state['turn'] === $i)) {
+                        $landings[$p['pos']] = ($landings[$p['pos']] ?? 0) + 1;
+                        $prev[$i] = $p['pos'];
+                    }
                 }
-                $this->games->updateBoardTemplateMeta($templateId, $name, $published);
             }
-            $this->writeBoard($templateId, $board);
-            $pdo->commit();
-        } catch (\Throwable $e) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-            throw $e;
+            $winner = $state['winner'] !== null ? $state['players'][$state['winner']]['name'] : null;
+            $games[] = ['rounds' => (int) $state['round'], 'finished' => $state['phase'] === 'finished', 'winner' => $winner];
         }
-        return ['id' => $templateId, 'name' => $name, 'errors' => $errors];
+        return ['errors' => [], 'games' => $games, 'landings' => $landings];
     }
 
     private function writeBoard(int $templateId, array $board): void

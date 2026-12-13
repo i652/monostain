@@ -1,0 +1,397 @@
+/* Моностейн: отрисовка поля-графа в SVG. Общая для комнаты, лобби и редактора. */
+(function () {
+  'use strict';
+
+  var NS = 'http://www.w3.org/2000/svg';
+  var S = 100; // размер клетки в единицах viewBox
+  var GAP = 4;
+  var GROUP_COLORS = ['#8B5E3C', '#7CC4E8', '#C2409A', '#F08A24', '#D93A3A', '#E8C61A', '#2E9E5B', '#2B57C7', '#159A9C', '#5B6270', '#8A5A00', '#272AA8'];
+  var TOKEN_COLORS = ['#3B3FD8', '#F2A900', '#2E8A52', '#C23B3B', '#159A9C', '#C2409A', '#8B5E3C', '#14171F'];
+  var TYPE_FILL = {
+    go: '#FFF1C7', jail: '#EEF0F3', go_to_jail: '#FBE9E9', free: '#E8F6F6',
+    chance: '#E8F6F6', chest: '#E8F6F6', tax: '#F7F8FA', railroad: '#FFFFFF', utility: '#FFFFFF', property: '#FFFFFF'
+  };
+  var TYPE_ICON = { go: '➜', jail: '▦', go_to_jail: '⚑', free: 'P', chance: '?', chest: '◆', tax: '₽', railroad: '🚉', utility: '⚡' };
+  var TYPE_ICON_SAFE = { railroad: '▤', utility: 'ϟ' };
+
+  function el(name, attrs, parent) {
+    var n = document.createElementNS(NS, name);
+    if (attrs) {
+      for (var k in attrs) {
+        if (Object.prototype.hasOwnProperty.call(attrs, k) && attrs[k] !== null && attrs[k] !== undefined) {
+          n.setAttribute(k, attrs[k]);
+        }
+      }
+    }
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+
+  function entries(obj) {
+    if (!obj) return [];
+    if (Array.isArray(obj)) {
+      var out = [];
+      obj.forEach(function (v, i) { if (v !== null && v !== undefined) out.push([i, v]); });
+      return out;
+    }
+    return Object.keys(obj).map(function (k) { return [Number(k), obj[k]]; });
+  }
+
+  function bounds(cells) {
+    var b = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+    cells.forEach(function (c) {
+      b.minX = Math.min(b.minX, c.x); b.minY = Math.min(b.minY, c.y);
+      b.maxX = Math.max(b.maxX, c.x); b.maxY = Math.max(b.maxY, c.y);
+    });
+    if (!isFinite(b.minX)) { b = { minX: 0, minY: 0, maxX: 10, maxY: 10 }; }
+    return b;
+  }
+
+  /** Перенос названия по словам в 1–3 строки. */
+  function wrap(text, max) {
+    var words = String(text).split(/\s+/);
+    var lines = [];
+    var cur = '';
+    words.forEach(function (w) {
+      if ((cur + ' ' + w).trim().length <= max) {
+        cur = (cur + ' ' + w).trim();
+      } else {
+        if (cur) lines.push(cur);
+        cur = w.length > max ? w.slice(0, max - 1) + '…' : w;
+      }
+    });
+    if (cur) lines.push(cur);
+    if (lines.length > 3) {
+      lines = lines.slice(0, 3);
+      lines[2] = lines[2].slice(0, max - 1) + '…';
+    }
+    return lines;
+  }
+
+  function money(n) {
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  }
+
+  function Board(svg, opts) {
+    this.svg = svg;
+    this.opts = opts || {};
+    this.cellNodes = {};
+    this.tokenNodes = {};
+    this.shown = {}; // показанная позиция фишки игрока
+    this.anim = {};
+    this.board = null;
+  }
+
+  Board.prototype.center = function (pos) {
+    var c = this.board.cells[pos];
+    return { x: (c.x - this.b.minX) * (S + GAP) + S / 2, y: (c.y - this.b.minY) * (S + GAP) + S / 2 };
+  };
+
+  Board.prototype.setBoard = function (board) {
+    var self = this;
+    this.board = board;
+    var svg = this.svg;
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    this.cellNodes = {};
+    this.tokenNodes = {};
+    this.shown = {};
+    var list = entries(board.cells).map(function (e) { return e[1]; });
+    this.b = this.opts.grid ? { minX: 0, minY: 0, maxX: this.opts.grid.w - 1, maxY: this.opts.grid.h - 1 } : bounds(list);
+    var w = (this.b.maxX - this.b.minX + 1) * (S + GAP) - GAP;
+    var h = (this.b.maxY - this.b.minY + 1) * (S + GAP) - GAP;
+    svg.setAttribute('viewBox', '-6 -6 ' + (w + 12) + ' ' + (h + 12));
+    svg.setAttribute('class', (svg.getAttribute('class') || '').replace(/\bms-board\b/, '') + ' ms-board');
+
+    var defs = el('defs', null, svg);
+    var marker = el('marker', { id: 'ms-arrow', viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '5', markerHeight: '5', orient: 'auto-start-reverse' }, defs);
+    el('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#3B3FD8' }, marker);
+    var hatch = el('pattern', { id: 'ms-hatch', width: '8', height: '8', patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
+    el('rect', { width: '8', height: '8', fill: 'rgba(255,255,255,0.0)' }, hatch);
+    el('line', { x1: '0', y1: '0', x2: '0', y2: '8', stroke: 'rgba(20,23,31,0.18)', 'stroke-width': '4' }, hatch);
+
+    if (this.opts.grid) {
+      var gEmpty = el('g', { class: 'ms-empty' }, svg);
+      for (var gy = 0; gy < this.opts.grid.h; gy++) {
+        for (var gx = 0; gx < this.opts.grid.w; gx++) {
+          el('rect', { class: 'g-empty', x: gx * (S + GAP), y: gy * (S + GAP), width: S, height: S, rx: 8, 'data-x': gx, 'data-y': gy }, gEmpty);
+        }
+      }
+    }
+    this.gLinks = el('g', { class: 'ms-links' }, svg);
+    this.gCells = el('g', { class: 'ms-cells' }, svg);
+    this.gMarks = el('g', { class: 'ms-marks' }, svg);
+    this.gTokens = el('g', { class: 'ms-tokens' }, svg);
+
+    // входящие связи — чтобы показать слияния
+    var incoming = {};
+    entries(board.links).forEach(function (e) {
+      (e[1] || []).forEach(function (to) { incoming[to] = (incoming[to] || 0) + 1; });
+    });
+
+    entries(board.cells).forEach(function (e) {
+      self.drawCell(e[0], e[1]);
+    });
+
+    entries(board.links).forEach(function (e) {
+      var from = e[0];
+      var outs = e[1] || [];
+      outs.forEach(function (to, i) {
+        if (!board.cells[to] || !board.cells[from]) return;
+        var a = board.cells[from];
+        var c = board.cells[to];
+        var far = Math.abs(a.x - c.x) + Math.abs(a.y - c.y) > 1;
+        var fork = outs.length > 1;
+        if (!far && !fork && !(incoming[to] > 1) && !self.opts.allLinks) return;
+        var p1 = self.center(from);
+        var p2 = self.center(to);
+        var dx = p2.x - p1.x;
+        var dy = p2.y - p1.y;
+        var len = Math.sqrt(dx * dx + dy * dy) || 1;
+        var ux = dx / len;
+        var uy = dy / len;
+        // Соседние клетки: короткая стрелка через зазор, не перекрывая текст.
+        var start = far ? S / 2 : S / 2 - 4;
+        var end = far ? S / 2 + 4 : S / 2 - 8;
+        el('line', {
+          x1: p1.x + ux * start, y1: p1.y + uy * start,
+          x2: p2.x - ux * end, y2: p2.y - uy * end,
+          class: 'ms-link' + (fork && i > 0 ? ' ms-link--alt' : '') + (far ? ' ms-link--far' : ''),
+          'marker-end': 'url(#ms-arrow)'
+        }, far ? self.gLinks : self.gMarks);
+      });
+      if (outs.length > 1) {
+        var p = self.center(from);
+        var g = el('g', { class: 'ms-fork', transform: 'translate(' + (p.x + S / 2 - 14) + ',' + (p.y - S / 2 + 14) + ')' }, self.gMarks);
+        el('circle', { r: '11' }, g);
+        var t = el('text', { 'text-anchor': 'middle', y: '5' }, g);
+        t.textContent = '⑂';
+      }
+    });
+  };
+
+  Board.prototype.drawCell = function (pos, c) {
+    var self = this;
+    var x = (c.x - this.b.minX) * (S + GAP);
+    var y = (c.y - this.b.minY) * (S + GAP);
+    var g = el('g', { class: 'ms-cell ms-cell--' + c.type, transform: 'translate(' + x + ',' + y + ')', 'data-pos': pos }, this.gCells);
+    el('rect', { class: 'ms-cell__bg', width: S, height: S, rx: 8, fill: TYPE_FILL[c.type] || '#fff' }, g);
+    var top = 8;
+    if (c.type === 'property') {
+      var col = GROUP_COLORS[(c.group || 0) % GROUP_COLORS.length];
+      el('path', { d: 'M0,8 a8,8 0 0 1 8,-8 h' + (S - 16) + ' a8,8 0 0 1 8,8 v14 h-' + S + ' z', fill: col }, g);
+      top = 24;
+    } else {
+      var icon = el('text', { class: 'ms-cell__icon', x: S / 2, y: 30, 'text-anchor': 'middle' }, g);
+      icon.textContent = TYPE_ICON_SAFE[c.type] || TYPE_ICON[c.type] || '';
+      top = 36;
+    }
+    var lines = wrap(c.name || '', 12);
+    var name = el('text', { class: 'ms-cell__name', x: S / 2, y: top + 14, 'text-anchor': 'middle' }, g);
+    lines.forEach(function (ln, i) {
+      var ts = el('tspan', { x: S / 2, dy: i === 0 ? 0 : 13 }, name);
+      ts.textContent = ln;
+    });
+    var sub = '';
+    if (c.price > 0) sub = money(c.price);
+    else if (c.type === 'tax') sub = '−' + money(c.tax);
+    if (sub) {
+      var pt = el('text', { class: 'ms-cell__price', x: S / 2, y: S - 10, 'text-anchor': 'middle' }, g);
+      pt.textContent = sub;
+    }
+    var owner = el('rect', { class: 'ms-cell__owner', x: 0, y: S - 6, width: S, height: 6, rx: 3, fill: 'transparent' }, g);
+    var mort = el('rect', { class: 'ms-cell__mort', width: S, height: S, rx: 8, fill: 'url(#ms-hatch)', visibility: 'hidden' }, g);
+    var houses = el('g', { class: 'ms-cell__houses' }, g);
+    var hl = el('rect', { class: 'ms-cell__hl', x: -3, y: -3, width: S + 6, height: S + 6, rx: 10 }, g);
+    var badge = el('g', { class: 'ms-cell__badge', visibility: 'hidden' }, g);
+    el('circle', { cx: 16, cy: S - 22, r: 13 }, badge);
+    var bt = el('text', { x: 16, y: S - 17.5, 'text-anchor': 'middle' }, badge);
+    g.addEventListener('click', function () {
+      if (self.opts.onCellClick) self.opts.onCellClick(pos, c);
+    });
+    var title = el('title', null, g);
+    title.textContent = c.name + (c.price ? ' — ' + money(c.price) : '');
+    this.cellNodes[pos] = { g: g, owner: owner, mort: mort, houses: houses, hl: hl, badge: badge, badgeText: bt };
+  };
+
+  /** Обновляет владельцев, постройки и фишки. */
+  Board.prototype.update = function (state) {
+    var self = this;
+    this.lastState = state;
+    var props = state.props || {};
+    Object.keys(this.cellNodes).forEach(function (pos) {
+      var n = self.cellNodes[pos];
+      var pr = props[pos];
+      if (pr) {
+        var color = TOKEN_COLORS[(state.players[pr.owner] || {}).color % 8] || '#5B6270';
+        n.owner.setAttribute('fill', color);
+        n.mort.setAttribute('visibility', pr.mortgaged ? 'visible' : 'hidden');
+        n.g.classList.toggle('is-owned', true);
+      } else {
+        n.owner.setAttribute('fill', 'transparent');
+        n.mort.setAttribute('visibility', 'hidden');
+        n.g.classList.toggle('is-owned', false);
+      }
+      while (n.houses.firstChild) n.houses.removeChild(n.houses.firstChild);
+      var h = pr ? pr.houses : 0;
+      if (h === 5) {
+        el('rect', { x: S / 2 - 16, y: 4, width: 32, height: 14, rx: 3, fill: '#C23B3B', stroke: '#fff', 'stroke-width': 1.5 }, n.houses);
+      } else {
+        for (var i = 0; i < h; i++) {
+          el('rect', { x: 10 + i * 21, y: 5, width: 16, height: 12, rx: 2, fill: '#2E8A52', stroke: '#fff', 'stroke-width': 1.5 }, n.houses);
+        }
+      }
+    });
+    this.updateTokens(state);
+  };
+
+  Board.prototype.slotOffset = function (k, n) {
+    if (n <= 1) return { x: 0, y: 6 };
+    var cols = n <= 4 ? 2 : 3;
+    var col = k % cols;
+    var row = Math.floor(k / cols);
+    var rows = Math.ceil(n / cols);
+    return { x: (col - (cols - 1) / 2) * 24, y: (row - (rows - 1) / 2) * 22 + 8 };
+  };
+
+  Board.prototype.placeTokens = function (state) {
+    var self = this;
+    var byCell = {};
+    state.players.forEach(function (p, i) {
+      if (p.out) return;
+      var pos = self.shown[i];
+      (byCell[pos] = byCell[pos] || []).push(i);
+    });
+    Object.keys(byCell).forEach(function (pos) {
+      var list = byCell[pos];
+      list.forEach(function (i, k) {
+        var c = self.center(Number(pos));
+        var o = self.slotOffset(k, list.length);
+        var node = self.tokenNodes[i];
+        if (node) node.setAttribute('transform', 'translate(' + (c.x + o.x) + ',' + (c.y + o.y) + ')');
+      });
+    });
+  };
+
+  /** Кратчайший путь по связям (для анимации), не длиннее limit шагов. */
+  Board.prototype.path = function (from, to, limit) {
+    if (from === to) return [];
+    var links = this.board.links;
+    var prev = {};
+    prev[from] = null;
+    var queue = [[from, 0]];
+    while (queue.length) {
+      var cur = queue.shift();
+      if (cur[1] >= limit) continue;
+      var outs = links[cur[0]] || [];
+      for (var i = 0; i < outs.length; i++) {
+        var nx = outs[i];
+        if (Object.prototype.hasOwnProperty.call(prev, nx)) continue;
+        prev[nx] = cur[0];
+        if (nx === to) {
+          var path = [to];
+          var p = cur[0];
+          while (p !== from) { path.unshift(p); p = prev[p]; }
+          return path;
+        }
+        queue.push([nx, cur[1] + 1]);
+      }
+    }
+    return null;
+  };
+
+  Board.prototype.updateTokens = function (state) {
+    var self = this;
+    state.players.forEach(function (p, i) {
+      var node = self.tokenNodes[i];
+      if (p.out) {
+        if (node) { node.remove(); delete self.tokenNodes[i]; }
+        return;
+      }
+      if (!node) {
+        node = el('g', { class: 'ms-token', 'data-player': i }, self.gTokens);
+        el('circle', { r: 14, fill: TOKEN_COLORS[p.color % 8] }, node);
+        var t = el('text', { 'text-anchor': 'middle', y: 5 }, node);
+        t.textContent = (p.name || '?').trim().charAt(0).toUpperCase();
+        self.tokenNodes[i] = node;
+        self.shown[i] = p.pos;
+      }
+      node.classList.toggle('is-turn', state.turn === i && state.phase !== 'finished');
+      if (self.shown[i] !== p.pos && !self.anim[i]) {
+        var path = self.path(self.shown[i], p.pos, 14);
+        if (!path || self.opts.noAnim) {
+          self.shown[i] = p.pos;
+        } else {
+          self.animate(i, path, state);
+          return;
+        }
+      }
+    });
+    this.placeTokens(state);
+  };
+
+  Board.prototype.animate = function (i, path, state) {
+    var self = this;
+    self.anim[i] = true;
+    var step = function () {
+      if (!path.length) {
+        self.anim[i] = false;
+        self.updateTokens(self.lastState || state);
+        return;
+      }
+      self.shown[i] = path.shift();
+      self.placeTokens(self.lastState || state);
+      setTimeout(step, 150);
+    };
+    step();
+  };
+
+  /** Подсветка клеток: [{pos, label, cls}] */
+  Board.prototype.highlight = function (list) {
+    var self = this;
+    Object.keys(this.cellNodes).forEach(function (pos) {
+      var n = self.cellNodes[pos];
+      n.g.classList.remove('is-hl', 'is-hl-alt', 'is-target', 'is-selected');
+      n.badge.setAttribute('visibility', 'hidden');
+    });
+    (list || []).forEach(function (h) {
+      var n = self.cellNodes[h.pos];
+      if (!n) return;
+      n.g.classList.add(h.cls || 'is-hl');
+      if (h.label !== undefined && h.label !== null) {
+        n.badge.setAttribute('visibility', 'visible');
+        n.badgeText.textContent = String(h.label);
+      }
+    });
+  };
+
+  /** Маленькое превью поля для лобби: cells = [[x,y,type,group], ...] */
+  function mini(cells) {
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'ms-mini');
+    var b = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+    cells.forEach(function (c) {
+      b.minX = Math.min(b.minX, c[0]); b.minY = Math.min(b.minY, c[1]);
+      b.maxX = Math.max(b.maxX, c[0]); b.maxY = Math.max(b.maxY, c[1]);
+    });
+    if (!isFinite(b.minX)) b = { minX: 0, minY: 0, maxX: 10, maxY: 10 };
+    svg.setAttribute('viewBox', '0 0 ' + (b.maxX - b.minX + 1) * 10 + ' ' + (b.maxY - b.minY + 1) * 10);
+    cells.forEach(function (c) {
+      var fill = c[2] === 'property' ? GROUP_COLORS[(c[3] || 0) % GROUP_COLORS.length] : (c[2] === 'go' ? '#F2A900' : '#C9CED6');
+      el('rect', { x: (c[0] - b.minX) * 10 + 1, y: (c[1] - b.minY) * 10 + 1, width: 8, height: 8, rx: 1.5, fill: fill }, svg);
+    });
+    return svg;
+  }
+
+  window.MSBoard = {
+    create: function (svg, opts) { return new Board(svg, opts); },
+    mini: mini,
+    entries: entries,
+    money: money,
+    GROUP_COLORS: GROUP_COLORS,
+    TOKEN_COLORS: TOKEN_COLORS,
+    TYPE_LABEL: {
+      go: 'Старт', property: 'Улица', railroad: 'Вокзал', utility: 'Компания', chance: 'Шанс', chest: 'Казна',
+      tax: 'Налог', jail: 'Тюрьма', go_to_jail: 'В тюрьму', free: 'Свободная клетка'
+    }
+  };
+})();
