@@ -37,6 +37,11 @@
   <meta property="og:type" content="<?= htmlspecialchars((string) $ogType, ENT_QUOTES, 'UTF-8') ?>">
   <meta property="og:title" content="<?= htmlspecialchars((string) $ogTitle, ENT_QUOTES, 'UTF-8') ?>">
   <meta property="og:description" content="<?= htmlspecialchars((string) $ogDescription, ENT_QUOTES, 'UTF-8') ?>">
+  <meta property="og:site_name" content="<?= __h('Моностейн') ?>">
+  <meta property="og:image" content="<?= htmlspecialchars(rtrim(\Stain\Config::get('APP_URL', 'http://localhost:8080'), '/') . '/assets/og.png', ENT_QUOTES, 'UTF-8') ?>">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <meta property="og:locale" content="<?= \Stain\I18n::lang() === 'en' ? 'en_US' : 'ru_RU' ?>">
   <?php endif; ?>
   <?php if (isset($jsonLd) && $jsonLd !== ''): ?>

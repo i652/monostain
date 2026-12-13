@@ -670,3 +670,13 @@ CREATE TABLE IF NOT EXISTS holiday_progress (
   games INT NOT NULL DEFAULT 0,
   PRIMARY KEY (user_id, holiday)
 );
+
+-- Вход через VK ID и Яндекс ID: внешний аккаунт → игрок.
+CREATE TABLE IF NOT EXISTS user_identities (
+  provider VARCHAR(16) NOT NULL,
+  subject VARCHAR(64) NOT NULL,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (provider, subject)
+);
+CREATE INDEX IF NOT EXISTS idx_user_identities_user ON user_identities (user_id);

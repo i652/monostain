@@ -30,6 +30,7 @@ ob_start();
       <input type="text" readonly value="<?= htmlspecialchars((string) $invite['url'], ENT_QUOTES, 'UTF-8') ?>" id="ms-invite-url" aria-label="<?= __h('Ваша ссылка') ?>">
       <button type="button" class="ms-btn ms-btn--primary" id="ms-invite-copy"><?= __h('Копировать') ?></button>
     </div>
+    <?php $shareUrl = (string) $invite['url']; $shareText = __('Сыграем в Моностейн?'); require __DIR__ . '/partials/share_links.php'; ?>
     <p class="small" style="margin:0"><?= __h('Пришло по ссылке:') ?> <b><?= (int) $invite['invited'] ?></b> <?= __h('· доиграли и получили награду:') ?> <b><?= (int) $invite['rewarded'] ?></b></p>
   </div>
   <?php endif; ?>
@@ -92,6 +93,24 @@ ob_start();
     <button type="button" class="ms-btn ms-btn--primary" data-pwa-install hidden><?= __h('Установить приложение') ?></button>
     <p class="small" data-pwa-ios hidden><?= __h('На iPhone: кнопка «Поделиться» → «На экран „Домой“».') ?></p>
     <p class="small" data-pwa-installed hidden><?= __h('Приложение уже установлено — вы в нём.') ?></p>
+  </div>
+</section>
+<?php endif; ?>
+<?php $oauthList = \Stain\Services\OAuthService::enabled(); ?>
+<?php if ($oauthList !== []): ?>
+<section class="ms" style="max-width:960px;margin:0 auto 24px">
+  <div class="ms-card">
+    <h3><?= __h('Быстрый вход') ?></h3>
+    <p class="small muted"><?= __h('Привяжите аккаунт, чтобы входить в один клик без пароля.') ?></p>
+    <div class="ms-action__row">
+      <?php foreach ($oauthList as $op): ?>
+        <?php if (in_array($op['code'], $linkedProviders ?? [], true)): ?>
+          <span class="ms-pill ms-pill--indigo"><?= __h('{name} привязан', ['name' => $op['title']]) ?> ✓</span>
+        <?php else: ?>
+          <a class="ms-btn ms-btn--sm" href="/auth/oauth/<?= $op['code'] ?>?link=1"><?= __h('Привязать {name}', ['name' => $op['title']]) ?></a>
+        <?php endif; ?>
+      <?php endforeach; ?>
+    </div>
   </div>
 </section>
 <?php endif; ?>

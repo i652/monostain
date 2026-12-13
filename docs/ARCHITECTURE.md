@@ -173,6 +173,12 @@ roll → (branch)* → buy | auction | debt | act → act → следующий
 
 Исходный язык — русский. `src/I18n.php` выбирает язык (cookie `ms_lang` → Accept-Language → ru) и переводит по словарю `lang/en.php`, где ключ — русская строка-шаблон с метками `{x}`. PHP: `__('Ход {n}', ['n' => 3])`, в шаблонах `__h()` (с экранированием). Клиент: `layout.php` встраивает словарь в `<script id="ms-i18n">` (только для en), `public/assets/i18n.js` даёт `T(s, params)` и `TP(n, one, few, many)`; строковые параметры тоже ищутся в словаре (названия клеток). Ответы API и JSON в шаблонах проходят через `I18n::tree()`: строка длиной от 3 символов, целиком совпавшая с ключом, заменяется (кроме ключей `f`, `a`, `m`, `text`, `nickname`, `about`). Журнал движка: `log($kind, $template, $params)` хранит `m` (готовый русский текст), `f` и `a` — клиент показывает `T(f, a)`. Новая строка интерфейса = обёртка в `__()`/`T()` + перевод в `lang/en.php`; `tests/I18nTest.php` проверяет шаблоны журнала и метки.
 
+## Вход через VK ID и Яндекс ID
+
+`OAuthService` (провайдеры включаются переменными `VKID_CLIENT_ID`, `YANDEX_CLIENT_ID` и их `*_SECRET`). `/auth/oauth/{vk|yandex}` ставит подписанную HMAC cookie `ms_oauth` (provider, state, PKCE verifier, `back`, id для привязки, срок 10 минут) и уводит к провайдеру; `/callback` сверяет state, меняет code на токен, читает профиль и находит или создаёт пользователя через `user_identities(provider, subject)`. Почта не используется для слияния: занятая или пустая заменяется на `{provider}-{id}@oauth.monostain.invalid`. Переход по `back` — только на свой путь (`safeBack`). HTTP-транспорт подменяется в тестах (`tests/OAuthTest.php`, SQLite в памяти).
+
+Гость по `/game/{id}?invite=…` получает `invite_landing.php` (превью стола, og-теги, формы входа со скрытым `back`); после входа `renderGameRoom` сажает его за стол по приглашению. Картинка ссылок — `public/assets/og.png` из `bin/og_image.php`.
+
 ## Аналитика
 
 `src/Services/AnalyticsService.php` считает отчёт прямо из `users`, `game_players`/`games` и оплаченных `shop_orders` (без отдельных таблиц событий): ряды по дням через `generate_series` в часовом поясе Europe/Moscow, когорты по дню регистрации, воронку и денежные метрики. Страница `/panel/analytics?days=7|30|90` (`templates/analytics.php` + `public/assets/analytics.js`) рисует данные, встроенные в JSON на странице; доступ — роль admin.
