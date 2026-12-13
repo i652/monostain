@@ -14,7 +14,9 @@
     version: -1,
     chatId: 0,
     chat: [],
-    tab: 'props',
+    tab: null,
+    modal: null,
+    hudBox: null,
     selected: null,
     offset: 0,
     busy: false,
@@ -35,10 +37,12 @@
   var els = {
     title: $('#ms-title'), dice: $('#ms-dice'), phase: $('#ms-phase'), timer: $('#ms-timer'),
     players: $('#ms-players'), log: $('#ms-log'), svg: $('#ms-svg'), overlay: $('#ms-overlay'),
-    action: $('#ms-action'), cellinfo: $('#ms-cellinfo'), tabs: $('#ms-tabs'), panel: $('#ms-tabpanel')
+    action: $('#ms-action'), cellinfo: $('#ms-cellinfo'), tabs: $('#ms-tabs'), panel: null,
+    topbar: $('#ms-topbar'), hud: $('#ms-hud'), tip: $('#ms-tip'), wrap: $('#ms-boardwrap')
   };
+  var homes = { topbar: els.topbar.parentNode };
 
-  var board = B.create(els.svg, { onCellClick: onCellClick });
+  var board = B.create(els.svg, { onCellClick: onCellClick, onCellHover: onCellHover });
 
   // ------------------------------------------------------------------ утилиты
 
@@ -160,7 +164,7 @@
         if (t.status === 'open' && t.to === me && !S.seenTrades[e[0]]) {
           S.seenTrades[e[0]] = true;
           if (prevStatus !== null) {
-            toast(snap.state.players[t.from].name + T(' предлагает сделку — вкладка «Сделки»'));
+            toast(snap.state.players[t.from].name + T(' предлагает обмен'));
             signal('trade');
           }
         }
@@ -231,13 +235,185 @@
     setBusy(true);
     var body = Object.assign({ action: action, client_msg_id: uid() }, extra || {});
     return api('POST', '/api/v1/game/' + gameId + '/commands', body)
-      .then(function (snap) { applySnapshot(snap); })
-      .catch(function (e) { toast(e.message, true); })
-      .then(function () { S.busy = false; setBusy(false); });
+      .then(function (snap) { applySnapshot(snap); return true; })
+      .catch(function (e) { toast(e.message, true); return false; })
+      .then(function (ok) { S.busy = false; setBusy(false); return ok; });
   }
 
   function setBusy(on) {
     root.querySelectorAll('[data-cmd]').forEach(function (b) { b.disabled = on; });
+  }
+
+  // ------------------------------------------------------------------ центр поля и подсказки
+
+  /** Пустая середина кольца (в рамке нет клеток) — туда ставим кубики, фазу и журнал. */
+  function freeCenter(b) {
+    var list = B.entries(b && b.cells).map(function (e) { return e[1]; });
+    if (!list.length) return null;
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    list.forEach(function (c) { x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y); x1 = Math.max(x1, c.x); y1 = Math.max(y1, c.y); });
+    if (x1 - x0 < 4 || y1 - y0 < 4) return null;
+    var inside = list.some(function (c) { return c.x > x0 && c.x < x1 && c.y > y0 && c.y < y1; });
+    return inside ? null : { cols: x1 - x0 + 1, rows: y1 - y0 + 1 };
+  }
+
+  function placeHud() {
+    var box = S.hudBox;
+    if (!box) {
+      if (els.topbar.parentNode !== homes.topbar) homes.topbar.insertBefore(els.topbar, els.wrap);
+      els.hud.hidden = true;
+      root.classList.remove('has-hud');
+      return;
+    }
+    if (els.topbar.parentNode !== els.hud) els.hud.appendChild(els.topbar);
+    els.hud.hidden = false;
+    root.classList.add('has-hud');
+    var vb = els.svg.viewBox && els.svg.viewBox.baseVal;
+    if (!vb || !vb.width) return;
+    var wr = els.wrap.getBoundingClientRect();
+    var sr = els.svg.getBoundingClientRect();
+    var k = Math.min(sr.width / vb.width, sr.height / vb.height);
+    var ox = sr.left - wr.left + (sr.width - vb.width * k) / 2;
+    var oy = sr.top - wr.top + (sr.height - vb.height * k) / 2;
+    var step = B.CELL + B.GAP, pad = 10;
+    var ux = step + pad, uy = step + pad;
+    var uw = (box.cols - 2) * step - B.GAP - 2 * pad, uh = (box.rows - 2) * step - B.GAP - 2 * pad;
+    els.hud.style.left = (ox + (ux - vb.x) * k) + 'px';
+    els.hud.style.top = (oy + (uy - vb.y) * k) + 'px';
+    els.hud.style.width = (uw * k) + 'px';
+    els.hud.style.height = (uh * k) + 'px';
+  }
+  if (window.ResizeObserver) new ResizeObserver(function () { placeHud(); }).observe(els.wrap);
+  else window.addEventListener('resize', placeHud);
+
+  /** Подсказка при наведении на клетку: название, цена, владелец, постройки. */
+  var canHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
+  function onCellHover(pos, ev) {
+    var s = st();
+    if (!canHover || pos === null || !s || !ev) { els.tip.hidden = true; return; }
+    var c = cellOf(pos);
+    var pr = s.props[pos];
+    var rows = [];
+    rows.push('<span class="ms-tip__type">' + esc(typeLabel(c.type)) + (c.price ? ' · ' + money(c.price) : (c.type === 'tax' ? ' · −' + money(c.tax) : '')) + '</span>');
+    if (pr) {
+      var o = s.players[pr.owner];
+      rows.push('<span class="ms-tip__owner"><i style="background:' + playerColor(o) + '"></i>' + esc(pr.owner === s.me ? T('Ваша') : o.name) +
+        (pr.houses === 5 ? ' · ' + T('отель') : pr.houses ? ' · ' + T('домов:') + ' ' + pr.houses : '') + (pr.mortgaged ? ' · ' + T('заложена') : '') + '</span>');
+    } else if (c.price) {
+      rows.push('<span class="ms-tip__owner muted">' + T('Свободна') + '</span>');
+    }
+    if (c.type === 'property' && c.rent && s.rules.build !== false && s.rules.rent_scale !== 'group') rows.push('<span class="muted">' + T('Аренда без домов') + ' ' + money(c.rent[0]) + ' · ' + T('с отелем') + ' ' + money(c.rent[5]) + '</span>');
+    els.tip.innerHTML = '<b>' + esc(c.name) + '</b>' + rows.join('');
+    els.tip.hidden = false;
+    var wr = els.wrap.getBoundingClientRect();
+    var cr = ev.currentTarget.getBoundingClientRect();
+    var tw = els.tip.offsetWidth, th = els.tip.offsetHeight;
+    var x = Math.max(4, Math.min(wr.width - tw - 4, cr.left - wr.left + cr.width / 2 - tw / 2));
+    var y = cr.top - wr.top - th - 8;
+    if (y < 4) y = cr.bottom - wr.top + 8;
+    els.tip.style.left = x + 'px';
+    els.tip.style.top = y + 'px';
+  }
+
+  // ------------------------------------------------------------------ журнал: всплывающие события + попап с историей
+
+  var LOG_KIND = {
+    buy: T('Покупки'), auction: T('Торги'), trade: T('Обмены'), deal: T('Обмены'), pay: T('Аренда'),
+    build: T('Постройки'), mortgage: T('Залог'), card: T('Карточки'), jail: T('Тюрьма')
+  };
+  var LOG_FILTERS = [['', T('Все')], ['buy', T('Покупки')], ['auction', T('Торги')], ['trade', T('Обмены')], ['pay', T('Аренда')], ['build', T('Постройки и залог')], ['card', T('Карточки')], ['jail', T('Тюрьма')]];
+  S.logAll = [];
+  S.logFilter = { p: '', k: '' };
+
+  function logText(l) { return l.f ? T(l.f, l.a) : T(l.m); }
+  function logKey(l) { return l.t + '|' + l.k + '|' + l.m; }
+  function logGroup(k) { return k === 'deal' ? 'trade' : k === 'mortgage' ? 'build' : k; }
+  /** Имена игроков, к которым относится запись (кто действует и кому платят/предлагают). */
+  function logPeople(l) {
+    var a = l.a || {};
+    return [a.p, a.to, a.from].filter(function (x) { return typeof x === 'string' && x !== ''; });
+  }
+
+  // Сервер хранит последние записи; клиент копит всё, что видел за сессию, чтобы история не обрезалась.
+  function mergeLog(list) {
+    var all = S.logAll;
+    if (!all.length) { S.logAll = list.slice(); return []; }
+    var lastKey = logKey(all[all.length - 1]);
+    var from = -1;
+    for (var i = list.length - 1; i >= 0; i--) { if (logKey(list[i]) === lastKey) { from = i; break; } }
+    var fresh = from >= 0 ? list.slice(from + 1) : list.filter(function (l) { return !all.some(function (x) { return logKey(x) === logKey(l); }); });
+    S.logAll = all.concat(fresh).slice(-1000);
+    return fresh;
+  }
+
+  var FEED_MAX = 3;
+  var feed = null;
+  function feedBox() {
+    if (feed) return feed;
+    feed = document.createElement('div');
+    feed.className = 'ms-feed';
+    feed.setAttribute('aria-live', 'polite');
+    document.body.appendChild(feed);
+    return feed;
+  }
+  /** Всплывающее событие в нижнем углу: не больше трёх сразу, старые уходят первыми. */
+  function pushFeed(l) {
+    if (l.k === 'land' && !/союзник/.test(l.m)) return; // «на клетке …» — видно по фишке на поле
+    var box = feedBox();
+    var n = document.createElement('button');
+    n.type = 'button';
+    n.className = 'ms-feed__item ms-feed__item--' + logGroup(l.k);
+    n.setAttribute('data-open-log', '');
+    n.textContent = logText(l);
+    box.appendChild(n);
+    while (box.children.length > FEED_MAX) box.firstChild.remove();
+    setTimeout(function () { n.classList.add('is-gone'); setTimeout(function () { n.remove(); }, 300); }, l.k === 'auction' ? 6000 : 4500);
+  }
+
+  function renderLog(s) {
+    els.log.hidden = true;
+    var fresh = mergeLog(s.log || []);
+    fresh.slice(-FEED_MAX).forEach(pushFeed);
+    if (S.modal && S.modal.kind === 'log') renderJournal(s);
+  }
+
+  /** Последние ставки текущего аукциона — рядом с кнопками ставок. */
+  function auctionFeed() {
+    var out = [];
+    for (var i = S.logAll.length - 1; i >= 0 && out.length < 4; i--) {
+      var l = S.logAll[i];
+      if (l.k !== 'auction') { if (l.k === 'turn') break; continue; }
+      if (/выставляется|уходит на аукцион/.test(l.f || l.m)) break;
+      out.push('<li>' + esc(logText(l)) + '</li>');
+    }
+    return out.length ? '<ul class="ms-bids">' + out.join('') + '</ul>' : '';
+  }
+
+  function renderJournal(s) {
+    setModalHead(esc(T('Журнал партии')));
+    var f = S.logFilter;
+    var chip = function (attr, val, label, on, dot) {
+      return '<button type="button" class="ms-chip' + (on ? ' is-on' : '') + '" ' + attr + '="' + esc(val) + '">' + (dot ? '<i style="background:' + dot + '"></i>' : '') + esc(label) + '</button>';
+    };
+    var who = chip('data-log-p', '', T('Все игроки'), f.p === '') + s.players.map(function (p) { return chip('data-log-p', p.name, p.name, f.p === p.name, playerColor(p)); }).join('');
+    var kinds = LOG_FILTERS.map(function (x) { return chip('data-log-k', x[0], x[1], f.k === x[0]); }).join('');
+    var rows = S.logAll.filter(function (l) {
+      if (f.k && logGroup(l.k) !== f.k) return false;
+      if (f.p && logPeople(l).indexOf(f.p) < 0) return false;
+      return true;
+    }).slice().reverse();
+    var colorOf = {};
+    s.players.forEach(function (p) { colorOf[p.name] = playerColor(p); });
+    var list = rows.map(function (l) {
+      var p = l.a && l.a.p;
+      var d = new Date(l.t * 1000);
+      var tm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+      return '<li class="ms-jrow ms-jrow--' + esc(logGroup(l.k)) + '"><span class="ms-jrow__dot" style="background:' + (colorOf[p] || 'var(--ms-line-strong)') + '"></span>' +
+        '<span class="ms-jrow__text">' + esc(logText(l)) + '</span>' +
+        (LOG_KIND[l.k] ? '<span class="ms-jrow__kind">' + esc(LOG_KIND[l.k]) + '</span>' : '') + '<time>' + tm + '</time></li>';
+    }).join('');
+    els.panel.innerHTML = '<div class="ms-jfilter"><div class="ms-chips">' + who + '</div><div class="ms-chips">' + kinds + '</div></div>' +
+      (list ? '<ol class="ms-journal">' + list + '</ol>' : '<p class="muted">' + T('Таких событий пока не было.') + '</p>');
   }
 
   // ------------------------------------------------------------------ рендер
@@ -255,6 +431,8 @@
     if (S.boardKey !== key) {
       board.setBoard(s.board);
       S.boardKey = key;
+      S.hudBox = freeCenter(s.board);
+      placeHud();
     }
     // Тема поля из магазина видна только владельцу.
     var myTheme = s.me >= 0 && s.players[s.me].skin ? s.players[s.me].skin.theme : 'classic';
@@ -267,7 +445,7 @@
     renderLog(s);
     renderAction(s);
     renderCellInfo();
-    renderTab();
+    renderModal();
     renderHighlights();
     els.overlay.classList.add('hidden');
     var myTurn = isMyTurn() || (s.phase === 'auction' && can('bid')) || (s.phase === 'debt' && can('pay_debt')) || (s.phase === 'debt' && can('bankrupt'));
@@ -306,6 +484,7 @@
   }
   setInterval(tickTimer, 500);
 
+  // Карточка игрока — кнопка: по нажатию открывается его имущество (у себя — с управлением), оттуда — обмен.
   function renderPlayers(s) {
     var html = s.players.map(function (p, i) {
       var meta = [];
@@ -316,20 +495,14 @@
       if (p.jail_cards > 0) meta.push(('<span class="ms-pill">' + T('освобождение ×')) + p.jail_cards + '</span>');
       if (p.afk > 0 && !p.out) meta.push(('<span class="ms-pill ms-pill--red">' + T('пропуск') + ' ') + p.afk + '/3</span>');
       if (s.winner === i || (s.winner_team != null && p.team === s.winner_team)) meta.push(('<span class="ms-pill ms-pill--amber">' + T('победитель') + '</span>'));
-      if (p.team != null && s.me >= 0 && i !== s.me && !p.out && !s.players[s.me].out && s.players[s.me].team === p.team && s.phase !== 'finished') {
-        [100, 300].forEach(function (a) {
-          if (s.players[s.me].cash >= a) meta.push(btn(T('Передать ') + money(a), 'gift', { to: p.id, amount: a }, 'ms-btn--sm'));
-        });
-      }
-      meta.push(('<span>' + T('капитал') + ' ') + money(p.worth) + '</span>');
-      meta.push('<span>' + propsOf(s, i).length + (' ' + T('влад.') + '</span>'));
+      meta.push('<span class="ms-player__props">' + propsOf(s, i).length + ' ' + T('влад.') + '</span>');
       var pop = S.pops && S.pops[p.id] && S.pops[p.id].until > Date.now() ? '<span class="ms-react-pop" aria-hidden="true">' + S.pops[p.id].e + '</span>' : '';
-      return '<div class="ms-player' + (s.turn === i && s.phase !== 'finished' ? ' is-turn' : '') + (p.out ? ' is-out' : '') + (s.me === i ? ' is-me' : '') + '">' + pop +
+      var hint = s.me === i ? T('Моё имущество') : T('Имущество и обмен');
+      return '<button type="button" data-player="' + i + '" title="' + esc(hint + ' · ' + T('капитал') + ' ' + money(p.worth)) + '" class="ms-player' + (s.turn === i && s.phase !== 'finished' ? ' is-turn' : '') + (p.out ? ' is-out' : '') + (s.me === i ? ' is-me' : '') + '">' + pop +
         '<span class="ms-player__dot" style="background:' + playerColor(p) + '"></span>' +
-        '<span class="ms-player__name">' + (p.skin && p.skin.club ? ('<span class="ms-club-tag" title="' + T('Клуб') + '">') + esc(p.skin.club) + '</span> ' : '') + esc(p.name) +
-        (s.me >= 0 && i !== s.me && !p.bot ? ' <button type="button" class="ms-report-btn" data-report="' + p.id + T('" title="Пожаловаться" aria-label="Пожаловаться на ') + esc(p.name) + '">⚑</button>' : '') + '</span>' +
+        '<span class="ms-player__name">' + (p.skin && p.skin.club ? ('<span class="ms-club-tag" title="' + T('Клуб') + '">') + esc(p.skin.club) + '</span> ' : '') + esc(p.name) + '</span>' +
         '<span class="ms-player__cash' + cashFxClass(i) + '">' + money(p.cash) + cashFxHtml(i) + '</span>' +
-        '<span class="ms-player__meta">' + meta.join(' ') + '</span></div>';
+        '<span class="ms-player__meta">' + meta.join(' ') + '</span></button>';
     }).join('');
     els.players.innerHTML = html;
     renderReactBar(s);
@@ -369,11 +542,7 @@
 
   function autoEndLeft(s) { return Math.max(0, Math.ceil(s.deadline - nowSec())); }
 
-  function renderLog(s) {
-    els.log.innerHTML = (s.log || []).slice().reverse().map(function (l) {
-      return '<div class="ms-log__item ms-log__item--' + esc(l.k) + '">' + esc(l.f ? T(l.f, l.a) : T(l.m)) + '</div>';
-    }).join('');
-  }
+
 
   /** Что происходит на спецклетке — простыми словами. */
   function cellHelpHtml(s, pos) {
@@ -435,6 +604,8 @@
       (rows ? '<table>' + rows + '</table>' : '') + '</div></div>';
   }
 
+  function propsLink(label) { return '<button type="button" class="ms-linkbtn" data-tab="props">' + label + '</button>'; }
+
   function btn(label, action, extra, cls) {
     return '<button type="button" class="ms-btn ' + (cls || '') + '" data-cmd="' + action + '"' +
       (extra ? " data-extra='" + esc(JSON.stringify(extra)) + "'" : '') + '>' + label + '</button>';
@@ -478,7 +649,7 @@
     branch: T('Развилка! Выберите путь — у каждого своя клетка остановки. Наведите на кнопку, чтобы увидеть маршрут на поле.'),
     buy: T('Свободная улица: купите её или откажитесь — тогда она уйдёт на аукцион.'),
     auction: T('Аукцион: повышайте ставку или пасуйте. Улица достаётся последней ставке.'),
-    act: T('Можно строить дома (нужна вся группа одного цвета), закладывать улицы и предлагать сделки во вкладке «Сделки». Потом завершите ход.'),
+    act: T('Можно строить дома (нужна вся группа одного цвета) и закладывать улицы — кнопка «Имущество». Чтобы предложить обмен, нажмите на карточку игрока. Потом завершите ход.'),
     debt: T('Нужно заплатить, а денег не хватает: продайте дома или заложите улицы. Если нечем — банкротство.')
   };
   function coachOff() { try { return localStorage.getItem('ms_coach_off') === '1'; } catch (e) { return false; } }
@@ -537,7 +708,7 @@
       var bidder = a.bidder !== null && a.bidder !== undefined ? s.players[a.bidder].name : T('нет');
       var min = Math.max(10, a.bid + 10);
       out = ('<div class="ms-action__title">' + T('Аукцион') + '</div>') + deedHtml(a.pos) +
-        ('<div>' + T('Ставка:') + ' <b>') + money(a.bid) + ('</b> ' + T('· лидирует:') + ' <b>') + esc(bidder) + '</b></div>';
+        ('<div>' + T('Ставка:') + ' <b>') + money(a.bid) + ('</b> ' + T('· лидирует:') + ' <b>') + esc(bidder) + '</b></div>' + auctionFeed();
       if (can('bid')) {
         out += '<div class="ms-action__row">' +
           [min, a.bid + 50, a.bid + 100].filter(function (v, i, arr) { return v >= min && v <= p.cash && arr.indexOf(v) === i; })
@@ -553,7 +724,7 @@
       var debtor = s.players[d.debtor];
       if (d.debtor === me) {
         out = ('<div class="ms-action__title">' + T('Нужно заплатить') + ' ') + money(d.amount) + '</div>' +
-          '<p class="small">' + esc(d.reason) + T('. На руках ') + money(p.cash) + (T('. Продайте дома или заложите имущество во вкладке «Имущество».') + '</p>') +
+          '<p class="small">' + esc(d.reason) + T('. На руках ') + money(p.cash) + (T('. Продайте дома или заложите имущество:') + ' ' + propsLink(T('открыть «Имущество»')) + '</p>') +
           (can('pay_debt') ? btn(T('Заплатить ') + money(d.amount), 'pay_debt', null, 'ms-btn--amber ms-btn--big') : '') +
           btn(T('Объявить банкротство'), 'bankrupt', null, 'ms-btn--danger');
       } else {
@@ -567,7 +738,7 @@
           '<div class="ms-action__row">' +
           (can('pay_bail') ? btn(T('Залог 50'), 'pay_bail') : '') +
           (can('use_jail_card') ? btn(T('Освобождение'), 'use_jail_card') : '') + '</div>' +
-          (buildable(s, me).length ? ('<p class="muted small">' + T('До броска можно строить — вкладка «Имущество».') + '</p>') : '');
+          (buildable(s, me).length ? ('<p class="muted small">' + T('До броска можно строить:') + ' ' + propsLink(T('открыть «Имущество»')) + '</p>') : '');
       } else if (s.phase === 'branch') {
         var steps = s.pending.steps;
         out = ('<div class="ms-action__title">' + T('Развилка: куда идём?') + '</div>') +
@@ -597,7 +768,7 @@
             (can('hold') ? '<div class="ms-action__row">' + btn(T('Не спешить — хочу поторговаться'), 'hold', null, 'ms-btn--sm ms-btn--ghost') + '</div>' : '');
         } else {
           out = '<div class="ms-action__title">' + (again ? T('Дубль! Ещё бросок') : T('Действия')) + '</div>' +
-            ('<p class="muted small">' + (buildable(s, me).length ? T('Можно строить — вкладка «Имущество». Потом завершите ход.') : T('Стройте, закладывайте, предлагайте сделки. Потом завершите ход.')) + '</p>') +
+            ('<p class="muted small">' + (buildable(s, me).length ? T('Можно строить:') + ' ' + propsLink(T('открыть «Имущество»')) + T('. Потом завершите ход.') : T('Стройте, закладывайте, предлагайте обмен. Потом завершите ход.')) + '</p>') +
             btn(again ? T('Бросить ещё раз') : T('Завершить ход'), 'end_turn', null, (again ? 'ms-btn--amber' : 'ms-btn--primary') + ' ms-btn--big');
         }
       } else {
@@ -614,7 +785,7 @@
         (can('repay') ? btn(T('Погасить ') + money(Math.min(p.loan || 0, p.cash)), 'repay', { amount: Math.min(p.loan || 0, p.cash) }, 'ms-btn--sm') : '') +
         (p.loan ? ('<span class="small muted">' + T('долг банку') + ' ') + money(p.loan) + '</span>' : '') + '</div>';
     }
-    out = drawnCardHtml(s) + out + coachHtml(s);
+    out = drawnCardHtml(s) + out + incomingHtml(s) + coachHtml(s);
     els.action.innerHTML = out;
     markAdvised();
     var routes = els.action.querySelectorAll('[data-route]');
@@ -713,10 +884,67 @@
     els.cellinfo.classList.remove('hidden');
   }
 
-  // ------------------------------------------------------------------ вкладки
+  // ------------------------------------------------------------------ попапы: имущество, сделки, чат, правила
+
+  var MODAL_TITLE = { props: T('Моё имущество'), trades: T('Сделки'), chat: T('Чат'), rules: T('Правила партии'), log: T('Журнал партии') };
+  var dlg = null;
+
+  function ensureDialog() {
+    if (dlg) return dlg;
+    dlg = document.createElement('dialog');
+    dlg.className = 'ms-dialog ms-pop';
+    dlg.innerHTML = '<div class="ms-pop__head">' +
+      '<button type="button" class="ms-pop__back" data-pop-back hidden aria-label="' + T('Назад') + '" title="' + T('Назад') + '">‹</button>' +
+      '<h3 class="ms-pop__title"></h3>' +
+      '<button type="button" class="ms-close" data-pop-close aria-label="' + T('Закрыть') + '" title="' + T('Закрыть') + '">×</button></div>' +
+      '<div class="ms-pop__body"></div>';
+    root.appendChild(dlg);
+    dlg.addEventListener('close', function () { S.modal = null; S.tab = null; els.panel = null; renderTabs(); });
+    dlg.addEventListener('click', function (ev) { if (ev.target === dlg) dlg.close(); }); // клик по затемнению
+    return dlg;
+  }
+
+  function openModal(kind, opts) {
+    var d = ensureDialog();
+    S.modal = Object.assign({ kind: kind }, opts || {});
+    S.tab = kind;
+    els.panel = d.querySelector('.ms-pop__body');
+    els.panel.innerHTML = '';
+    d.className = 'ms-dialog ms-pop ms-pop--' + kind;
+    renderModal(true);
+    if (!d.open) d.showModal();
+    renderTabs();
+  }
+
+  function closeModal() { if (dlg && dlg.open) dlg.close(); }
+
+  function setModalHead(title, back) {
+    dlg.querySelector('.ms-pop__title').innerHTML = title;
+    dlg.querySelector('[data-pop-back]').hidden = !back;
+  }
+
+  function renderModal(force) {
+    if (!S.modal || !dlg) { renderTabs(); return; }
+    var s = st();
+    var m = S.modal;
+    if (m.kind === 'chat') { setModalHead(esc(MODAL_TITLE.chat)); renderChat(); return; }
+    if (!s) {
+      setModalHead(esc(MODAL_TITLE[m.kind] || ''));
+      els.panel.innerHTML = '<p class="muted">' + T('Станет доступно после старта партии.') + '</p>';
+      return;
+    }
+    // Форму обмена не перерисовываем на каждом опросе, чтобы не сбивать ввод.
+    if (m.kind === 'trade') { if (force) renderDeal(s); return; }
+    if (m.kind === 'player') renderPlayerSheet(s, m.pi);
+    else if (m.kind === 'props') renderPlayerSheet(s, s.me);
+    else if (m.kind === 'trades') renderTrades(s);
+    else if (m.kind === 'rules') renderRules(s);
+    else if (m.kind === 'log') renderJournal(s);
+    renderTabs();
+  }
 
   function renderTabs() {
-    els.tabs.querySelectorAll('button').forEach(function (b) {
+    els.tabs.querySelectorAll('[data-tab]').forEach(function (b) {
       var t = b.getAttribute('data-tab');
       b.classList.toggle('is-active', t === S.tab);
       var dot = b.querySelector('.ms-dot');
@@ -732,96 +960,206 @@
     return B.entries(s.trades).some(function (e) { return e[1].status === 'open' && e[1].to === s.me; });
   }
 
-  function renderTab() {
-    renderTabs();
-    var s = st();
-    if (S.tab === 'chat') { renderChat(); return; }
-    if (!s) {
-      els.panel.innerHTML = ('<p class="muted">' + T('Вкладка станет доступна после старта партии.') + '</p>');
-      return;
-    }
-    if (S.tab === 'props') renderProps(s);
-    else if (S.tab === 'trades') renderTrades(s);
-    else if (S.tab === 'rules') renderRules(s);
+  function cellColor(c) { return c.type === 'property' ? B.GROUP_COLORS[(c.group || 0) % B.GROUP_COLORS.length] : 'var(--ms-teal)'; }
+  function byGroup(a, b) {
+    var ca = cellOf(a); var cb = cellOf(b);
+    var ga = ca.type === 'property' ? ca.group : 99, gb = cb.type === 'property' ? cb.group : 99;
+    return (ga - gb) || (a - b);
+  }
+  function canTradeWith(s, pi) {
+    return s.me >= 0 && pi !== s.me && s.players[pi] && !s.players[s.me].out && !s.players[pi].out && s.phase !== 'finished';
   }
 
-  function renderProps(s) {
-    if (s.me < 0) { els.panel.innerHTML = ('<p class="muted">' + T('Вы не участвуете в партии.') + '</p>'); return; }
-    var mine = propsOf(s, s.me).sort(function (a, b) {
-      var ca = cellOf(a); var cb = cellOf(b);
-      return ((ca.group === null ? 99 : ca.group) - (cb.group === null ? 99 : cb.group)) || (a - b);
-    });
-    if (!mine.length) {
-      els.panel.innerHTML = ('<p class="muted">' + T('Пока ничего нет. Покупайте улицы, вокзалы и компании — соберите цветовую группу, чтобы строить дома.') + '</p>');
-      return;
-    }
-    els.panel.innerHTML = mine.map(function (pos) {
+  /** Имущество игрока. У себя — с кнопками «дом / заложить / выкупить», у других — просмотр и обмен. */
+  function renderPlayerSheet(s, pi) {
+    var p = s.players[pi];
+    if (!p) { closeModal(); return; }
+    var mine = pi === s.me;
+    setModalHead('<span class="ms-pop__dot" style="background:' + playerColor(p) + '"></span>' + esc(mine ? T('Моё имущество') : p.name));
+    var list = propsOf(s, pi).sort(byGroup);
+    var stats = '<div class="ms-sheet__stats">' +
+      '<div><span>' + T('Наличные') + '</span><b>' + money(p.cash) + '</b></div>' +
+      '<div><span>' + T('Капитал') + '</span><b>' + money(p.worth) + '</b></div>' +
+      '<div><span>' + T('Владений') + '</span><b>' + list.length + '</b></div></div>';
+    var body = list.length ? '<div class="ms-sheet__list">' + list.map(function (pos) {
       var c = cellOf(pos);
       var pr = s.props[pos];
-      var color = c.type === 'property' ? B.GROUP_COLORS[(c.group || 0) % B.GROUP_COLORS.length] : '#159A9C';
       var tag = pr.mortgaged ? (' <span class="ms-pill ms-pill--red">' + T('залог') + '</span>') : (pr.houses === 5 ? (' <span class="ms-pill">' + T('отель') + '</span>') : (pr.houses ? (' <span class="ms-pill">' + T('домов:') + ' ') + pr.houses + '</span>' : ''));
-      return '<div class="ms-prop"><span class="ms-prop__bar" style="background:' + color + '"></span>' +
-        '<span><span class="ms-prop__name">' + esc(c.name) + '</span>' + tag + '</span>' +
-        '<span class="ms-prop__acts">' + propButtons(s, pos) + '</span></div>';
-    }).join('');
+      var full = c.type === 'property' && ownsGroup(s, pi, c.group) ? (' <span class="ms-pill ms-pill--indigo">' + T('вся группа') + '</span>') : '';
+      return '<div class="ms-prop"><span class="ms-prop__bar" style="background:' + cellColor(c) + '"></span>' +
+        '<span><span class="ms-prop__name">' + esc(c.name) + '</span>' + tag + full +
+        '<span class="ms-prop__sub">' + esc(typeLabel(c.type)) + (c.price ? ' · ' + money(c.price) : '') + '</span></span>' +
+        '<span class="ms-prop__acts">' + (mine ? propButtons(s, pos) : '') + '</span></div>';
+    }).join('') + '</div>' : '<p class="muted">' + (mine ? T('Пока ничего нет. Покупайте улицы, вокзалы и компании — соберите цветовую группу, чтобы строить дома.') : T('Пока ничего не куплено.')) + '</p>';
+    var acts = [];
+    if (canTradeWith(s, pi)) acts.push('<button type="button" class="ms-btn ms-btn--primary" data-trade-with="' + pi + '">' + T('Предложить обмен') + '</button>');
+    if (p.team != null && s.me >= 0 && !mine && !p.out && !s.players[s.me].out && s.players[s.me].team === p.team && s.phase !== 'finished') {
+      [100, 300].forEach(function (a) {
+        if (s.players[s.me].cash >= a) acts.push(btn(T('Передать ') + money(a), 'gift', { to: p.id, amount: a }));
+      });
+    }
+    var report = !mine && s.me >= 0 && !p.bot ? '<button type="button" class="ms-linkbtn ms-sheet__report" data-report="' + p.id + '">' + T('Пожаловаться на игрока') + '</button>' : '';
+    els.panel.innerHTML = stats + body + (acts.length ? '<div class="ms-action__row ms-sheet__acts">' + acts.join('') + '</div>' : '') + report;
   }
 
-  function tradeDesc(s, t) {
-    var names = function (list) { return list.map(function (p) { return '«' + esc(cellOf(p).name) + '»'; }); };
-    var give = names(t.give);
-    if (t.give_cash) give.push(money(t.give_cash));
-    var get = names(t.get);
-    if (t.get_cash) get.push(money(t.get_cash));
-    return '<b>' + esc(s.players[t.from].name) + ('</b> ' + T('отдаёт') + ' ') + (give.join(', ') || T('ничего')) +
-      (' ' + T('и получает от') + ' <b>') + esc(s.players[t.to].name) + '</b> ' + (get.join(', ') || T('ничего'));
+  function tradeSide(s, list, cash) {
+    var items = list.map(function (pos) {
+      var c = cellOf(pos);
+      return '<li><i style="background:' + cellColor(c) + '"></i>' + esc(c.name) + '</li>';
+    });
+    if (cash) items.push('<li class="ms-tcard__cash">' + money(cash) + '</li>');
+    return items.length ? '<ul>' + items.join('') + '</ul>' : '<p class="muted small">' + T('ничего') + '</p>';
   }
 
-  function renderTrades(s) {
+  /** Карточка сделки: две колонки «отдаёт / получает» с точки зрения того, кто смотрит. */
+  function tradeCard(s, id, t) {
     var me = s.me;
     var STATUS = { open: T('ожидает'), accepted: T('принята'), declined: T('отклонена'), cancelled: T('отменена'), failed: T('не состоялась') };
-    var list = B.entries(s.trades).reverse().map(function (e) {
-      var id = e[0]; var t = e[1];
-      var acts = '';
-      if (t.status === 'open' && t.to === me) acts = btn(T('Принять'), 'trade_accept', { id: id }, 'ms-btn--sm ms-btn--primary') + btn(T('Отклонить'), 'trade_decline', { id: id }, 'ms-btn--sm');
-      if (t.status === 'open' && t.from === me) acts = btn(T('Отозвать'), 'trade_cancel', { id: id }, 'ms-btn--sm');
-      return '<div class="ms-trade"><div>' + tradeDesc(s, t) + '</div><div class="ms-action__row"><span class="ms-pill">' + (STATUS[t.status] || esc(t.status)) + '</span>' + acts + '</div></div>';
-    }).join('');
-    var form = '';
-    if (me >= 0 && !s.players[me].out && s.phase !== 'finished') {
-      var partners = s.players.map(function (p, i) { return [p, i]; }).filter(function (x) { return x[1] !== me && !x[0].out; });
-      if (S.trade.to === null || !partners.some(function (x) { return x[1] === S.trade.to; })) {
-        S.trade.to = partners.length ? partners[0][1] : null;
-      }
-      var tradeable = function (pi) {
-        return propsOf(s, pi).filter(function (pos) {
-          var c = cellOf(pos);
-          if (c.type !== 'property') return true;
-          return groupCells(s, c.group).every(function (g) { return !s.props[g] || s.props[g].houses === 0; });
-        });
-      };
-      var checks = function (list, side) {
-        if (!list.length) return ('<span class="muted small">' + T('нечего предложить') + '</span>');
-        return list.map(function (pos) {
-          return '<label class="ms-check small"><input type="checkbox" data-trade-side="' + side + '" value="' + pos + '"' + (S.trade[side][pos] ? ' checked' : '') + '> ' + esc(cellOf(pos).name) + '</label>';
-        }).join('');
-      };
-      if (S.trade.to !== null) {
-        form = ('<div class="ms-trade"><b>' + T('Новая сделка') + '</b>') +
-          ('<label class="ms-field">' + T('С кем') + '<select id="ms-trade-to">') + partners.map(function (x) {
-            return '<option value="' + x[1] + '"' + (x[1] === S.trade.to ? ' selected' : '') + '>' + esc(x[0].name) + (x[0].bot ? T(' (бот)') : '') + '</option>';
-          }).join('') + '</select></label>' +
-          ('<div class="ms-trade__cols"><div><div class="small muted">' + T('Отдаю') + '</div><div class="ms-trade__list">') + checks(tradeable(me), 'give') + '</div>' +
-          ('<label class="ms-field">' + T('Деньги<input type="number" min="0" id="ms-trade-gc" value="')) + (S.trade.give_cash || 0) + '"></label></div>' +
-          ('<div><div class="small muted">' + T('Получаю') + '</div><div class="ms-trade__list">') + checks(tradeable(S.trade.to), 'get') + '</div>' +
-          ('<label class="ms-field">' + T('Деньги<input type="number" min="0" id="ms-trade-tc" value="')) + (S.trade.get_cash || 0) + '"></label></div></div>' +
-          ('<button type="button" class="ms-btn ms-btn--primary" data-cmd="trade-send">' + T('Предложить') + '</button>') +
-          ('<span class="muted small">' + T('Сделка проходит только после согласия второй стороны. Боты оценивают выгоду сами.') + '</span></div>');
-      }
+    var from = s.players[t.from], to = s.players[t.to];
+    var head, left, right, lt, rt;
+    if (t.to === me) {
+      head = '<b>' + esc(from.name) + '</b> ' + T('предлагает вам обмен');
+      lt = T('Вы получаете'); left = tradeSide(s, t.give, t.give_cash);
+      rt = T('Вы отдаёте'); right = tradeSide(s, t.get, t.get_cash);
+    } else if (t.from === me) {
+      head = T('Вы предлагаете') + ' <b>' + esc(to.name) + '</b>';
+      lt = T('Вы отдаёте'); left = tradeSide(s, t.give, t.give_cash);
+      rt = T('Вы получаете'); right = tradeSide(s, t.get, t.get_cash);
+    } else {
+      head = '<b>' + esc(from.name) + '</b> ⇄ <b>' + esc(to.name) + '</b>';
+      lt = esc(from.name) + ' ' + T('отдаёт'); left = tradeSide(s, t.give, t.give_cash);
+      rt = esc(to.name) + ' ' + T('отдаёт'); right = tradeSide(s, t.get, t.get_cash);
     }
-    els.panel.innerHTML = form + (list || ('<p class="muted small">' + T('Сделок пока не было.') + '</p>'));
+    var acts = '';
+    if (t.status === 'open' && t.to === me) acts = btn(T('Принять'), 'trade_accept', { id: id }, 'ms-btn--sm ms-btn--primary') + btn(T('Отклонить'), 'trade_decline', { id: id }, 'ms-btn--sm');
+    if (t.status === 'open' && t.from === me) acts = btn(T('Отозвать'), 'trade_cancel', { id: id }, 'ms-btn--sm');
+    return '<div class="ms-tcard is-' + esc(t.status) + (t.status === 'open' && t.to === me ? ' is-incoming' : '') + '">' +
+      '<div class="ms-tcard__head"><span>' + head + '</span><span class="ms-pill">' + (STATUS[t.status] || esc(t.status)) + '</span></div>' +
+      '<div class="ms-tcard__cols"><div><div class="ms-tcard__label">' + lt + '</div>' + left + '</div>' +
+      '<div><div class="ms-tcard__label">' + rt + '</div>' + right + '</div></div>' +
+      (acts ? '<div class="ms-action__row">' + acts + '</div>' : '') + '</div>';
+  }
+
+  /** «Сделки»: шаг 1 — выбрать игрока; ниже — входящие и история. */
+  function renderTrades(s) {
+    setModalHead(esc(T('Сделки')));
+    var me = s.me;
+    var pick = '';
+    var partners = s.players.map(function (p, i) { return i; }).filter(function (i) { return canTradeWith(s, i); });
+    if (partners.length) {
+      pick = '<section class="ms-pick"><h4>' + T('Новый обмен: с кем?') + '</h4><div class="ms-pick__list">' + partners.map(function (i) {
+        var p = s.players[i];
+        return '<button type="button" class="ms-pick__btn" data-trade-with="' + i + '"><span class="ms-player__dot" style="background:' + playerColor(p) + '"></span>' +
+          '<span class="ms-pick__name">' + esc(p.name) + '</span><span class="ms-pick__meta">' + money(p.cash) + ' · ' + propsOf(s, i).length + ' ' + T('влад.') + '</span></button>';
+      }).join('') + '</div><p class="muted small">' + T('Или нажмите на карточку игрока слева.') + '</p></section>';
+    }
+    var all = B.entries(s.trades).reverse();
+    var inc = all.filter(function (e) { return e[1].status === 'open' && e[1].to === me; });
+    var rest = all.filter(function (e) { return !(e[1].status === 'open' && e[1].to === me); });
+    var list = inc.concat(rest).map(function (e) { return tradeCard(s, e[0], e[1]); }).join('');
+    els.panel.innerHTML = pick + '<section class="ms-tlist"><h4>' + T('Предложения') + '</h4>' + (list || ('<p class="muted small">' + T('Сделок пока не было.') + '</p>')) + '</section>';
+  }
+
+  // ---- шаг 2: собрать предложение
+
+  function startDeal(pi, wantPos) {
+    S.trade = { to: pi, give: {}, get: {}, give_cash: 0, get_cash: 0 };
+    if (wantPos !== undefined) S.trade.get[wantPos] = true;
+    openModal('trade');
+  }
+
+  function picked(side) {
+    return Object.keys(S.trade[side]).filter(function (k) { return S.trade[side][k]; }).map(Number);
+  }
+
+  function dealColumn(s, side, owner, title, cashId) {
+    var cash = side === 'give' ? S.trade.give_cash : S.trade.get_cash;
+    var max = s.players[owner].cash;
+    var items = propsOf(s, owner).sort(byGroup).map(function (pos) {
+      var c = cellOf(pos);
+      var pr = s.props[pos];
+      var ok = c.type !== 'property' || groupCells(s, c.group).every(function (g) { return !s.props[g] || s.props[g].houses === 0; });
+      var note = ok ? esc(typeLabel(c.type)) + (pr.mortgaged ? ' · ' + T('заложена') : '') : T('в группе есть дома');
+      return '<label class="ms-deal__item' + (ok ? '' : ' is-off') + '"><input type="checkbox" data-trade-side="' + side + '" value="' + pos + '"' +
+        (S.trade[side][pos] && ok ? ' checked' : '') + (ok ? '' : ' disabled') + '>' +
+        '<span class="ms-deal__bar" style="background:' + cellColor(c) + '"></span>' +
+        '<span class="ms-deal__name">' + esc(c.name) + '<small>' + note + '</small></span>' +
+        '<span class="ms-deal__price">' + (c.price ? money(c.price) : '') + '</span></label>';
+    }).join('');
+    return '<section class="ms-deal__col ms-deal__col--' + side + '"><h4>' + title + '</h4>' +
+      '<div class="ms-deal__list">' + (items || ('<p class="muted small">' + T('Нет имущества') + '</p>')) + '</div>' +
+      '<label class="ms-deal__cash"><span>' + T('Деньги') + '</span><input type="number" inputmode="numeric" min="0" step="10" max="' + max + '" id="' + cashId + '" value="' + (cash || '') + '" placeholder="0">' +
+      '<small class="muted">' + T('есть') + ' ' + money(max) + '</small></label></section>';
+  }
+
+  function renderDeal(s) {
+    var pi = S.trade.to;
+    var p = s.players[pi];
+    if (!canTradeWith(s, pi)) { openModal('trades'); return; }
+    setModalHead('<span class="ms-pop__dot" style="background:' + playerColor(p) + '"></span>' + T('Обмен с') + ' ' + esc(p.name), true);
+    els.panel.innerHTML = '<div class="ms-deal">' +
+      dealColumn(s, 'give', s.me, T('Вы отдаёте'), 'ms-trade-gc') +
+      '<div class="ms-deal__swap" aria-hidden="true">⇄</div>' +
+      dealColumn(s, 'get', pi, T('Вы получаете'), 'ms-trade-tc') + '</div>' +
+      '<div class="ms-deal__sum" id="ms-deal-sum" aria-live="polite"></div>' +
+      '<div class="ms-action__row"><button type="button" class="ms-btn ms-btn--primary ms-btn--big" data-cmd="trade-send" id="ms-deal-send">' + T('Предложить обмен') + '</button></div>' +
+      '<p class="muted small">' + (p.bot ? T('Бот ответит сразу: он сам оценивает выгоду.') : T('Обмен пройдёт, только если игрок согласится.')) + '</p>';
+    renderDealSum(s);
+  }
+
+  function renderDealSum(s) {
+    var box = document.getElementById('ms-deal-sum');
+    if (!box) return;
+    var me = s.me, pi = S.trade.to;
+    var give = picked('give'), get = picked('get');
+    var gc = Math.max(0, Math.floor(S.trade.give_cash || 0)), tc = Math.max(0, Math.floor(S.trade.get_cash || 0));
+    var value = function (list) { return list.reduce(function (a, pos) { return a + (cellOf(pos).price || 0); }, 0); };
+    var names = function (list, cash) {
+      var out = list.map(function (pos) { return '«' + esc(cellOf(pos).name) + '»'; });
+      if (cash) out.push(money(cash));
+      return out.length ? out.join(', ') : '<span class="muted">' + T('ничего') + '</span>';
+    };
+    var diff = (value(get) + tc) - (value(give) + gc);
+    // Чьи группы соберутся после обмена.
+    var after = function (pos) {
+      if (give.indexOf(pos) >= 0) return pi;
+      if (get.indexOf(pos) >= 0) return me;
+      return s.props[pos] ? s.props[pos].owner : null;
+    };
+    var notes = [];
+    var groups = {};
+    give.concat(get).forEach(function (pos) { var c = cellOf(pos); if (c.type === 'property') groups[c.group] = true; });
+    Object.keys(groups).forEach(function (g) {
+      g = Number(g);
+      var cells = groupCells(s, g);
+      var dot = '<i class="ms-deal__gdot" style="background:' + B.GROUP_COLORS[g % B.GROUP_COLORS.length] + '"></i>';
+      if (cells.every(function (pos) { return after(pos) === me; }) && !ownsGroup(s, me, g)) notes.push('<li class="is-up">' + dot + T('Вы соберёте всю группу — можно строить дома') + '</li>');
+      if (cells.every(function (pos) { return after(pos) === pi; }) && !ownsGroup(s, pi, g)) notes.push('<li class="is-down">' + dot + esc(s.players[pi].name) + ' ' + T('соберёт всю группу') + '</li>');
+    });
+    var empty = !give.length && !get.length && !gc && !tc;
+    var errs = [];
+    if (gc > s.players[me].cash) errs.push(T('У вас нет столько денег.'));
+    if (tc > s.players[pi].cash) errs.push(esc(s.players[pi].name) + ' ' + T('не хватит денег.'));
+    var bal = empty ? '' : '<div class="ms-deal__bal ' + (diff > 0 ? 'is-up' : diff < 0 ? 'is-down' : '') + '">' +
+      (diff > 0 ? T('По ценам клеток вы в плюсе на') + ' ' + money(diff) : diff < 0 ? T('По ценам клеток вы отдаёте больше на') + ' ' + money(-diff) : T('По ценам клеток обмен равный')) + '</div>';
+    box.innerHTML = empty ? '<p class="muted">' + T('Отметьте, что отдаёте и что хотите получить. Можно добавить деньги.') + '</p>' :
+      '<div class="ms-deal__row"><span>' + T('Вы отдаёте') + '</span><b>' + names(give, gc) + '</b></div>' +
+      '<div class="ms-deal__row"><span>' + T('Вы получаете') + '</span><b>' + names(get, tc) + '</b></div>' + bal +
+      (notes.length ? '<ul class="ms-deal__notes">' + notes.join('') + '</ul>' : '') +
+      (errs.length ? '<p class="ms-error small">' + errs.join(' ') + '</p>' : '');
+    var sendBtn = document.getElementById('ms-deal-send');
+    if (sendBtn) sendBtn.disabled = empty || errs.length > 0;
+  }
+
+  /** Входящие предложения — прямо в блоке хода, чтобы не искать их во вкладках. */
+  function incomingHtml(s) {
+    if (s.me < 0 || s.phase === 'finished') return '';
+    return B.entries(s.trades).filter(function (e) { return e[1].status === 'open' && e[1].to === s.me; })
+      .map(function (e) { return tradeCard(s, e[0], e[1]); }).join('');
   }
 
   function renderRules(s) {
+    setModalHead(esc(MODAL_TITLE.rules));
     var r = s.rules;
     var MODE_DESC = {
       classic: T('Классика: дома и отели, аукцион за отказ от покупки, двойная аренда за собранную группу.'),
@@ -845,7 +1183,8 @@
       ('<div class="ms-card small"><b>' + T('Честные кубики') + '</b><p>' + T('До первого броска сервер опубликовал отпечаток секретного зерна. Все броски выводятся из этого зерна. После партии зерно раскрывается: SHA-256 от зерна должен совпасть с отпечатком.') + '</p>') +
       ('<div class="muted">' + T('Отпечаток:') + '</div><div class="mono">') + esc(s.seed_hash) + '</div>' +
       (s.seed ? ('<div class="muted" style="margin-top:6px">' + T('Зерно (раскрыто):') + '</div><div class="mono">') + esc(s.seed) + '</div><div id="ms-verify" class="small"></div>' : '') + '</div>' +
-      ('<div class="ms-card small"><b>' + T('Развилки') + '</b><p>' + T('Клетка со значком ⑂ — перекрёсток. Когда фишка проходит через него, вы выбираете путь: интерфейс заранее показывает номера шагов и клетку, где вы остановитесь. Если не выбрать — фишка пойдёт по первому маршруту.') + '</p></div>');
+      ('<div class="ms-card small"><b>' + T('Развилки') + '</b><p>' + T('Клетка со значком ⑂ — перекрёсток. Когда фишка проходит через него, вы выбираете путь: интерфейс заранее показывает номера шагов и клетку, где вы остановитесь. Если не выбрать — фишка пойдёт по первому маршруту.') + '</p></div>') +
+      ('<div class="ms-card small"><b>' + T('Горячие клавиши') + '</b><p>' + T('Пробел — главное действие, 1/2 — маршрут на развилке, Esc — снять выделение клетки.') + '</p></div>');
     if (s.seed && window.crypto && crypto.subtle) {
       crypto.subtle.digest('SHA-256', new TextEncoder().encode(s.seed)).then(function (buf) {
         var hex = Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
@@ -920,6 +1259,8 @@
     if (l.board && S.boardKey !== 'lobby') {
       board.setBoard(l.board);
       S.boardKey = 'lobby';
+      S.hudBox = freeCenter(l.board);
+      placeHud();
     }
     els.title.textContent = T('Ожидание игроков');
     els.dice.innerHTML = '';
@@ -936,6 +1277,7 @@
     }
     els.players.innerHTML = seats.join('');
     var r = l.rules || {};
+    els.log.hidden = false;
     els.log.innerHTML = ('<div class="ms-log__item">' + T('Ход:') + ' ') + (r.turn_seconds || 60) + T(' с · Старт: ') + money(r.start_cash || 1500) +
       ' · ' + (r.duration_minutes ? T('лимит ') + r.duration_minutes + T(' мин') : T('без лимита времени')) + '</div>' +
       ('<div class="ms-log__item">' + T('Свободные места при старте займут боты.') + '</div>');
@@ -955,7 +1297,7 @@
     els.overlay.innerHTML = ('<div class="ms-overlay__box"><h2>' + T('Скоро начнём') + '</h2><p class="muted">' + T('Поле:') + ' ') + esc(root.getAttribute('data-board') || '') +
       (T('. Отправьте друзьям ссылку-приглашение или начните с ботами.') + '</p></div>');
     els.cellinfo.classList.add('hidden');
-    renderTab();
+    renderModal();
   }
 
   /** Кнопки «Поделиться» в мессенджерах для ссылки-приглашения. */
@@ -1180,23 +1522,34 @@
         .then(function () { renderAction(st()); });
       return;
     }
+    if (ev.target.closest('[data-pop-close]')) { closeModal(); return; }
+    var lp = ev.target.closest('[data-log-p],[data-log-k]');
+    if (lp) {
+      if (lp.hasAttribute('data-log-p')) S.logFilter.p = lp.getAttribute('data-log-p'); else S.logFilter.k = lp.getAttribute('data-log-k');
+      if (st()) renderJournal(st());
+      return;
+    }
+    if (ev.target.closest('[data-pop-back]')) { openModal('trades'); return; }
+    var pl = ev.target.closest('[data-player]');
+    if (pl && st()) {
+      var pi = Number(pl.getAttribute('data-player'));
+      openModal(pi === st().me ? 'props' : 'player', { pi: pi });
+      return;
+    }
+    var tw = ev.target.closest('[data-trade-with]');
+    if (tw) { startDeal(Number(tw.getAttribute('data-trade-with'))); return; }
     var t = ev.target.closest('[data-cmd],[data-act],[data-tab],[data-close-cell],[data-trade-for]');
     if (!t || !root.contains(t)) return;
     if (t.hasAttribute('data-tab')) {
-      S.tab = t.getAttribute('data-tab');
-      if (S.tab === 'chat') els.panel.innerHTML = '';
-      renderTab();
+      var kind = t.getAttribute('data-tab');
+      if (S.modal && S.modal.kind === kind) closeModal(); else openModal(kind);
       return;
     }
     if (t.hasAttribute('data-act')) { lobbyAction(t.getAttribute('data-act')); return; }
     if (t.hasAttribute('data-close-cell')) { S.selected = null; renderCellInfo(); renderHighlights(); return; }
     if (t.hasAttribute('data-trade-for')) {
       var pos = Number(t.getAttribute('data-trade-for'));
-      var s = st();
-      S.trade = { to: s.props[pos].owner, give: {}, get: {}, give_cash: 0, get_cash: 0 };
-      S.trade.get[pos] = true;
-      S.tab = 'trades';
-      renderTab();
+      startDeal(st().props[pos].owner, pos);
       return;
     }
     var cmd = t.getAttribute('data-cmd');
@@ -1208,11 +1561,13 @@
       var st0 = st();
       var give = Object.keys(S.trade.give).filter(function (k) { return S.trade.give[k]; }).map(Number);
       var get = Object.keys(S.trade.get).filter(function (k) { return S.trade.get[k]; }).map(Number);
-      var gc = Number(document.getElementById('ms-trade-gc').value) || 0;
-      var tc = Number(document.getElementById('ms-trade-tc').value) || 0;
-      send('trade_offer', { to: st0.players[S.trade.to].id, give: give, get: get, give_cash: gc, get_cash: tc }).then(function () {
+      var gc = Math.max(0, Math.floor(Number(document.getElementById('ms-trade-gc').value) || 0));
+      var tc = Math.max(0, Math.floor(Number(document.getElementById('ms-trade-tc').value) || 0));
+      send('trade_offer', { to: st0.players[S.trade.to].id, give: give, get: get, give_cash: gc, get_cash: tc }).then(function (ok) {
+        if (!ok) return;
         S.trade = { to: S.trade.to, give: {}, get: {}, give_cash: 0, get_cash: 0 };
-        renderTab();
+        toast(T('Предложение отправлено'));
+        openModal('trades');
       });
       return;
     }
@@ -1225,16 +1580,21 @@
 
   root.addEventListener('change', function (ev) {
     var t = ev.target;
-    if (t.id === 'ms-trade-to') {
-      S.trade = { to: Number(t.value), give: S.trade.give, get: {}, give_cash: S.trade.give_cash, get_cash: S.trade.get_cash };
-      renderTab();
-    } else if (t.hasAttribute('data-trade-side')) {
+    if (t.hasAttribute('data-trade-side')) {
       S.trade[t.getAttribute('data-trade-side')][t.value] = t.checked;
-    } else if (t.id === 'ms-trade-gc') {
-      S.trade.give_cash = Number(t.value) || 0;
-    } else if (t.id === 'ms-trade-tc') {
-      S.trade.get_cash = Number(t.value) || 0;
+      if (st()) renderDealSum(st());
     }
+  });
+
+  document.addEventListener('click', function (ev) {
+    if (ev.target.closest('[data-open-log]') && !root.contains(ev.target)) openModal('log');
+  });
+
+  root.addEventListener('input', function (ev) {
+    var t = ev.target;
+    if (t.id !== 'ms-trade-gc' && t.id !== 'ms-trade-tc') return;
+    S.trade[t.id === 'ms-trade-gc' ? 'give_cash' : 'get_cash'] = Number(t.value) || 0;
+    if (st()) renderDealSum(st());
   });
 
   root.addEventListener('submit', function (ev) {
@@ -1251,7 +1611,8 @@
 
   // Горячие клавиши: пробел — главное действие, 1/2/3 — маршрут на развилке.
   document.addEventListener('keydown', function (ev) {
-    if (ev.target.closest('input,textarea,select')) return;
+    if (ev.target.closest('input,textarea,select,[data-player]')) return;
+    if (dlg && dlg.open) return; // в попапе клавиши работают как обычно
     var s = st();
     if (!s) return;
     if (ev.key === ' ' || ev.key === 'Enter') {
