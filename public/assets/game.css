@@ -570,3 +570,6 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-landing__steps h2 { font-size: 20px; margin: 0 0 8px; }
 .ms-landing__steps ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--ms-text-2); }
 .ms-landing__news { max-width: 1100px; margin: 8px auto 12px; }
+.ms-board-art { opacity: .35; pointer-events: none; }
+.ms-board-pick { position: relative; }
+.ms-board-pick__icon { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; }

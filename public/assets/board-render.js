@@ -121,6 +121,14 @@
         }
       }
     }
+    // Иллюстрация тематического поля — во внутренней области кольца, под клетками.
+    if (typeof board.art === 'string' && /^\/assets\/boards\/[a-z0-9_-]+\.(svg|webp|png)$/.test(board.art) && !this.opts.grid) {
+      var ix = S + GAP, iw = w - 2 * (S + GAP), ih = h - 2 * (S + GAP);
+      if (iw > 0 && ih > 0) {
+        var art = el('image', { class: 'ms-board-art', x: ix, y: ix, width: iw, height: ih, preserveAspectRatio: 'xMidYMid slice' }, svg);
+        art.setAttribute('href', board.art);
+      }
+    }
     this.gLinks = el('g', { class: 'ms-links' }, svg);
     this.gCells = el('g', { class: 'ms-cells' }, svg);
     this.gMarks = el('g', { class: 'ms-marks' }, svg);

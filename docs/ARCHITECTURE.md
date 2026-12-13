@@ -173,6 +173,10 @@ roll → (branch)* → buy | auction | debt | act → act → следующий
 
 Исходный язык — русский. `src/I18n.php` выбирает язык (cookie `ms_lang` → Accept-Language → ru) и переводит по словарю `lang/en.php`, где ключ — русская строка-шаблон с метками `{x}`. PHP: `__('Ход {n}', ['n' => 3])`, в шаблонах `__h()` (с экранированием). Клиент: `layout.php` встраивает словарь в `<script id="ms-i18n">` (только для en), `public/assets/i18n.js` даёт `T(s, params)` и `TP(n, one, few, many)`; строковые параметры тоже ищутся в словаре (названия клеток). Ответы API и JSON в шаблонах проходят через `I18n::tree()`: строка длиной от 3 символов, целиком совпавшая с ключом, заменяется (кроме ключей `f`, `a`, `m`, `text`, `nickname`, `about`). Журнал движка: `log($kind, $template, $params)` хранит `m` (готовый русский текст), `f` и `a` — клиент показывает `T(f, a)`. Новая строка интерфейса = обёртка в `__()`/`T()` + перевод в `lang/en.php`; `tests/I18nTest.php` проверяет шаблоны журнала и метки.
 
+## Тематические поля
+
+`BoardThemes::THEMES[код]` — название, имена колод, названия клеток по позициям и колоды `chance`/`chest` (те же виды карточек, что у обычных). `Board::themed()` накладывает названия на `Board::crossroads()` и пишет `board.theme`. Шаблон поля хранит код в `game_board_templates.theme`; `GameService::loadBoard()` добавляет `theme` и `art` (если есть `public/assets/boards/{код}.svg|webp|png`). Движок выбирает колоду по `board.theme` и остаётся без БД.
+
 ## Вход через VK ID и Яндекс ID
 
 `OAuthService` (провайдеры включаются переменными `VKID_CLIENT_ID`, `YANDEX_CLIENT_ID` и их `*_SECRET`). `/auth/oauth/{vk|yandex}` ставит подписанную HMAC cookie `ms_oauth` (provider, state, PKCE verifier, `back`, id для привязки, срок 10 минут) и уводит к провайдеру; `/callback` сверяет state, меняет code на токен, читает профиль и находит или создаёт пользователя через `user_identities(provider, subject)`. Почта не используется для слияния: занятая или пустая заменяется на `{provider}-{id}@oauth.monostain.invalid`. Переход по `back` — только на свой путь (`safeBack`). HTTP-транспорт подменяется в тестах (`tests/OAuthTest.php`, SQLite в памяти).

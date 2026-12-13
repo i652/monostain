@@ -662,6 +662,9 @@ DELETE FROM user_achievements WHERE code = 'monopolist';
 
 -- Версия встроенного поля: при смене bin/migrate.php перезаписывает его клетки.
 ALTER TABLE game_board_templates ADD COLUMN IF NOT EXISTS builtin_version INT NOT NULL DEFAULT 0;
+-- Тематические встроенные поля (Stain\Game\BoardThemes): код темы, у остальных NULL.
+ALTER TABLE game_board_templates ADD COLUMN IF NOT EXISTS theme VARCHAR(16);
+CREATE UNIQUE INDEX IF NOT EXISTS game_board_templates_theme_uq ON game_board_templates (theme) WHERE theme IS NOT NULL;
 
 -- Праздники: сколько партий ярмарки доиграл игрок (для дорожки наград).
 CREATE TABLE IF NOT EXISTS holiday_progress (
