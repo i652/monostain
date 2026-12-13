@@ -23,8 +23,15 @@ final class GameService
     public function __construct(
         private readonly GameRepository $games,
         private readonly UserRepository $users,
-        private readonly ?ShopService $shop = null
+        private readonly ?ShopService $shop = null,
+        private readonly ?ModerationService $moderation = null
     ) {}
+
+    /** Запрет игр (бан) не пускает за новые столы и в очередь; идущие партии доигрываются. */
+    public function assertCanPlay(array $actor): void
+    {
+        $this->moderation?->assertCanPlay((int) $actor['sub']);
+    }
 
     // ------------------------------------------------------------------ лобби
 
@@ -34,6 +41,7 @@ final class GameService
      */
     public function createGame(array $actor, array $data): array
     {
+        $this->assertCanPlay($actor);
         $maxPlayers = max(2, min(8, (int) ($data['max_players'] ?? 4)));
         if (($data['mode'] ?? '') === 'teams') {
             $maxPlayers = 4; // две команды по двое
@@ -112,6 +120,7 @@ final class GameService
 
     public function joinOpen(array $actor, string $gameId): array
     {
+        $this->assertCanPlay($actor);
         $pdo = $this->games->pdo();
         $pdo->beginTransaction();
         try {
@@ -612,6 +621,7 @@ final class GameService
         if ($player === null) {
             throw new \RuntimeException('Forbidden');
         }
+        $this->moderation?->assertCanChat((int) $actor['sub']);
         $game = $this->games->findGameById($gameId);
         $settings = $this->settings((array) $game);
         if (($settings['chat_filter'] ?? true) !== false) {

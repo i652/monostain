@@ -116,6 +116,7 @@ final class MatchService
         if (!isset(self::MODES[$mode])) {
             throw new \InvalidArgumentException('Неизвестный режим рейтинговой игры');
         }
+        $this->gameService->assertCanPlay($actor);
         $uid = (int) $actor['sub'];
         $user = $this->users->findById($uid);
         $this->queue->enqueue($uid, $mode, (int) ($user['rating'] ?? 1000));

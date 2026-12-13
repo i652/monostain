@@ -251,7 +251,8 @@
       meta.push('<span>' + propsOf(s, i).length + ' влад.</span>');
       return '<div class="ms-player' + (s.turn === i && s.phase !== 'finished' ? ' is-turn' : '') + (p.out ? ' is-out' : '') + (s.me === i ? ' is-me' : '') + '">' +
         '<span class="ms-player__dot" style="background:' + playerColor(p) + '"></span>' +
-        '<span class="ms-player__name">' + esc(p.name) + '</span>' +
+        '<span class="ms-player__name">' + esc(p.name) +
+        (s.me >= 0 && i !== s.me && !p.bot ? ' <button type="button" class="ms-report-btn" data-report="' + p.id + '" title="Пожаловаться" aria-label="Пожаловаться на ' + esc(p.name) + '">⚑</button>' : '') + '</span>' +
         '<span class="ms-player__cash">' + money(p.cash) + '</span>' +
         '<span class="ms-player__meta">' + meta.join(' ') + '</span></div>';
     }).join('');
@@ -742,7 +743,44 @@
 
   // ------------------------------------------------------------------ события
 
+  // Жалоба на игрока: причина + комментарий, решение — на странице «Модерация».
+  var REPORT_REASONS = [['abuse', 'Оскорбления в чате'], ['spam', 'Спам или реклама'], ['cheat', 'Сговор или нечестная игра'],
+    ['afk', 'Бросил партию'], ['nick', 'Недопустимый ник'], ['other', 'Другое']];
+  function openReport(playerId) {
+    var s = st();
+    var target = s && s.players.filter(function (q) { return q.id === playerId; })[0];
+    if (!target) return;
+    var dlg = document.createElement('dialog');
+    dlg.className = 'ms-dialog';
+    dlg.innerHTML = '<form method="dialog" class="ms-form">' +
+      '<h3>Жалоба на ' + esc(target.name) + '</h3>' +
+      '<div class="ms-dialog__reasons">' + REPORT_REASONS.map(function (r, k) {
+        return '<label><input type="radio" name="reason" value="' + r[0] + '"' + (k === 0 ? ' checked' : '') + '> ' + r[1] + '</label>';
+      }).join('') + '</div>' +
+      '<label class="ms-field">Что случилось <textarea name="comment" rows="3" maxlength="500" placeholder="Необязательно, кроме «Другое»"></textarea></label>' +
+      '<p class="small muted">Модератор увидит сообщения игрока в этой партии. Решение появится на странице «Модерация».</p>' +
+      '<div class="ms-action__row"><button type="submit" class="ms-btn ms-btn--primary" value="send">Отправить</button>' +
+      '<button type="submit" class="ms-btn ms-btn--ghost" value="cancel" formnovalidate>Отмена</button></div></form>';
+    document.body.appendChild(dlg);
+    var form = dlg.querySelector('form');
+    form.addEventListener('submit', function (e) {
+      if (!e.submitter || e.submitter.value !== 'send') return;
+      e.preventDefault();
+      e.submitter.disabled = true;
+      api('POST', '/api/v1/reports', { game_id: gameId, player_id: playerId, reason: form.reason.value, comment: form.comment.value })
+        .then(function (r) { toast(r.message); dlg.close(); })
+        .catch(function (err) { toast(err.message, true); e.submitter.disabled = false; });
+    });
+    dlg.addEventListener('close', function () { dlg.remove(); });
+    dlg.showModal();
+  }
+
   root.addEventListener('click', function (ev) {
+    var rp = ev.target.closest('[data-report]');
+    if (rp) {
+      openReport(parseInt(rp.getAttribute('data-report'), 10));
+      return;
+    }
     var bf = ev.target.closest('[data-befriend]');
     if (bf) {
       bf.disabled = true;

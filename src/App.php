@@ -32,6 +32,7 @@ final class App
     private ?ShopService $shopService = null;
     private ?\Stain\Services\FriendService $friendService = null;
     private ?\Stain\Services\MatchService $matchService = null;
+    private ?\Stain\Services\ModerationService $moderationService = null;
     private ?\Stain\Http\RateLimiter $rateLimiter = null;
     private ?CategoryRepository $categoryRepository = null;
     private ?UserRepository $userRepository = null;
@@ -61,7 +62,8 @@ final class App
             $this->mediaService = new MediaService($mediaRepository, $postRepository);
             $this->shopService = new ShopService(new ShopRepository($pdo));
             $this->rateLimiter = new \Stain\Http\RateLimiter($pdo);
-            $this->gameService = new GameService($gameRepository, $this->userRepository, $this->shopService);
+            $this->moderationService = new \Stain\Services\ModerationService(new \Stain\Repositories\ModerationRepository($pdo), $gameRepository);
+            $this->gameService = new GameService($gameRepository, $this->userRepository, $this->shopService, $this->moderationService);
             $this->friendService = new \Stain\Services\FriendService(new \Stain\Repositories\FriendRepository($pdo), $this->userRepository, $this->gameService);
             $this->matchService = new \Stain\Services\MatchService(new \Stain\Repositories\MatchRepository($pdo), $gameRepository, $this->userRepository, $this->gameService);
             // No background worker/cron: promote scheduled posts on requests.
@@ -169,6 +171,8 @@ final class App
             ['POST', '#^/api/v1/friends(/|$)#', 20, 60, 'user'],
             ['POST', '#^/api/v1/match$#', 20, 60, 'user'],
             ['GET', '#^/api/v1/match$#', 40, 60, 'user'],
+            ['POST', '#^/api/v1/reports$#', 10, 3600, 'user'],
+            ['POST', '#^/api/v1/moderation/sanctions/[0-9]+/appeal$#', 5, 3600, 'user'],
         ];
         foreach ($rules as $i => [$m, $re, $limit, $window, $scope]) {
             if ($m === $method && preg_match($re, $path) === 1) {
@@ -1276,6 +1280,41 @@ final class App
         $title = 'Рейтинг - Моностейн';
         $description = 'Лиги, лидеры недели и рейтинговый поиск';
         require dirname(__DIR__) . '/templates/rating.php';
+    }
+
+    private function renderModeration(): void
+    {
+        $viewer = $this->requireAuth();
+        $modData = $this->moderationService->pageData($viewer);
+        $title = 'Модерация - Моностейн';
+        $description = 'Правила общения, журнал наказаний и апелляции';
+        require dirname(__DIR__) . '/templates/moderation.php';
+    }
+
+    private function handleModerationApi(string $what, int $id = 0, string $sub = ''): void
+    {
+        $actor = $this->requireAuth();
+        $in = $this->jsonInput();
+        $m = $this->moderationService;
+        if ($what === 'report') {
+            $this->respondJson($m->report($actor, (string) ($in['game_id'] ?? ''), (int) ($in['player_id'] ?? 0), (string) ($in['reason'] ?? ''), (string) ($in['comment'] ?? '')), 201);
+            return;
+        }
+        if ($what === 'decide') {
+            $this->respondJson($m->decide($actor, $id, (string) ($in['decision'] ?? ''), (string) ($in['note'] ?? '')));
+            return;
+        }
+        if ($what === 'sanction' && $sub === 'appeal') {
+            $m->appeal($actor, $id, (string) ($in['text'] ?? ''));
+            $this->respondJson(['ok' => true]);
+            return;
+        }
+        if ($what === 'sanction' && $sub === 'appeal-decision') {
+            $m->decideAppeal($actor, $id, ($in['accept'] ?? false) === true, (string) ($in['answer'] ?? ''));
+            $this->respondJson(['ok' => true]);
+            return;
+        }
+        $this->respondJson(['error' => 'Not found', 'code' => 'NOT_FOUND'], 404);
     }
 
     private function handleMatchApi(string $method): void

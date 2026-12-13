@@ -90,6 +90,10 @@ roll → (branch)* → buy | auction | debt | act → act → следующий
 
 Очередь: `match_queue` (одна строка на игрока, `game_id` заполняется при подборе и удаляется, когда игрок забрал партию). `MatchService::status()` при каждом опросе вызывает `match(mode)`: транзакция, `pg_advisory_xact_lock(hashtext('match:'||mode))`, удаление устаревших, `pickGroups()` по строкам `FOR UPDATE`, `GameService::createRankedGame()` (создать, посадить, `startLocked()`). Лиги — `MatchService::LEAGUES` / `league()`.
 
+## Модерация
+
+`ModerationService` + `ModerationRepository`. Жалоба `POST /api/v1/reports {game_id, player_id, reason, comment}` (только участник на живого соперника). Решение `POST /api/v1/moderation/reports/{id} {decision, note}` закрывает разом все открытые жалобы на игрока по этой партии и при наказании создаёт `sanctions`. Апелляция `POST /api/v1/moderation/sanctions/{id}/appeal {text}`, ответ `…/appeal-decision {accept, answer}` (accept → `revoked_at`). Проверки: `GameService::assertCanPlay()` в `createGame`/`joinOpen`/`MatchService::join`, `assertCanChat()` в `postChat`. Сроки показываются по Москве.
+
 ## Боты-торговцы
 
 `Bot::tradeMove()` в фазе действий: если боту не хватает ровно одной улицы группы, он предлагает владельцу обмен (встречная улица + доплата так, чтобы бот-партнёр счёл сделку выгодной). Одно открытое предложение, не чаще раза в два раунда, через два раунда без ответа отзывает. За людей по таймеру не торгует.

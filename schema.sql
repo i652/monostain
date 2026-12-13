@@ -470,3 +470,40 @@ CREATE TABLE IF NOT EXISTS rating_events (
 );
 CREATE INDEX IF NOT EXISTS idx_rating_events_time ON rating_events (created_at);
 CREATE INDEX IF NOT EXISTS idx_rating_events_game ON rating_events (game_id);
+
+-- Модерация: жалобы из партии, наказания с причиной и сроком, апелляции.
+CREATE TABLE IF NOT EXISTS reports (
+  id BIGSERIAL PRIMARY KEY,
+  reporter_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  target_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  game_id UUID NOT NULL,
+  reason VARCHAR(20) NOT NULL,
+  comment VARCHAR(500) NOT NULL DEFAULT '',
+  status VARCHAR(10) NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved', 'rejected')),
+  decision_note VARCHAR(500),
+  resolved_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+  resolved_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (reporter_id, target_id, game_id)
+);
+CREATE INDEX IF NOT EXISTS idx_reports_open ON reports (status, created_at);
+CREATE INDEX IF NOT EXISTS idx_reports_target ON reports (target_id, created_at);
+
+CREATE TABLE IF NOT EXISTS sanctions (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind VARCHAR(10) NOT NULL CHECK (kind IN ('mute', 'ban')),
+  reason VARCHAR(500) NOT NULL,
+  report_id BIGINT REFERENCES reports(id) ON DELETE SET NULL,
+  game_id UUID,
+  created_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ,
+  revoked_at TIMESTAMPTZ,
+  appeal_text VARCHAR(1000),
+  appeal_at TIMESTAMPTZ,
+  appeal_status VARCHAR(10) NOT NULL DEFAULT 'none' CHECK (appeal_status IN ('none', 'pending', 'accepted', 'rejected')),
+  appeal_answer VARCHAR(500)
+);
+CREATE INDEX IF NOT EXISTS idx_sanctions_user ON sanctions (user_id, kind);
+CREATE INDEX IF NOT EXISTS idx_sanctions_appeal ON sanctions (appeal_status);

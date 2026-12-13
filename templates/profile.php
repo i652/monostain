@@ -20,7 +20,7 @@ ob_start();
     <div class="ms-card ms-stat"><span class="ms-stat__v"><?= (int) $gs['wins'] ?></span><span class="muted small">побед (<?= (int) $gs['win_rate'] ?>%)</span></div>
     <div class="ms-card ms-stat"><span class="ms-stat__v"><?= number_format((int) $gs['best_cash'], 0, '', ' ') ?></span><span class="muted small">лучший банк победы</span></div>
   </div>
-  <p class="muted small">Рейтинг меняется только в <a href="/rating">рейтинговых партиях</a>: соперников подбирает очередь, ботов нет. Обычные столы и игры с друзьями — без очков. Онлайн-партий: <?= (int) $gs['played_online'] ?>.</p>
+  <p class="muted small">Рейтинг меняется только в <a href="/rating">рейтинговых партиях</a>: соперников подбирает очередь, ботов нет. Обычные столы и игры с друзьями — без очков. Правила общения, жалобы и журнал наказаний — на странице <a href="/moderation">«Модерация»</a>. Онлайн-партий: <?= (int) $gs['played_online'] ?>.</p>
   <div class="ms-form__row" style="align-items:start">
     <div class="ms-card">
       <h3 style="margin-bottom:8px">Последние партии</h3>

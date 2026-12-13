@@ -340,3 +340,30 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 @media (max-width: 760px) {
   .ms-rating-top, .ms-match__modes, .ms-rating-cols { grid-template-columns: 1fr; }
 }
+
+/* ---- модерация */
+.ms-mod-list { display: grid; gap: 10px; }
+.ms-mod-item { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--ms-line); border-radius: 10px; background: var(--ms-surface-2); }
+.ms-mod-quotes, .ms-mod-chat, .ms-mod-rules { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.ms-mod-chat { max-height: 220px; overflow: auto; list-style: none; padding: 6px 8px; background: var(--ms-surface); border-radius: 8px; }
+.ms-mod-appeal { margin: 0; padding: 8px 10px; border-left: 3px solid var(--ms-indigo); background: var(--ms-surface); border-radius: 6px; }
+.ms-mod-form { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ms-mod-form > input, .ms-mod-form > textarea { flex: 1 1 220px; min-width: 0; }
+.ms-mod-form--col { flex-direction: column; align-items: stretch; }
+.ms-mod-table { display: grid; gap: 2px; }
+.ms-mod-row { display: grid; grid-template-columns: 130px 140px 210px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 4px; border-bottom: 1px solid var(--ms-line-faint); }
+.ms-error-text { color: var(--ms-error); }
+.ms-report-btn { border: 0; background: none; color: var(--ms-text-3); cursor: pointer; padding: 0 4px; font-size: 14px; }
+.ms-report-btn:hover { color: var(--ms-error); }
+@media (max-width: 760px) {
+  .ms-mod-row { grid-template-columns: 1fr auto; }
+}
+.ms-dialog { border: 1px solid var(--ms-line); border-radius: 14px; padding: 18px; background: var(--ms-surface); color: var(--ms-text); width: min(440px, calc(100vw - 32px)); }
+.ms-dialog::backdrop { background: var(--ms-scrim); }
+.ms-dialog__reasons { display: grid; gap: 6px; }
+.ms-dialog__reasons label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.ms-dialog .ms-field { display: grid; gap: 4px; }
+.ms-dialog textarea, .ms-mod-form textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--ms-line); border-radius: 8px; background: var(--ms-bg); color: var(--ms-text); }
+.ms-mod-form > select { flex: 0 0 auto; width: auto; }
+.ms-leaders--wrap > li { flex-wrap: wrap; }
+.ms-leaders--wrap .ms-pill { white-space: nowrap; }

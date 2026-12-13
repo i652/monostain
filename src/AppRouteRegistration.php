@@ -61,6 +61,18 @@ trait AppRouteRegistration
             $actor = $this->requireAuth();
             $this->respondJson(['sent' => $this->friendService->requestFromGame($actor, (string) $m[1])]);
         });
+        $r->map('GET', '#^/moderation$#', function (): void {
+            $this->renderModeration();
+        });
+        $r->map('POST', '#^/api/v1/reports$#', function (): void {
+            $this->handleModerationApi('report');
+        });
+        $r->map('POST', '#^/api/v1/moderation/reports/([0-9]+)$#', function (array $m): void {
+            $this->handleModerationApi('decide', (int) $m[1]);
+        });
+        $r->map('POST', '#^/api/v1/moderation/sanctions/([0-9]+)/(appeal|appeal-decision)$#', function (array $m): void {
+            $this->handleModerationApi('sanction', (int) $m[1], (string) $m[2]);
+        });
         $r->map('GET', '#^/rating$#', function (): void {
             $this->renderRating();
         });
@@ -422,7 +434,7 @@ trait AppRouteRegistration
 
         $r->map('GET', '#^/([a-z0-9-]+)$#', function (array $m): ?bool {
             $seg = $m[1];
-            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile', 'shop', 'pay', 'watch', 'friends', 'rating'];
+            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile', 'shop', 'pay', 'watch', 'friends', 'rating', 'moderation'];
             if (in_array($seg, $reservedSingle, true)) {
                 return false;
             }
