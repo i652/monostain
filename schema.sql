@@ -234,8 +234,6 @@ ALTER TABLE game_board_cells DROP CONSTRAINT IF EXISTS game_board_cells_position
 ALTER TABLE game_board_cells ADD CONSTRAINT game_board_cells_position_check CHECK (position BETWEEN 0 AND 120);
 ALTER TABLE game_players DROP CONSTRAINT IF EXISTS game_players_position_check;
 ALTER TABLE game_players ADD CONSTRAINT game_players_position_check CHECK (position BETWEEN 0 AND 120);
-ALTER TABLE game_property_state DROP CONSTRAINT IF EXISTS game_property_state_cell_position_check;
-ALTER TABLE game_property_state ADD CONSTRAINT game_property_state_cell_position_check CHECK (cell_position BETWEEN 0 AND 120);
 
 CREATE TABLE IF NOT EXISTS game_property_state (
   id BIGSERIAL PRIMARY KEY,
@@ -248,6 +246,9 @@ CREATE TABLE IF NOT EXISTS game_property_state (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (game_id, cell_position)
 );
+
+ALTER TABLE game_property_state DROP CONSTRAINT IF EXISTS game_property_state_cell_position_check;
+ALTER TABLE game_property_state ADD CONSTRAINT game_property_state_cell_position_check CHECK (cell_position BETWEEN 0 AND 120);
 
 CREATE TABLE IF NOT EXISTS game_turns (
   id BIGSERIAL PRIMARY KEY,

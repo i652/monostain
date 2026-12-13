@@ -37,6 +37,8 @@ docker compose exec app php bin/migrate.php
 docker compose exec app php bin/seed_admin.php admin@example.com StrongPass123!
 ```
 
+`seed_admin.php` заодно создаёт опубликованную карту «Классическая Монополия» (отдельно: `php bin/seed_classic_board.php`).
+
 ## Развёртывание на shared-хостинге / без Docker
 
 Цель: типичный хостинг с PHP 8+, доступом к PostgreSQL и настраиваемым `.env`.
@@ -45,7 +47,9 @@ docker compose exec app php bin/seed_admin.php admin@example.com StrongPass123!
 2. Укажите `Document Root` на каталог `public/` (или эквивалент: только публичная папка должна отдаваться напрямую).
 3. Скопируйте `.env.example` в `.env`, заполните `DB_*`, `JWT_SECRET`, `APP_URL`, при необходимости `MAIL_*` и `AUTH_COOKIE_*` (при HTTPS — `AUTH_COOKIE_SECURE=1`).
 4. Выполните миграции: `php bin/migrate.php` (через SSH, cron-хостинга или одноразовый скрипт).
-5. Создайте администратора: `php bin/seed_admin.php email@example.com YourPassword`.
+5. Создайте администратора: `php bin/seed_admin.php email@example.com YourPassword`. Скрипт также создаст классическую карту.
+
+`.env` читается из корня проекта самим приложением (`src/bootstrap.php`), Docker для этого не нужен. Вне `APP_ENV=dev` приложение не запустится без `JWT_SECRET` длиной от 32 символов.
 6. Проверьте лимиты загрузки: в панели хостинга или в `php.ini` / `.user.ini` выровняйте `upload_max_filesize` и `post_max_size` под `UPLOAD_MAX_*` в `.env`.
 
 Отправка почты на shared-хостинге чаще всего настраивается в панели (SMTP) или через уже доступный PHP `mail()` — не завязана на Docker.

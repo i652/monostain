@@ -34,7 +34,14 @@ final class App
 
     public function __construct()
     {
-        $this->jwt = new Jwt(Config::get('JWT_SECRET', 'dev-secret-change-me'));
+        $jwtSecret = (string) Config::get('JWT_SECRET', '');
+        if (strlen($jwtSecret) < 32 || $jwtSecret === 'change-me') {
+            if (Config::get('APP_ENV', 'prod') !== 'dev') {
+                throw new \RuntimeException('JWT_SECRET не задан или слишком короткий (нужно не меньше 32 символов)');
+            }
+            $jwtSecret = 'dev-secret-change-me-dev-secret-change-me';
+        }
+        $this->jwt = new Jwt($jwtSecret);
         try {
             $pdo = Database::pdo();
             $ttl = (int) Config::get('JWT_TTL_SECONDS', '3600');
@@ -1189,12 +1196,22 @@ final class App
         exit();
     }
 
-    private function renderBoardTemplateEditor(?int $templateId): void
+    /**
+     * @param array{name:string,is_published:bool,cells:array}|null $draft несохранённые данные формы (после ошибки валидации)
+     */
+    private function renderBoardTemplateEditor(?int $templateId, ?array $draft = null, string $formError = ''): void
     {
         $viewer = $this->requireAuth();
         $view = $this->gameService->getBoardTemplateEditorView($viewer, $templateId);
         $boardTemplate = $view['template'];
         $boardCells = $view['cells'];
+        if ($draft !== null) {
+            $boardTemplate = array_merge(is_array($boardTemplate) ? $boardTemplate : [], [
+                'name' => $draft['name'],
+                'is_published' => $draft['is_published'],
+            ]);
+            $boardCells = $draft['cells'];
+        }
         $cardCatalog = $view['catalog'];
         $title = ($templateId === null ? 'Новая карта' : 'Редактирование карты') . ' - Monostain';
         $description = 'Редактор карт';
@@ -1207,11 +1224,23 @@ final class App
         $cellsJson = (string) ($_POST['cells_json'] ?? '[]');
         $name = (string) ($_POST['name'] ?? '');
         $published = isset($_POST['is_published']) && (string) $_POST['is_published'] === '1';
-        $saved = $this->gameService->saveBoardTemplateEditor($actor, [
-            'name' => $name,
-            'is_published' => $published,
-            'cells' => $cellsJson,
-        ], $templateId);
+        try {
+            $saved = $this->gameService->saveBoardTemplateEditor($actor, [
+                'name' => $name,
+                'is_published' => $published,
+                'cells' => $cellsJson,
+            ], $templateId);
+        } catch (\InvalidArgumentException $e) {
+            // Не теряем работу: показываем редактор с отправленными клетками и текстом ошибки.
+            $decoded = json_decode($cellsJson, true);
+            http_response_code(422);
+            $this->renderBoardTemplateEditor($templateId, [
+                'name' => $name,
+                'is_published' => $published,
+                'cells' => is_array($decoded) ? $decoded : [],
+            ], $e->getMessage());
+            return;
+        }
         header('Location: /panel/game-boards/' . (int) $saved['id'] . '/edit?notice=' . rawurlencode('Карта сохранена'));
         exit();
     }

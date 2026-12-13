@@ -10,6 +10,7 @@ final class GameService
 {
     private const BAIL_AMOUNT = 50;
     private const MAX_JAIL_TRIES = 3;
+    public const CLASSIC_TEMPLATE_NAME = 'Классическая Монополия';
     /** @var array<int, array{type:string,name:string,price?:int,rent?:int,tax?:int,group?:int,building_cost?:int}> */
     private const BOARD = [
         0 => ['type' => 'go', 'name' => 'Старт'],
@@ -78,7 +79,7 @@ final class GameService
         if (isset($data['board_template_id']) && (int) $data['board_template_id'] > 0) {
             $boardTemplateId = (int) $data['board_template_id'];
         } else {
-            $classic = $this->games->findBoardTemplateByName('Классическая Монополия');
+            $classic = $this->games->findBoardTemplateByName(self::CLASSIC_TEMPLATE_NAME);
             if ($classic !== null) {
                 $boardTemplateId = (int) ($classic['id'] ?? 0);
             }
@@ -795,7 +796,10 @@ final class GameService
         if (!isset($actor['sub'])) {
             throw new \RuntimeException('Unauthorized');
         }
-        return $this->games->listBoardTemplates();
+        if (($actor['role'] ?? '') === 'admin') {
+            return $this->games->listBoardTemplates();
+        }
+        return $this->games->listPublishedBoardTemplates();
     }
 
     public function createBoardTemplate(array $actor, array $data): array
@@ -849,6 +853,10 @@ final class GameService
         if (!is_array($cellsRaw)) {
             throw new \InvalidArgumentException('Некорректные данные клеток');
         }
+        $classicRules = [];
+        foreach (self::BOARD as $space) {
+            $classicRules[$space['name'] . '|' . $space['type']] = $this->classicRentRules($space);
+        }
         $cells = [];
         foreach ($cellsRaw as $row) {
             if (!is_array($row)) continue;
@@ -879,11 +887,15 @@ final class GameService
                 'cell_type' => $cellType,
                 'title' => $title,
                 'buy_price' => $buyPrice,
-                'rent_rules' => [],
+                'rent_rules' => $classicRules[$title . '|' . $cellType] ?? [],
                 'extra_json' => ['x' => $x, 'y' => $y, 'group' => $row['group'] ?? $extra['group'] ?? null, 'orientation' => $orientation],
             ];
         }
         $this->validateBoardPath($cells);
+        $sameName = $this->games->findBoardTemplateByName($name);
+        if ($sameName !== null && (int) $sameName['id'] !== (int) ($templateId ?? 0)) {
+            throw new \InvalidArgumentException('Карта с таким названием уже существует');
+        }
         if ($templateId === null) {
             $created = $this->games->createBoardTemplate((int) $actor['sub'], $name, $published);
             $templateId = (int) ($created['id'] ?? 0);
@@ -896,9 +908,65 @@ final class GameService
             if ($template === null) {
                 throw new \RuntimeException('Not found');
             }
+            $this->games->updateBoardTemplateMeta($templateId, $name, $published);
         }
         $this->games->replaceBoardCells($templateId, $cells);
         return ['id' => $templateId, 'name' => $name];
+    }
+
+    /**
+     * Создаёт опубликованный шаблон «Классическая Монополия» из встроенной доски, если его ещё нет.
+     * @return array{id:int,created:bool}
+     */
+    public function ensureClassicBoardTemplate(int $ownerUserId): array
+    {
+        $existing = $this->games->findBoardTemplateByName(self::CLASSIC_TEMPLATE_NAME);
+        if ($existing !== null) {
+            return ['id' => (int) $existing['id'], 'created' => false];
+        }
+        $cells = [];
+        foreach (self::BOARD as $pos => $space) {
+            [$x, $y, $orientation] = $this->classicRingPlacement($pos);
+            $cells[] = [
+                'position' => $pos,
+                'cell_type' => $space['type'],
+                'title' => $space['name'],
+                'buy_price' => (int) ($space['price'] ?? 0),
+                'rent_rules' => $this->classicRentRules($space),
+                'extra_json' => ['x' => $x, 'y' => $y, 'group' => $space['group'] ?? null, 'orientation' => $orientation],
+            ];
+        }
+        $template = $this->games->createBoardTemplate($ownerUserId, self::CLASSIC_TEMPLATE_NAME, true);
+        $templateId = (int) ($template['id'] ?? 0);
+        $this->games->replaceBoardCells($templateId, $cells);
+        return ['id' => $templateId, 'created' => true];
+    }
+
+    /** Клетки классической доски идут по периметру сетки 11×11 против часовой стрелки от правого нижнего угла. */
+    private function classicRingPlacement(int $pos): array
+    {
+        if ($pos <= 10) {
+            return [10 - $pos, 10, 'south'];
+        }
+        if ($pos <= 20) {
+            return [0, 10 - ($pos - 10), 'west'];
+        }
+        if ($pos <= 30) {
+            return [$pos - 20, 0, 'north'];
+        }
+        return [10, $pos - 30, 'east'];
+    }
+
+    /** @return array<string,int> */
+    private function classicRentRules(array $space): array
+    {
+        $rules = [];
+        foreach (['rent' => 'base', 'tax' => 'tax', 'building_cost' => 'building_cost'] as $from => $to) {
+            if (isset($space[$from])) {
+                $rules[$to] = (int) $space[$from];
+            }
+        }
+        return $rules;
     }
 
     /** @param array<int,array{position:int,cell_type:string,title:string,buy_price:int,rent_rules:array,extra_json:array}> $cells */
@@ -1319,21 +1387,31 @@ final class GameService
                     $decoded = json_decode($extra, true);
                     $extra = is_array($decoded) ? $decoded : [];
                 }
+                $rules = $cell['rent_rules'] ?? [];
+                if (is_string($rules)) {
+                    $decoded = json_decode($rules, true);
+                    $rules = is_array($decoded) ? $decoded : [];
+                }
                 $type = (string) ($cell['cell_type'] ?? 'free');
                 $price = (int) ($cell['buy_price'] ?? 0);
                 $group = isset($extra['group']) ? (int) $extra['group'] : null;
                 $buildingCostByGroup = [0 => 50, 1 => 50, 2 => 100, 3 => 100, 4 => 150, 5 => 150, 6 => 200, 7 => 200];
-                $buildingCost = $group !== null ? (int) ($buildingCostByGroup[$group] ?? 100) : 0;
-                $rent = $price > 0 ? max(2, (int) floor($price / 10)) : 0;
-                if (in_array($type, ['tax', 'luxury'], true) && $rent <= 0) {
-                    $rent = $price > 0 ? $price : 100;
+                $buildingCost = isset($rules['building_cost'])
+                    ? (int) $rules['building_cost']
+                    : ($group !== null ? (int) ($buildingCostByGroup[$group] ?? 100) : 0);
+                $rent = isset($rules['base'])
+                    ? (int) $rules['base']
+                    : ($price > 0 ? max(2, (int) floor($price / 10)) : 0);
+                $tax = $rent;
+                if (in_array($type, ['tax', 'luxury'], true)) {
+                    $tax = isset($rules['tax']) ? (int) $rules['tax'] : ($rent > 0 ? $rent : ($price > 0 ? $price : 100));
                 }
                 return [
                     'type' => $type,
                     'name' => (string) ($cell['title'] ?? ('#' . $position)),
                     'price' => $price,
                     'rent' => $rent,
-                    'tax' => $rent,
+                    'tax' => $tax,
                     'group' => $group,
                     'building_cost' => $buildingCost,
                 ];
