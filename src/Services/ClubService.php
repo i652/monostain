@@ -69,6 +69,23 @@ final class ClubService
         return max(0, (int) \Stain\Config::get('CLUB_MIN_GAMES', (string) self::MIN_GAMES));
     }
 
+    /**
+     * Сколько осталось до своего клуба: для профиля и экрана после партии.
+     * @return array{need:int,played:int,left:int,plus:bool,in_club:bool}
+     */
+    public function progressFor(int $uid): array
+    {
+        $played = (int) $this->games->userGameStats($uid)['played'];
+        $need = self::minGames();
+        return [
+            'need' => $need,
+            'played' => $played,
+            'left' => max(0, $need - $played),
+            'plus' => (bool) $this->shop?->hasPlus($uid),
+            'in_club' => $this->repo->membership($uid) !== null,
+        ];
+    }
+
     public function listPage(array $actor, string $q = ''): array
     {
         $uid = (int) $actor['sub'];
