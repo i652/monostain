@@ -152,15 +152,17 @@
     // Иллюстрация тематического поля. SVG разбирается на рисунки (группы верхнего уровня с transform),
     // и каждый рисунок встаёт в своё пустое место сетки — туда, где нет клеток и дорожек.
     // Растровая картинка (webp/png) по-прежнему лежит под клетками во внутренней области.
-    if (typeof board.art === 'string' && /^\/assets\/boards\/[a-z0-9_-]+\.(svg|webp|png)$/.test(board.art) && !this.opts.grid) {
+    // Поле без темы получает общий городской рисунок (opts.defaultArt), чтобы середина не пустовала.
+    var artUrl = typeof board.art === 'string' ? board.art : this.opts.defaultArt;
+    if (typeof artUrl === 'string' && /^\/assets\/boards\/[a-z0-9_-]+\.(svg|webp|png)$/.test(artUrl) && !this.opts.grid) {
       this.gArt = el('g', { class: 'ms-board-art-spots', 'aria-hidden': 'true' }, svg);
-      if (/\.svg$/.test(board.art)) {
-        this.drawArt(board, list);
+      if (/\.svg$/.test(artUrl)) {
+        this.drawArt(board, list, artUrl);
       } else {
         var ix = SX + GAP, iy = S + GAP, iw = w - 2 * (SX + GAP), ih = h - 2 * (S + GAP);
         if (iw > 0 && ih > 0) {
           var art = el('image', { class: 'ms-board-art', x: ix, y: iy, width: iw, height: ih, preserveAspectRatio: 'xMidYMid slice' }, this.gArt);
-          art.setAttribute('href', board.art);
+          art.setAttribute('href', artUrl);
         }
       }
     }
@@ -253,7 +255,24 @@
       spots.push(best);
       for (y = best.y; y < best.y + best.h; y++) for (x = best.x; x < best.x + best.w; x++) busy[y][x] = true;
     }
-    return spots;
+    // Одна большая пустота (середина кольца) — делим на части, чтобы рисунков было несколько, а не один огромный.
+    var split = true;
+    while (split && spots.length < limit) {
+      split = false;
+      spots.sort(function (a, c) { return c.w * c.h - a.w * a.h; });
+      for (var k = 0; k < spots.length; k++) {
+        var sp = spots[k];
+        if (Math.max(sp.w, sp.h) >= 6 && Math.min(sp.w, sp.h) >= 4) {
+          var halves = sp.w >= sp.h
+            ? [{ x: sp.x, y: sp.y, w: Math.floor(sp.w / 2), h: sp.h }, { x: sp.x + Math.floor(sp.w / 2), y: sp.y, w: sp.w - Math.floor(sp.w / 2), h: sp.h }]
+            : [{ x: sp.x, y: sp.y, w: sp.w, h: Math.floor(sp.h / 2) }, { x: sp.x, y: sp.y + Math.floor(sp.h / 2), w: sp.w, h: sp.h - Math.floor(sp.h / 2) }];
+          spots.splice(k, 1, halves[0], halves[1]);
+          split = true;
+          break;
+        }
+      }
+    }
+    return spots.slice(0, limit);
   }
 
   var artCache = {};
@@ -281,10 +300,10 @@
     return artCache[url];
   }
 
-  Board.prototype.drawArt = function (board, list) {
+  Board.prototype.drawArt = function (board, list, url) {
     var self = this;
     var gArt = this.gArt;
-    loadArt(board.art).then(function (art) {
+    loadArt(url).then(function (art) {
       if (self.board !== board || !gArt.parentNode || !art.motifs.length) return;
       var spots = artSpots(list, self.b, art.motifs.length);
       // Сначала меряем рисунки, затем крупные рисунки — в крупные места.

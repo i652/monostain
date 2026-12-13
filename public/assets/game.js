@@ -40,7 +40,7 @@
     topbar: $('#ms-topbar'), tip: $('#ms-tip'), wrap: $('#ms-boardwrap')
   };
 
-  var board = B.create(els.svg, { onCellClick: onCellClick, onCellHover: onCellHover });
+  var board = B.create(els.svg, { onCellClick: onCellClick, onCellHover: onCellHover, defaultArt: '/assets/boards/city.svg' });
   // События партии отыгрываются на поле (board-fx.js): монеты, домики, штампы, происшествия.
   var fx = window.MSFx ? window.MSFx.create(board, { stage: els.wrap, text: function (l) { return logText(l); } }) : null;
 
@@ -682,9 +682,9 @@
     var tip = NEWBIE ? TIPS[s.phase] : null;
     if (!tip && !advice) return '';
     return '<div class="ms-coach" role="note">' +
+      ('<button type="button" class="ms-close ms-coach__close" data-coach="off" aria-label="' + T('Скрыть подсказки') + '" title="' + T('Скрыть подсказки') + '">×</button>') +
       (tip ? ('<p class="small"><b>' + T('Как играть.') + '</b> ') + esc(tip) + '</p>' : '') +
-      (advice ? ('<p class="small"><b>' + T('Совет.') + '</b> ') + esc(advice.text) + '</p>' : '') +
-      ('<button type="button" class="ms-linkbtn small" data-coach="off">' + T('Скрыть подсказки') + '</button></div>');
+      (advice ? ('<p class="small"><b>' + T('Совет.') + '</b> ') + esc(advice.text) + '</p>' : '') + '</div>';
   }
 
   // Подсветить кнопку, которую советует подсказка.
@@ -701,6 +701,23 @@
     });
   }
 
+  // Крупное повышение (больше чем на 50 сверх текущей ставки) просим подтвердить вторым нажатием.
+  function bidBig(v, cur) { return v - cur > 50; }
+  function bidLabel(v, cur) { return S.bidConfirm && bidBig(v, cur) ? T('Да, ставлю ') + money(v) : T('Ставка ') + money(v); }
+  function bidHint(v, cur) {
+    if (S.bidConfirm && bidBig(v, cur)) return T('Это на ') + money(v - cur) + T(' больше текущей. Нажмите ещё раз, чтобы подтвердить.');
+    return T('Шаг — 10. Пас — выйти из торгов.');
+  }
+  function syncBid() {
+    var inp = document.getElementById('ms-bid'), s = st();
+    if (!inp || !s || !s.pending) return;
+    var v = Number(inp.value) || 0, cur = s.pending.bid;
+    S.bidDraft = v; S.bidConfirm = false;
+    var go = els.action.querySelector('.ms-bid__go'), hint = document.getElementById('ms-bid-hint');
+    if (go) { go.textContent = bidLabel(v, cur); go.classList.add('ms-btn--primary'); go.classList.remove('ms-btn--amber'); }
+    if (hint) hint.textContent = bidHint(v, cur);
+  }
+
   function renderAction(s) {
     var me = s.me;
     var p = me >= 0 ? s.players[me] : null;
@@ -714,7 +731,7 @@
         '<div class="ms-action__title">' + (w ? T('Победил ') + esc(w.name) : T('Партия окончена')) + '</div>' +
         ratingLine(s) + achievementsLine() + clubLine() +
         ('<p class="muted small">' + T('Перед партией сервер показал отпечаток секрета, из которого считались все броски. Теперь секрет раскрыт — проверьте, что кубики никто не подкручивал.') + '</p>') +
-        ('<div class="ms-action__row"><a class="ms-btn ms-btn--primary" href="/game/new">' + T('Новая партия') + '</a>') +
+        ('<div class="ms-action__stack"><a class="ms-btn ms-btn--primary" href="/game/new">' + T('Новая партия') + '</a>') +
         (s.history ? ('<button type="button" class="ms-btn" data-summary>' + T('Итоги партии') + '</button>') : '') +
         ('<button type="button" class="ms-btn" data-dice-check>' + T('Проверить кубики') + '</button>') +
         (s.me >= 0 && s.players.some(function (q, i) { return i !== s.me && !q.bot; }) ? ('<button type="button" class="ms-btn ms-btn--ghost" data-befriend>' + T('Соперников в друзья') + '</button>') : '') + '</div>' +
@@ -730,11 +747,16 @@
       out = ('<div class="ms-action__title">' + T('Аукцион') + '</div>') + deedHtml(a.pos) +
         ('<div>' + T('Ставка:') + ' <b>') + money(a.bid) + ('</b> ' + T('· лидирует:') + ' <b>') + esc(bidder) + '</b></div>' + auctionFeed();
       if (can('bid')) {
-        out += '<div class="ms-action__row">' +
-          [min, a.bid + 50, a.bid + 100].filter(function (v, i, arr) { return v >= min && v <= p.cash && arr.indexOf(v) === i; })
-            .map(function (v) { return btn('+ ' + money(v - a.bid) + ' → ' + money(v), 'bid', { amount: v }, 'ms-btn--sm'); }).join('') + '</div>' +
-          '<div class="ms-action__row"><input type="number" id="ms-bid" min="' + min + '" max="' + p.cash + '" value="' + Math.min(min, p.cash) + '">' +
-          ('<button type="button" class="ms-btn ms-btn--primary" data-cmd="bid-custom">' + T('Ставка') + '</button></div>');
+        // Ставка — осознанно: по умолчанию минимальный шаг, «−/+» по 10, крупное повышение — со вторым нажатием.
+        if (S.bidFor !== a.bid) { S.bidFor = a.bid; S.bidDraft = null; S.bidConfirm = false; }
+        var val = Math.min(Math.max(min, S.bidDraft || min), p.cash);
+        out += (min > p.cash ? ('<p class="muted small">' + T('Денег на следующую ставку не хватает.') + '</p>') :
+          '<div class="ms-bid">' +
+          ('<button type="button" class="ms-btn ms-bid__step" data-bid-step="-10" aria-label="' + T('Меньше на 10') + '">−</button>') +
+          '<input type="number" id="ms-bid" inputmode="numeric" step="10" min="' + min + '" max="' + p.cash + '" value="' + val + '" aria-label="' + T('Ваша ставка') + '">' +
+          ('<button type="button" class="ms-btn ms-bid__step" data-bid-step="10" aria-label="' + T('Больше на 10') + '">+</button>') + '</div>' +
+          '<button type="button" class="ms-btn ' + (S.bidConfirm ? 'ms-btn--amber' : 'ms-btn--primary') + ' ms-bid__go" data-cmd="bid-custom">' + bidLabel(val, a.bid) + '</button>' +
+          '<p class="muted small ms-bid__hint" id="ms-bid-hint">' + bidHint(val, a.bid) + '</p>');
         if (can('pass')) out += btn(T('Пас'), 'pass', null, 'ms-btn--big');
       } else {
         out += ('<p class="muted small">' + T('Вы не участвуете в этом аукционе.') + '</p>');
@@ -1416,12 +1438,12 @@
   function summaryChart(s) {
     var h = s.history || [];
     if (h.length < 2) return ('<p class="muted small">' + T('Партия была слишком короткой для графика.') + '</p>');
-    var W = 420, H = 180, L = 44, R = 8, T = 8, Bt = 22;
+    var W = 420, H = 180, L = 44, R = 8, PT = 8, Bt = 22; // PT, а не T: T — перевод
     var max = 1;
     h.forEach(function (pt) { pt.w.forEach(function (v) { if (v > max) max = v; }); });
     var r0 = h[0].r, r1 = h[h.length - 1].r || r0 + 1;
     var x = function (r) { return L + (W - L - R) * (r - r0) / Math.max(1, r1 - r0); };
-    var y = function (v) { return T + (H - T - Bt) * (1 - Math.max(0, v) / max); };
+    var y = function (v) { return PT + (H - PT - Bt) * (1 - Math.max(0, v) / max); };
     var svg = '<svg class="ms-summary__chart" viewBox="0 0 ' + W + ' ' + H + T('" role="img" aria-label="Капитал игроков по кругам">');
     [0, 0.5, 1].forEach(function (f) {
       var v = Math.round(max * f);
@@ -1590,7 +1612,7 @@
     }
     var tw = ev.target.closest('[data-trade-with]');
     if (tw) { startDeal(Number(tw.getAttribute('data-trade-with'))); return; }
-    var t = ev.target.closest('[data-cmd],[data-act],[data-tab],[data-close-cell],[data-trade-for]');
+    var t = ev.target.closest('[data-cmd],[data-act],[data-tab],[data-close-cell],[data-trade-for],[data-bid-step]');
     if (!t || !root.contains(t)) return;
     if (t.hasAttribute('data-tab')) {
       var kind = t.getAttribute('data-tab');
@@ -1605,8 +1627,24 @@
       return;
     }
     var cmd = t.getAttribute('data-cmd');
+    if (t.hasAttribute('data-bid-step')) {
+      var bi = document.getElementById('ms-bid');
+      var nv = (Number(bi.value) || 0) + Number(t.getAttribute('data-bid-step'));
+      bi.value = Math.min(Number(bi.max), Math.max(Number(bi.min), nv));
+      syncBid();
+      return;
+    }
     if (cmd === 'bid-custom') {
-      send('bid', { amount: Number(document.getElementById('ms-bid').value) });
+      var bv = Math.floor(Number(document.getElementById('ms-bid').value) || 0);
+      var cur = st().pending.bid;
+      if (bidBig(bv, cur) && !S.bidConfirm) {
+        S.bidDraft = bv; S.bidConfirm = true;
+        t.textContent = bidLabel(bv, cur); t.classList.remove('ms-btn--primary'); t.classList.add('ms-btn--amber');
+        var hn = document.getElementById('ms-bid-hint'); if (hn) hn.textContent = bidHint(bv, cur);
+        return;
+      }
+      S.bidConfirm = false;
+      send('bid', { amount: bv });
       return;
     }
     if (cmd === 'trade-send') {
@@ -1644,6 +1682,7 @@
 
   root.addEventListener('input', function (ev) {
     var t = ev.target;
+    if (t.id === 'ms-bid') { syncBid(); return; }
     if (t.id !== 'ms-trade-gc' && t.id !== 'ms-trade-tc') return;
     S.trade[t.id === 'ms-trade-gc' ? 'give_cash' : 'get_cash'] = Number(t.value) || 0;
     if (st()) renderDealSum(st());
