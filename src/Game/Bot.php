@@ -1,0 +1,228 @@
+<?php
+declare(strict_types=1);
+
+namespace Stain\Game;
+
+/**
+ * Простой эвристический бот. Им же выполняются действия за игроков, у которых истёк таймер.
+ * Держит денежный резерв, покупает то, что собирает группы, строит равномерно.
+ */
+final class Bot
+{
+    private const RESERVE = 150;
+
+    public static function decide(array $s, int $pi): array
+    {
+        $p = $s['players'][$pi];
+        $e = new Engine($s, time());
+        switch ($s['phase']) {
+            case 'roll':
+                if ($p['jail'] > 0) {
+                    if ($p['jail_cards'] > 0) {
+                        return ['action' => 'use_jail_card'];
+                    }
+                    if ($p['cash'] >= Engine::BAIL + 400) {
+                        return ['action' => 'pay_bail'];
+                    }
+                }
+                return ['action' => 'roll'];
+            case 'branch':
+                return ['action' => 'choose_path', 'to' => self::bestPath($s, $pi)];
+            case 'buy':
+                $pos = (int) $s['pending']['pos'];
+                $price = $s['board']['cells'][$pos]['price'];
+                $wantsGroup = self::completesGroup($s, $pi, $pos);
+                if ($p['cash'] >= $price && ($p['cash'] - $price >= self::RESERVE || $wantsGroup)) {
+                    return ['action' => 'buy'];
+                }
+                return ['action' => 'decline'];
+            case 'debt':
+                return self::raiseCash($s, $pi);
+            case 'act':
+                $build = self::buildTarget($s, $pi, $e);
+                if ($build !== null) {
+                    return ['action' => 'build', 'pos' => $build];
+                }
+                foreach ($s['props'] as $pos => $prop) {
+                    if ($prop['owner'] === $pi && $prop['mortgaged']
+                        && $p['cash'] - Engine::unmortgageCost($s['board']['cells'][$pos]['price']) > self::RESERVE * 3) {
+                        return ['action' => 'unmortgage', 'pos' => $pos];
+                    }
+                }
+                return ['action' => 'end_turn'];
+        }
+        return self::fallback($s, $pi);
+    }
+
+    /** Самое безопасное действие фазы. */
+    public static function fallback(array $s, int $pi): array
+    {
+        return match ($s['phase']) {
+            'roll' => ['action' => 'roll'],
+            'branch' => ['action' => 'choose_path', 'to' => (int) $s['pending']['options'][0]['to']],
+            'buy' => ['action' => 'decline'],
+            'debt' => ['action' => 'bankrupt'],
+            'auction' => ['action' => 'pass'],
+            default => ['action' => 'end_turn'],
+        };
+    }
+
+    /** Оценка развилки: свободная доступная улица > своя > нейтральная > чужая с рентой. */
+    public static function bestPath(array $s, int $pi): int
+    {
+        $best = null;
+        $bestScore = PHP_INT_MIN;
+        $e = new Engine($s, time());
+        foreach ($s['pending']['options'] as $opt) {
+            $pos = (int) $opt['land'];
+            $cell = $s['board']['cells'][$pos];
+            $prop = $s['props'][$pos] ?? null;
+            $score = 0;
+            if (in_array($cell['type'], Board::OWNABLE, true)) {
+                if ($prop === null) {
+                    $score = $s['players'][$pi]['cash'] >= $cell['price'] ? 50 + (self::completesGroup($s, $pi, $pos) ? 100 : 0) : 5;
+                } elseif ($prop['owner'] === $pi) {
+                    $score = 20;
+                } elseif (!$prop['mortgaged']) {
+                    $score = -$e->rent($pos);
+                }
+            } elseif ($cell['type'] === 'tax') {
+                $score = -$cell['tax'];
+            } elseif ($cell['type'] === 'go_to_jail') {
+                $score = -150;
+            } elseif (in_array($cell['type'], ['chance', 'chest'], true)) {
+                $score = 10;
+            }
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $best = (int) $opt['to'];
+            }
+        }
+        return $best ?? (int) $s['pending']['options'][0]['to'];
+    }
+
+    public static function completesGroup(array $s, int $pi, int $pos): bool
+    {
+        $cell = $s['board']['cells'][$pos];
+        if ($cell['type'] !== 'property') {
+            return false;
+        }
+        foreach ($s['board']['cells'] as $q => $c) {
+            if ($q !== $pos && $c['type'] === 'property' && $c['group'] === $cell['group'] && ($s['props'][$q]['owner'] ?? null) !== $pi) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static function buildTarget(array $s, int $pi, Engine $e): ?int
+    {
+        $cash = $s['players'][$pi]['cash'];
+        $best = null;
+        $bestHouses = PHP_INT_MAX;
+        foreach ($s['props'] as $pos => $prop) {
+            $cell = $s['board']['cells'][$pos];
+            if ($prop['owner'] !== $pi || $cell['type'] !== 'property' || $prop['houses'] >= Engine::MAX_HOUSES) {
+                continue;
+            }
+            if ($cash - $cell['house'] < self::RESERVE * 2 || !$e->ownsGroup($pi, (int) $cell['group'])) {
+                continue;
+            }
+            $ok = true;
+            foreach ($e->groupCells((int) $cell['group']) as $g) {
+                if ($s['props'][$g]['mortgaged'] || $s['props'][$g]['houses'] < $prop['houses']) {
+                    $ok = false;
+                }
+            }
+            if ($ok && $prop['houses'] < $bestHouses) {
+                $bestHouses = $prop['houses'];
+                $best = (int) $pos;
+            }
+        }
+        return $best;
+    }
+
+    /** В долге: продать дома, заложить самое дешёвое, иначе банкротство. */
+    private static function raiseCash(array $s, int $pi): array
+    {
+        $need = (int) $s['pending']['amount'];
+        if ($s['players'][$pi]['cash'] >= $need) {
+            return ['action' => 'pay_debt'];
+        }
+        $e = new Engine($s, time());
+        $byMax = [];
+        foreach ($s['props'] as $pos => $prop) {
+            if ($prop['owner'] === $pi && $prop['houses'] > 0) {
+                $g = (int) $s['board']['cells'][$pos]['group'];
+                $max = 0;
+                foreach ($e->groupCells($g) as $q) {
+                    $max = max($max, $s['props'][$q]['houses']);
+                }
+                if ($prop['houses'] === $max) {
+                    return ['action' => 'sell_house', 'pos' => (int) $pos];
+                }
+                $byMax[] = $pos;
+            }
+        }
+        $cheapest = null;
+        foreach ($s['props'] as $pos => $prop) {
+            if ($prop['owner'] !== $pi || $prop['mortgaged']) {
+                continue;
+            }
+            $cell = $s['board']['cells'][$pos];
+            if ($cell['type'] === 'property') {
+                $hasHouses = false;
+                foreach ($e->groupCells((int) $cell['group']) as $q) {
+                    $hasHouses = $hasHouses || ($s['props'][$q]['houses'] ?? 0) > 0;
+                }
+                if ($hasHouses) {
+                    continue;
+                }
+            }
+            if ($cheapest === null || $cell['price'] < $s['board']['cells'][$cheapest]['price']) {
+                $cheapest = (int) $pos;
+            }
+        }
+        if ($cheapest !== null) {
+            return ['action' => 'mortgage', 'pos' => $cheapest];
+        }
+        return ['action' => 'bankrupt'];
+    }
+
+    public static function auctionBid(array $s, int $pi): int
+    {
+        $a = $s['pending'];
+        $cell = $s['board']['cells'][$a['pos']];
+        $cash = $s['players'][$pi]['cash'];
+        $limit = (int) ($cell['price'] * (self::completesGroup($s, $pi, (int) $a['pos']) ? 1.5 : 0.9));
+        $limit = min($limit, $cash - self::RESERVE);
+        $next = max(10, $a['bid'] + 10);
+        return $next <= $limit ? $next : 0;
+    }
+
+    /** Принимает сделку, если получает заметно больше, чем отдаёт, и не отдаёт улицы своей почти собранной группы. */
+    public static function acceptTrade(array $s, array $t): bool
+    {
+        $value = static function (array $list) use ($s): int {
+            $sum = 0;
+            foreach ($list as $pos) {
+                $c = $s['board']['cells'][$pos];
+                $sum += ($s['props'][$pos]['mortgaged'] ?? false) ? intdiv($c['price'], 2) : $c['price'];
+            }
+            return $sum;
+        };
+        $gain = $value($t['give']) + $t['give_cash'];
+        $loss = $value($t['get']) + $t['get_cash'];
+        foreach ($t['give'] as $pos) {
+            if (self::completesGroup($s, $t['to'], $pos)) {
+                $gain += 200;
+            }
+        }
+        foreach ($t['get'] as $pos) {
+            if (self::completesGroup($s, $t['from'], $pos)) {
+                $loss += 300;
+            }
+        }
+        return $gain >= $loss * 1.2 && $s['players'][$t['to']]['cash'] >= $t['get_cash'];
+    }
+}

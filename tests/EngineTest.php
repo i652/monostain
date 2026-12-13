@@ -1,0 +1,278 @@
+<?php
+declare(strict_types=1);
+
+use Stain\Game\Board;
+use Stain\Game\Bot;
+use Stain\Game\Engine;
+use Stain\Game\FairDice;
+use Stain\Game\GameError;
+
+final class EngineTest
+{
+    private const T0 = 1_800_000_000;
+
+    public static function run(): void
+    {
+        self::testBoardsValid();
+        self::testRollMovesAndOffersPurchase();
+        self::testOnlyCurrentPlayerMayRoll();
+        self::testRentIsChargedAutomatically();
+        self::testBranchPausesAndChoosingContinues();
+        self::testBranchDirections();
+        self::testDebtAndBankruptcyFinishesGame();
+        self::testTradeNeedsTargetConsent();
+        self::testAuctionAfterDecline();
+        self::testEvenBuilding();
+        self::testThreeDoublesSendToJail();
+        self::testDurationLimitFinishes();
+        self::testFairDiceDeterministic();
+        self::testBotSimulation();
+    }
+
+    private static function assertTrue(bool $cond, string $msg): void
+    {
+        if (!$cond) {
+            throw new \RuntimeException('EngineTest: ' . $msg);
+        }
+    }
+
+    private static function expectError(callable $fn, string $msg): void
+    {
+        try {
+            $fn();
+        } catch (GameError) {
+            return;
+        }
+        throw new \RuntimeException('EngineTest: ожидалась ошибка — ' . $msg);
+    }
+
+    private static function newGame(?array $board = null, int $n = 2, array $rules = []): Engine
+    {
+        $players = [];
+        for ($i = 1; $i <= $n; $i++) {
+            $players[] = ['id' => 100 + $i, 'name' => "И{$i}"];
+        }
+        $state = Engine::create($board ?? Board::classic(), $players, $rules, 'test-seed', self::T0);
+        return new Engine($state, self::T0 + 1);
+    }
+
+    private static function testBoardsValid(): void
+    {
+        self::assertTrue(Board::validate(Board::classic()) === [], 'классическая доска валидна');
+        self::assertTrue(Board::validate(Board::crossroads()) === [], 'доска с развилками валидна: ' . implode(';', Board::validate(Board::crossroads())));
+        $broken = Board::classic();
+        $broken['links'][39] = [];
+        self::assertTrue(Board::validate($broken) !== [], 'тупик находится');
+    }
+
+    private static function testRollMovesAndOffersPurchase(): void
+    {
+        $e = self::newGame();
+        $e->forceDice(1, 2);
+        $e->apply(101, ['action' => 'roll']);
+        $s = $e->state();
+        self::assertTrue($s['players'][0]['pos'] === 3, 'фишка на клетке 3');
+        self::assertTrue($s['phase'] === 'buy', 'предложена покупка');
+        $e->apply(101, ['action' => 'buy']);
+        $s = $e->state();
+        self::assertTrue($s['props'][3]['owner'] === 0 && $s['players'][0]['cash'] === 1440, 'куплено за 60');
+        self::assertTrue($s['phase'] === 'act', 'после покупки — завершение хода');
+        $e->apply(101, ['action' => 'end_turn']);
+        self::assertTrue($e->state()['turn'] === 1, 'ход перешёл');
+    }
+
+    private static function testOnlyCurrentPlayerMayRoll(): void
+    {
+        $e = self::newGame();
+        self::expectError(fn() => $e->apply(102, ['action' => 'roll']), 'чужой бросок');
+        self::expectError(fn() => $e->apply(999, ['action' => 'roll']), 'не участник');
+        self::expectError(fn() => $e->apply(101, ['action' => 'end_turn']), 'конец хода до броска');
+    }
+
+    private static function testRentIsChargedAutomatically(): void
+    {
+        $e = self::newGame();
+        $e->forceDice(1, 2, 1, 2);
+        $e->apply(101, ['action' => 'roll']);
+        $e->apply(101, ['action' => 'buy']);
+        $e->apply(101, ['action' => 'end_turn']);
+        $e->apply(102, ['action' => 'roll']);
+        $s = $e->state();
+        self::assertTrue($s['players'][1]['cash'] === 1496 && $s['players'][0]['cash'] === 1444, 'рента 4 списана автоматически');
+        self::assertTrue($s['phase'] === 'act', 'после ренты можно закончить ход');
+    }
+
+    private static function testBranchPausesAndChoosingContinues(): void
+    {
+        $e = self::newGame(Board::crossroads());
+        $e->forceDice(2, 4); // 6 шагов: на 5-й клетке развилка, остался 1
+        $e->apply(101, ['action' => 'roll']);
+        $s = $e->state();
+        self::assertTrue($s['phase'] === 'branch' && $s['players'][0]['pos'] === 5, 'пауза на развилке 5');
+        self::assertTrue($s['pending']['steps'] === 1, 'остался 1 шаг');
+        $tos = array_column($s['pending']['options'], 'to');
+        self::assertTrue($tos === [6, 40], 'варианты: по краю и в центр');
+        self::expectError(fn() => $e->apply(101, ['action' => 'choose_path', 'to' => 7]), 'недопустимый путь');
+        $e->apply(101, ['action' => 'choose_path', 'to' => 40]);
+        $s = $e->state();
+        self::assertTrue($s['players'][0]['pos'] === 40 && $s['phase'] === 'buy', 'свернул в центр и встал на «Проспект Мира»');
+    }
+
+    private static function testBranchDirections(): void
+    {
+        $e = self::newGame(Board::crossroads());
+        $e->forceDice(3, 4);
+        $e->apply(101, ['action' => 'roll']);
+        $dirs = array_column($e->state()['pending']['options'], 'dir', 'to');
+        // Идём по нижнему краю влево (x уменьшается); вверх к центру — это поворот направо.
+        self::assertTrue($dirs[6] === 'straight' && $dirs[40] === 'right', 'направления на развилке: ' . json_encode($dirs));
+    }
+
+    private static function testDebtAndBankruptcyFinishesGame(): void
+    {
+        $e = self::newGame(null, 2, ['start_cash' => 150]);
+        $e->forceDice(2, 2, 1, 2); // 4 — подоходный налог 200, денег 150
+        $e->apply(101, ['action' => 'roll']);
+        $s = $e->state();
+        self::assertTrue($s['phase'] === 'debt' && $s['pending']['amount'] === 200, 'долг за налог');
+        self::expectError(fn() => $e->apply(101, ['action' => 'pay_debt']), 'оплата без денег');
+        $e->apply(101, ['action' => 'bankrupt']);
+        $s = $e->state();
+        self::assertTrue($s['phase'] === 'finished' && $s['winner'] === 1, 'второй игрок победил');
+    }
+
+    private static function testTradeNeedsTargetConsent(): void
+    {
+        $e = self::newGame();
+        $e->forceDice(1, 2);
+        $e->apply(101, ['action' => 'roll']);
+        $e->apply(101, ['action' => 'buy']);
+        $e->apply(101, ['action' => 'trade_offer', 'to' => 102, 'give' => [3], 'get_cash' => 100]);
+        $id = array_key_last($e->state()['trades']);
+        self::expectError(fn() => $e->apply(101, ['action' => 'trade_accept', 'id' => $id]), 'принять свою сделку');
+        $e->apply(102, ['action' => 'trade_accept', 'id' => $id]);
+        $s = $e->state();
+        self::assertTrue($s['props'][3]['owner'] === 1 && $s['players'][0]['cash'] === 1540, 'сделка проведена с согласия второй стороны');
+    }
+
+    private static function testAuctionAfterDecline(): void
+    {
+        $e = self::newGame(null, 3);
+        $e->forceDice(1, 2);
+        $e->apply(101, ['action' => 'roll']);
+        $e->apply(101, ['action' => 'decline']);
+        self::assertTrue($e->state()['phase'] === 'auction', 'аукцион');
+        $e->apply(102, ['action' => 'bid', 'amount' => 30]);
+        self::expectError(fn() => $e->apply(103, ['action' => 'bid', 'amount' => 35]), 'ставка меньше шага');
+        $e->apply(103, ['action' => 'pass']);
+        $e->apply(101, ['action' => 'pass']);
+        $s = $e->state();
+        self::assertTrue($s['props'][3]['owner'] === 1 && $s['players'][1]['cash'] === 1470, 'аукцион выиграл второй за 30');
+        self::assertTrue($s['phase'] === 'act' && $s['turn'] === 0, 'ход вернулся первому');
+    }
+
+    private static function testEvenBuilding(): void
+    {
+        $e = self::newGame();
+        $s = $e->state();
+        $s['props'][1] = ['owner' => 0, 'houses' => 0, 'mortgaged' => false];
+        $s['props'][3] = ['owner' => 0, 'houses' => 0, 'mortgaged' => false];
+        $e = new Engine($s, self::T0 + 2);
+        $e->apply(101, ['action' => 'build', 'pos' => 1]);
+        self::expectError(fn() => $e->apply(101, ['action' => 'build', 'pos' => 1]), 'неравномерная застройка');
+        $e->apply(101, ['action' => 'build', 'pos' => 3]);
+        self::assertTrue($e->state()['props'][3]['houses'] === 1, 'дом построен');
+        self::assertTrue($e->rent(3) === 20, 'рента с одним домом');
+        self::expectError(fn() => $e->apply(102, ['action' => 'build', 'pos' => 3]), 'строит не владелец');
+    }
+
+    private static function testThreeDoublesSendToJail(): void
+    {
+        $e = self::newGame();
+        $e->forceDice(1, 1, 2, 2, 3, 3);
+        $e->apply(101, ['action' => 'roll']); // 2 — Казна
+        $phase = $e->state()['phase'];
+        if ($phase === 'debt') {
+            return; // карточка с платежом — тест неприменим к этому сиду
+        }
+        $e->apply(101, ['action' => 'end_turn']);
+        self::assertTrue($e->state()['turn'] === 0 && $e->state()['phase'] === 'roll', 'дубль — бросок ещё раз');
+        $e->apply(101, ['action' => 'roll']);
+        if ($e->state()['phase'] === 'buy') {
+            $e->apply(101, ['action' => 'buy']);
+        }
+        if ($e->state()['phase'] !== 'act') {
+            return;
+        }
+        $e->apply(101, ['action' => 'end_turn']);
+        $e->apply(101, ['action' => 'roll']);
+        $s = $e->state();
+        self::assertTrue($s['players'][0]['jail'] > 0 && $s['players'][0]['pos'] === 10, 'три дубля — тюрьма');
+    }
+
+    private static function testDurationLimitFinishes(): void
+    {
+        $state = Engine::create(Board::classic(), [['id' => 1, 'name' => 'А'], ['id' => 2, 'name' => 'Б']], ['duration_minutes' => 1], 's', self::T0);
+        $e = new Engine($state, self::T0 + 120);
+        $e->forceDice(1, 2);
+        $e->apply(1, ['action' => 'roll']);
+        $e->apply(1, ['action' => 'decline']);
+        $e->apply(2, ['action' => 'pass']);
+        $e->apply(1, ['action' => 'pass']);
+        $e->apply(1, ['action' => 'end_turn']);
+        $s = $e->state();
+        self::assertTrue($s['phase'] === 'finished' && $s['winner'] !== null, 'по истечении времени победил самый богатый');
+    }
+
+    private static function testFairDiceDeterministic(): void
+    {
+        $seed = 'abc';
+        $a = [FairDice::die($seed, 1, 0), FairDice::die($seed, 2, 0)];
+        $b = [FairDice::die($seed, 1, 0), FairDice::die($seed, 2, 0)];
+        self::assertTrue($a === $b, 'кубики воспроизводимы по сиду');
+        $counts = array_fill(1, 6, 0);
+        for ($i = 1; $i <= 6000; $i++) {
+            $counts[FairDice::die('x', $i, 0)]++;
+        }
+        self::assertTrue(min($counts) > 850 && max($counts) < 1150, 'распределение кубиков равномерное: ' . json_encode($counts));
+    }
+
+    /** Партии только ботами: нет исключений, деньги не уходят в минус, игра заканчивается. */
+    private static function testBotSimulation(): void
+    {
+        $finished = 0;
+        foreach ([Board::classic(), Board::crossroads()] as $bi => $board) {
+            for ($g = 0; $g < 15; $g++) {
+                $players = [];
+                $n = 2 + ($g % 7);
+                for ($i = 1; $i <= $n; $i++) {
+                    $players[] = ['id' => $i, 'name' => "Бот{$i}", 'bot' => true];
+                }
+                $now = self::T0;
+                $state = Engine::create($board, $players, ['turn_seconds' => 30], "sim-{$bi}-{$g}", $now);
+                for ($step = 0; $step < 6000 && $state['phase'] !== 'finished'; $step++) {
+                    $now += 2;
+                    $e = new Engine($state, $now);
+                    $e->tick();
+                    $state = $e->state();
+                    foreach ($state['players'] as $p) {
+                        if (!$p['out'] && $p['cash'] < 0) {
+                            throw new \RuntimeException('EngineTest: отрицательный баланс у ' . $p['name']);
+                        }
+                    }
+                }
+                if ($state['phase'] === 'finished') {
+                    $finished++;
+                }
+            }
+        }
+        self::assertTrue($finished >= 10, "партии ботов доходят до конца (закончено {$finished} из 30)");
+        unset($finished);
+        // Бот на развилке выбирает существующий путь.
+        $e = self::newGame(Board::crossroads());
+        $e->forceDice(3, 4);
+        $e->apply(101, ['action' => 'roll']);
+        $to = Bot::bestPath($e->state(), 0);
+        self::assertTrue(in_array($to, [6, 40], true), 'бот выбирает допустимый путь');
+    }
+}

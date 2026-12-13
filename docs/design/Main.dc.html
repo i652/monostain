@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Игровой экран</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Unbounded:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14171F}
+button{font-family:inherit}
+a{color:#3B3FD8}a:hover{color:#272AA8}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;background:#EEF0F3;display:flex;flex-direction:column">
+  <header style="height:56px;flex:none;display:flex;align-items:center;gap:20px;padding:0 24px;background:#FFFFFF;border-bottom:1px solid #DDE1E7">
+    <div style="font-family:Unbounded,Inter,sans-serif;font-weight:700;font-size:18px;letter-spacing:-0.02em">моностейн</div>
+    <div style="font-size:14px;color:#5B6270">Комната «Пятничная» · Поле «Город с развилками» · Ход 14</div>
+    <div style="flex:1"></div>
+    <div style="display:flex;align-items:center;gap:8px;font-size:14px;color:#5B6270">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      Таймер хода 0:42
+    </div>
+    <button style="height:40px;padding:0 16px;border-radius:10px;border:1px solid #DDE1E7;background:#FFFFFF;font-size:14px;font-weight:600;cursor:pointer">Пригласить</button>
+    <button aria-label="Меню" style="width:40px;height:40px;border-radius:10px;border:1px solid #DDE1E7;background:#FFFFFF;cursor:pointer;display:flex;align-items:center;justify-content:center">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14171F" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+  </header>
+
+  <main style="flex:1;min-height:0;display:grid;grid-template-columns:300px minmax(0,1fr) 380px;gap:20px;padding:20px 24px">
+    <aside style="display:flex;flex-direction:column;gap:12px;min-height:0">
+      <sc-for list="{{players}}" as="p" hint-placeholder-count="4">
+        <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:#FFFFFF;box-shadow:{{p.ring}}">
+          <div style="width:36px;height:36px;border-radius:50%;background:{{p.color}};color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px">{{p.initial}}</div>
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:600;font-size:15px">{{p.name}}</div>
+            <div style="font-size:12px;color:#5B6270">{{p.meta}}</div>
+          </div>
+          <div style="font-family:Unbounded,Inter,sans-serif;font-weight:500;font-size:15px">{{p.cash}}</div>
+        </div>
+      </sc-for>
+      <section style="flex:1;min-height:0;background:#FFFFFF;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;overflow:hidden">
+        <h2 style="margin:0;font-size:13px;font-weight:600;color:#5B6270;text-transform:uppercase;letter-spacing:0.06em">События</h2>
+        <sc-for list="{{log}}" as="e" hint-placeholder-count="6">
+          <div style="font-size:13px;line-height:1.4"><b style="color:{{e.color}}">{{e.who}}</b> {{e.text}}</div>
+        </sc-for>
+      </section>
+    </aside>
+
+    <div style="display:flex;align-items:center;justify-content:center;min-width:0">
+      <div style="display:grid;grid-template-columns:repeat(11,56px);grid-template-rows:repeat(11,56px);gap:2px;padding:10px;background:#D5DAE1;border-radius:18px">
+        <div style="grid-column:2 / 6;grid-row:2 / 6;background:#F7F8FA;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px">
+          <div style="display:flex;gap:12px">
+            <div style="width:56px;height:56px;border-radius:12px;background:#FFFFFF;box-shadow:0 2px 0 #C9CED6;display:flex;align-items:center;justify-content:center;font-family:Unbounded,Inter,sans-serif;font-size:26px;font-weight:700">{{d1}}</div>
+            <div style="width:56px;height:56px;border-radius:12px;background:#FFFFFF;box-shadow:0 2px 0 #C9CED6;display:flex;align-items:center;justify-content:center;font-family:Unbounded,Inter,sans-serif;font-size:26px;font-weight:700">{{d2}}</div>
+          </div>
+          <div style="font-size:13px;color:#5B6270">{{diceNote}}</div>
+        </div>
+        <div style="grid-column:7 / 11;grid-row:2 / 6;background:#F7F8FA;border-radius:10px;padding:16px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:8px">
+          <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600">
+            <span style="width:18px;height:18px;transform:rotate(45deg);background:#F2A900;border-radius:3px;flex:none"></span>Развилка
+          </div>
+          <div style="font-size:12px;line-height:1.45;color:#5B6270">Проходя развилку, игрок выбирает: идти по краю или свернуть к центру. Центральная площадь — выбор из трёх путей.</div>
+        </div>
+        <div style="grid-column:2 / 6;grid-row:7 / 11;background:#F7F8FA;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px">
+          <div style="width:96px;height:64px;border-radius:10px;background:#3B3FD8;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;transform:rotate(-6deg)">Шанс</div>
+          <div style="font-size:12px;color:#5B6270">14 карт в колоде</div>
+        </div>
+        <div style="grid-column:7 / 11;grid-row:7 / 11;background:#F7F8FA;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px">
+          <div style="width:96px;height:64px;border-radius:10px;background:#159A9C;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;transform:rotate(5deg)">Казна</div>
+          <div style="font-size:12px;color:#5B6270">11 карт в колоде</div>
+        </div>
+        <sc-for list="{{cells}}" as="c" hint-placeholder-count="57">
+          <div title="{{c.name}}" style="grid-column:{{c.col}};grid-row:{{c.row}};position:relative;background:{{c.bg}};border-radius:6px;box-shadow:{{c.ring}};overflow:hidden;display:flex;flex-direction:column">
+            <div style="height:7px;flex:none;background:{{c.band}}"></div>
+            <div style="flex:1;padding:3px 4px;display:flex;flex-direction:column;justify-content:space-between">
+              <div style="font-size:9px;line-height:1.15;font-weight:600;hyphens:auto;overflow-wrap:anywhere">{{c.name}}</div>
+              <div style="font-size:10px;font-weight:600;color:#5B6270">{{c.price}}</div>
+            </div>
+            <div style="position:absolute;left:0;right:0;bottom:0;height:4px;background:{{c.owner}}"></div>
+            <sc-if value="{{c.hasStep}}" hint-placeholder-val="{{ false }}">
+              <div style="position:absolute;top:10px;right:3px;width:20px;height:20px;border-radius:50%;background:{{c.stepBg}};color:{{c.stepFg}};font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">{{c.step}}</div>
+            </sc-if>
+            <div style="position:absolute;left:4px;bottom:7px;display:flex;gap:2px">
+              <sc-for list="{{c.tokens}}" as="t" hint-placeholder-count="0">
+                <div style="width:14px;height:14px;border-radius:50%;background:{{t}};border:2px solid #FFFFFF;box-sizing:border-box"></div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <aside style="display:flex;flex-direction:column;gap:16px;min-height:0">
+      <section style="background:#FFFFFF;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:14px">
+        <sc-if value="{{isRoll}}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div style="font-size:13px;font-weight:600;color:#3B3FD8;text-transform:uppercase;letter-spacing:0.06em">Ваш ход</div>
+            <div style="font-family:Unbounded,Inter,sans-serif;font-size:22px;font-weight:700;line-height:1.2">Анна, бросайте кубики</div>
+            <button onClick="{{roll}}" style="height:56px;border:none;border-radius:14px;background:#3B3FD8;color:#FFFFFF;font-size:17px;font-weight:700;cursor:pointer">Бросить кубики</button>
+            <div style="display:flex;gap:8px">
+              <button style="flex:1;height:44px;border-radius:12px;border:1px solid #DDE1E7;background:#FFFFFF;font-size:14px;font-weight:600;cursor:pointer">Сделка</button>
+              <button style="flex:1;height:44px;border-radius:12px;border:1px solid #DDE1E7;background:#FFFFFF;font-size:14px;font-weight:600;cursor:pointer">Строить</button>
+              <button style="flex:1;height:44px;border-radius:12px;border:1px solid #DDE1E7;background:#FFFFFF;font-size:14px;font-weight:600;cursor:pointer">Залог</button>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{isCross}}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#8A5A00;text-transform:uppercase;letter-spacing:0.06em">
+              <span style="width:14px;height:14px;transform:rotate(45deg);background:#F2A900;border-radius:2px"></span>Развилка · осталось 3 шага
+            </div>
+            <div style="font-family:Unbounded,Inter,sans-serif;font-size:20px;font-weight:700;line-height:1.25">Куда идём?</div>
+            <button onClick="{{pickA}}" style="text-align:left;padding:14px 16px;border-radius:14px;border:2px solid #3B3FD8;background:#F1F1FD;cursor:pointer;display:flex;gap:12px;align-items:center">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3B3FD8" stroke-width="2.4" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+              <span style="display:flex;flex-direction:column;gap:2px">
+                <span style="font-size:16px;font-weight:700;color:#14171F">По краю</span>
+                <span style="font-size:13px;color:#3D4350">Береговая ул. · 100 · свободна</span>
+              </span>
+            </button>
+            <button onClick="{{pickB}}" style="text-align:left;padding:14px 16px;border-radius:14px;border:2px solid #E39A00;background:#FFF7E0;cursor:pointer;display:flex;gap:12px;align-items:center">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#B57800" stroke-width="2.4" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+              <span style="display:flex;flex-direction:column;gap:2px">
+                <span style="font-size:16px;font-weight:700;color:#14171F">Свернуть к центру</span>
+                <span style="font-size:13px;color:#3D4350">Вокзал «Южный» · 200 · свободен</span>
+              </span>
+            </button>
+            <div style="height:6px;border-radius:3px;background:#EEF0F3;overflow:hidden"><div style="width:62%;height:6px;background:#F2A900"></div></div>
+            <div style="font-size:12px;color:#5B6270">9 с на выбор, потом — по краю. Номера на поле показывают каждый шаг.</div>
+          </div>
+        </sc-if>
+        <sc-if value="{{isLand}}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="border-radius:14px;overflow:hidden;border:1px solid #DDE1E7">
+              <div style="height:14px;background:{{landBand}}"></div>
+              <div style="padding:14px 16px;display:flex;flex-direction:column;gap:6px">
+                <div style="font-family:Unbounded,Inter,sans-serif;font-size:18px;font-weight:700">{{landName}}</div>
+                <div style="font-size:13px;color:#3D4350;line-height:1.5">{{landInfo}}</div>
+              </div>
+            </div>
+            <button style="height:56px;border:none;border-radius:14px;background:#3B3FD8;color:#FFFFFF;font-size:17px;font-weight:700;cursor:pointer">Купить за {{landPrice}}</button>
+            <button style="height:44px;border-radius:12px;border:1px solid #DDE1E7;background:#FFFFFF;font-size:14px;font-weight:600;cursor:pointer">На аукцион</button>
+            <button onClick="{{reset}}" style="height:36px;border:none;background:none;color:#3B3FD8;font-size:13px;font-weight:600;cursor:pointer">Повторить демо</button>
+          </div>
+        </sc-if>
+      </section>
+      <section style="flex:1;min-height:0;background:#FFFFFF;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;gap:6px">
+          <button style="height:32px;padding:0 12px;border-radius:8px;border:none;background:#14171F;color:#FFFFFF;font-size:13px;font-weight:600">Чат</button>
+          <button style="height:32px;padding:0 12px;border-radius:8px;border:none;background:#EEF0F3;color:#14171F;font-size:13px;font-weight:600">Сделки · 1</button>
+          <button style="height:32px;padding:0 12px;border-radius:8px;border:none;background:#EEF0F3;color:#14171F;font-size:13px;font-weight:600">Правила</button>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;font-size:13px;line-height:1.4">
+          <div><b style="color:#C23B3B">Борис:</b> меняю Вишнёвую на Кленовую?</div>
+          <div><b style="color:#2E8A52">Вика:</b> не соглашайся :)</div>
+        </div>
+        <label style="display:flex;gap:8px">
+          <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Сообщение</span>
+          <input placeholder="Сообщение" style="flex:1;height:40px;border-radius:10px;border:1px solid #DDE1E7;padding:0 12px;font-size:14px;font-family:inherit">
+        </label>
+      </section>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { phase: 'roll', choice: null }; }
+  renderVals() {
+    const G = ['#8B5E3C','#7CC4E8','#C2409A','#F08A24','#D93A3A','#E8C61A','#2E9E5B','#2B57C7','#159A9C'];
+    const RING = [
+      ['c','Старт'],['p','Луговая',60,0],['k','Казна'],['p','Полевая',60,0],['t','Налог',200],['x','Развилка'],['p','Речная',100,1],['h','Шанс'],['p','Береговая',100,1],['p','Причальная',120,1],
+      ['c','Тюрьма'],['p','Садовая',140,2],['u','Электро',150],['p','Вишнёвая',140,2],['p','Яблочная',160,2],['x','Развилка'],['p','Кленовая',180,3],['k','Казна'],['p','Дубовая',180,3],['p','Сосновая',200,3],
+      ['c','Парковка'],['p','Звёздная',220,4],['h','Шанс'],['p','Лунная',220,4],['p','Солнечная',240,4],['x','Развилка'],['p','Мостовая',260,5],['p','Башенная',260,5],['u','Водоканал',150],['p','Арочная',280,5],
+      ['c','В тюрьму'],['p','Озёрная',300,6],['p','Лесная',300,6],['k','Казна'],['p','Горная',320,6],['x','Развилка'],['h','Шанс'],['p','Набережная',350,7],['t','Роскошь',100],['p','Верхняя',400,7]
+    ];
+    const ringXY = (i) => i <= 10 ? [10 - i, 10] : i <= 20 ? [0, 20 - i] : i <= 30 ? [i - 20, 0] : [10, i - 30];
+    const cells = [];
+    RING.forEach((d, i) => { const [x, y] = ringXY(i); cells.push({ d, x, y, id: 'r' + i }); });
+    const arms = {
+      top: [[5,1,['p','Ратушная',300,8]],[5,2,['r','Вокзал С',200]],[5,3,['h','Шанс']],[5,4,['p','Фонтанная',320,8]]],
+      bottom: [[5,9,['p','Рыночная',260,8]],[5,8,['k','Казна']],[5,7,['r','Вокзал Ю',200]],[5,6,['p','Торговая',280,8]]],
+      left: [[1,5,['p','Мельничная',240,8]],[2,5,['r','Вокзал З',200]],[3,5,['h','Шанс']],[4,5,['p','Ремесленная',260,8]]],
+      right: [[9,5,['p','Портовая',300,8]],[8,5,['r','Вокзал В',200]],[7,5,['k','Казна']],[6,5,['p','Биржевая',350,8]]]
+    };
+    Object.values(arms).forEach((a) => a.forEach(([x, y, d]) => cells.push({ d, x, y, id: x + ':' + y })));
+    cells.push({ d: ['x','Центр'], x: 5, y: 5, id: '5:5' });
+
+    const { phase, choice } = this.state;
+    const owners = { r3: '#3B3FD8', r13: '#C23B3B', r14: '#C23B3B', r26: '#2E8A52', r27: '#2E8A52', '1:5': '#14171F' };
+    const pathA = { r6: 1, r7: 2, r8: 3 };
+    const pathB = { '5:9': 1, '5:8': 2, '5:7': 3 };
+    const youAt = phase === 'roll' ? 'r1' : phase === 'cross' ? 'r5' : (choice === 'A' ? 'r8' : '5:7');
+    const tokens = { r14: ['#C23B3B'], r27: ['#2E8A52'], '2:5': ['#14171F'] };
+    tokens[youAt] = (tokens[youAt] || []).concat('#3B3FD8');
+
+    const view = cells.map(({ d, x, y, id }) => {
+      const [type, name, price, group] = d;
+      let bg = '#FFFFFF', band = 'transparent';
+      if (type === 'p') band = G[group];
+      if (type === 'x') { bg = '#FFF1C7'; band = '#F2A900'; }
+      if (type === 'c') bg = '#E7EAF0';
+      if (type === 'h') band = '#3B3FD8';
+      if (type === 'k') band = '#159A9C';
+      if (type === 'r') band = '#14171F';
+      let ring = 'none', step = '', stepBg = '', stepFg = '';
+      if (phase === 'cross' && pathA[id]) { ring = 'inset 0 0 0 3px #3B3FD8'; step = String(pathA[id]); stepBg = '#3B3FD8'; stepFg = '#FFFFFF'; }
+      if (phase === 'cross' && pathB[id]) { ring = 'inset 0 0 0 3px #E39A00'; step = String(pathB[id]); stepBg = '#F2A900'; stepFg = '#14171F'; }
+      if (phase === 'land' && id === youAt) ring = 'inset 0 0 0 3px #3B3FD8';
+      return {
+        col: x + 1, row: y + 1, name, bg, band, ring,
+        price: price ? String(price) : '', owner: owners[id] || 'transparent',
+        hasStep: step !== '', step, stepBg, stepFg, tokens: tokens[id] || []
+      };
+    });
+
+    const P = [
+      { name: 'Анна (вы)', color: '#3B3FD8', cash: '1 340', meta: '3 улицы · капитал 1 960', on: true },
+      { name: 'Борис', color: '#C23B3B', cash: '980', meta: '4 улицы · 1 дом', on: false },
+      { name: 'Вика', color: '#2E8A52', cash: '1 120', meta: '3 улицы', on: false },
+      { name: 'Глеб', color: '#14171F', cash: '640', meta: '2 улицы · залог 1', on: false }
+    ].map((p) => ({ ...p, initial: p.name[0], ring: p.on ? '0 0 0 2px #3B3FD8' : 'none' }));
+
+    const landA = choice === 'A';
+    return {
+      cells: view, players: P,
+      log: [
+        { who: 'Глеб', color: '#14171F', text: 'свернул на развилке к центру' },
+        { who: 'Вика', color: '#2E8A52', text: 'купила Башенную за 260' },
+        { who: 'Борис', color: '#C23B3B', text: 'построил дом на Вишнёвой' },
+        { who: 'Анна', color: '#3B3FD8', text: 'заплатила Борису 18' },
+        { who: 'Глеб', color: '#14171F', text: 'заложил Мельничную' }
+      ],
+      isRoll: phase === 'roll', isCross: phase === 'cross', isLand: phase === 'land',
+      d1: phase === 'roll' ? '–' : '3', d2: phase === 'roll' ? '–' : '4',
+      diceNote: phase === 'roll' ? 'Ждём бросок' : 'Выпало 7',
+      landName: landA ? 'Береговая улица' : 'Вокзал «Южный»',
+      landBand: landA ? G[1] : '#14171F',
+      landInfo: landA ? 'Рента 6 · с домами до 450. У вас уже есть Речная — нужна ещё Причальная.' : 'Рента 25 · за 2 вокзала 50 · за 4 — 200. Вокзалы стоят на всех путях к центру.',
+      landPrice: landA ? '100' : '200',
+      roll: () => this.setState({ phase: 'cross' }),
+      pickA: () => this.setState({ phase: 'land', choice: 'A' }),
+      pickB: () => this.setState({ phase: 'land', choice: 'B' }),
+      reset: () => this.setState({ phase: 'roll', choice: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

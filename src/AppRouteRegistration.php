@@ -101,12 +101,6 @@ trait AppRouteRegistration
         $r->map('GET', '#^/panel/game-boards/([0-9]+)/edit$#', function (array $m): void {
             $this->renderBoardTemplateEditor((int) $m[1]);
         });
-        $r->map('POST', '#^/panel/game-boards/new$#', function (): void {
-            $this->handleBoardTemplateSave(null);
-        });
-        $r->map('POST', '#^/panel/game-boards/([0-9]+)/edit$#', function (array $m): void {
-            $this->handleBoardTemplateSave((int) $m[1]);
-        });
         $r->map('GET', '#^/panel/categories$#', function (): void {
             $this->renderCategories();
         });
@@ -321,20 +315,41 @@ trait AppRouteRegistration
         $r->map('POST', '#^/api/v1/game$#', function (): void {
             $this->handleCreateGameApi();
         });
+        $r->map('POST', '#^/api/v1/game/quick$#', function (): void {
+            $this->handleQuickPlayApi();
+        });
+        $r->map('GET', '#^/api/v1/game/open$#', function (): void {
+            $this->handleOpenGamesApi();
+        });
         $r->map('POST', '#^/api/v1/game/join$#', function (): void {
             $this->handleJoinByInviteApi();
         });
-        $r->map('POST', '#^/api/v1/game/([a-f0-9-]+)/invites$#', function (array $m): void {
+        $r->map('POST', '#^/api/v1/game/([a-f0-9-]{36})/join$#', function (array $m): void {
+            $this->handleGameJoinApi((string) $m[1]);
+        });
+        $r->map('POST', '#^/api/v1/game/([a-f0-9-]{36})/start$#', function (array $m): void {
+            $this->handleGameStartApi((string) $m[1]);
+        });
+        $r->map('POST', '#^/api/v1/game/([a-f0-9-]{36})/leave$#', function (array $m): void {
+            $this->handleGameLeaveApi((string) $m[1]);
+        });
+        $r->map('POST', '#^/api/v1/game/([a-f0-9-]{36})/invites$#', function (array $m): void {
             $this->handleGameInviteApi((string) $m[1]);
         });
-        $r->map('GET', '#^/api/v1/game/([a-f0-9-]+)/events$#', function (array $m): void {
-            $this->handleGamePollApi((string) $m[1]);
+        $r->map('GET', '#^/api/v1/game/([a-f0-9-]{36})/state$#', function (array $m): void {
+            $this->handleGameStateApi((string) $m[1]);
         });
-        $r->map('POST', '#^/api/v1/game/([a-f0-9-]+)/commands$#', function (array $m): void {
+        $r->map('POST', '#^/api/v1/game/([a-f0-9-]{36})/commands$#', function (array $m): void {
             $this->handleGameCommandApi((string) $m[1]);
         });
-        $r->map('POST', '#^/api/v1/game/([a-f0-9-]+)/chat$#', function (array $m): void {
+        $r->map('POST', '#^/api/v1/game/([a-f0-9-]{36})/chat$#', function (array $m): void {
             $this->handleGameChatApi((string) $m[1]);
+        });
+        $r->map('POST', '#^/api/v1/boards$#', function (): void {
+            $this->handleBoardSaveApi(null);
+        });
+        $r->map('POST', '#^/api/v1/boards/([0-9]+)$#', function (array $m): void {
+            $this->handleBoardSaveApi((int) $m[1]);
         });
 
         $r->map('GET', '#^/([a-z0-9-]+)$#', function (array $m): ?bool {

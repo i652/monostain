@@ -502,6 +502,165 @@ final class GameRepository
         return (array) $stmt->fetch();
     }
 
+    // ---------------------------------------------------------------- движок
+
+    /** Блокирует строку партии до конца транзакции. */
+    public function lockGame(string $gameId): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM games WHERE id = :id FOR UPDATE');
+        $stmt->execute(['id' => $gameId]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
+    public function saveGameState(string $gameId, array $state, ?int $tickAt, ?string $status = null, ?int $winnerPlayerId = null): int
+    {
+        $sql = 'UPDATE games SET state = :state::jsonb, version = version + 1, tick_at = to_timestamp(:tick_at), updated_at = NOW()';
+        if ($status !== null) {
+            $sql .= ', status = :status';
+            if ($status === 'active') {
+                $sql .= ', started_at = COALESCE(started_at, NOW())';
+            }
+            if ($status === 'finished') {
+                $sql .= ', finished_at = NOW(), winner_player_id = :winner';
+            }
+        }
+        $sql .= ' WHERE id = :id RETURNING version';
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->bindValue(':state', json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $stmt->bindValue(':tick_at', $tickAt, $tickAt === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+        if ($status !== null) {
+            $stmt->bindValue(':status', $status);
+            if ($status === 'finished') {
+                $stmt->bindValue(':winner', $winnerPlayerId, $winnerPlayerId === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+            }
+        }
+        $stmt->bindValue(':id', $gameId);
+        $stmt->execute();
+        return (int) $stmt->fetchColumn();
+    }
+
+    public function updateTickAt(string $gameId, ?int $tickAt): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE games SET tick_at = to_timestamp(:t) WHERE id = :id');
+        $stmt->bindValue(':t', $tickAt, $tickAt === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+        $stmt->bindValue(':id', $gameId);
+        $stmt->execute();
+    }
+
+    public function setGameStatus(string $gameId, string $status): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE games SET status = :status, version = version + 1, updated_at = NOW() WHERE id = :id');
+        $stmt->execute(['status' => $status, 'id' => $gameId]);
+    }
+
+    public function bumpVersion(string $gameId): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE games SET version = version + 1, updated_at = NOW() WHERE id = :id');
+        $stmt->execute(['id' => $gameId]);
+    }
+
+    public function createGameWithSettings(string $gameId, int $createdBy, int $maxPlayers, ?int $boardTemplateId, array $settings, bool $isPublic): array
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO games (id, created_by, board_template_id, max_players, allow_bots, status, settings, is_public)
+             VALUES (:id, :created_by, :tpl, :max_players, TRUE, :status, :settings::jsonb, :is_public)
+             RETURNING *'
+        );
+        $stmt->bindValue(':id', $gameId);
+        $stmt->bindValue(':created_by', $createdBy, PDO::PARAM_INT);
+        $stmt->bindValue(':tpl', $boardTemplateId, $boardTemplateId === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+        $stmt->bindValue(':max_players', $maxPlayers, PDO::PARAM_INT);
+        $stmt->bindValue(':status', 'waiting');
+        $stmt->bindValue(':settings', json_encode($settings, JSON_UNESCAPED_UNICODE));
+        $stmt->bindValue(':is_public', $isPublic, PDO::PARAM_BOOL);
+        $stmt->execute();
+        return (array) $stmt->fetch();
+    }
+
+    public function listOpenGames(int $limit = 30): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT g.id, g.max_players, g.settings, g.created_at, bt.name AS board_name, u.nickname AS creator_nickname,
+                    (SELECT COUNT(*)::int FROM game_players p WHERE p.game_id = g.id) AS players_count
+             FROM games g
+             JOIN users u ON u.id = g.created_by
+             LEFT JOIN game_board_templates bt ON bt.id = g.board_template_id
+             WHERE g.status = 'waiting' AND g.is_public = TRUE AND g.created_at > NOW() - INTERVAL '6 hours'
+             ORDER BY g.created_at DESC
+             LIMIT :limit"
+        );
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll() ?: [];
+    }
+
+    public function listBoardLinks(int $templateId): array
+    {
+        $stmt = $this->pdo->prepare('SELECT from_position, to_position, ord FROM game_board_links WHERE board_template_id = :id ORDER BY from_position, ord');
+        $stmt->execute(['id' => $templateId]);
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /** @param array<int,int[]> $links */
+    public function replaceBoardLinks(int $templateId, array $links): void
+    {
+        $own = !$this->pdo->inTransaction();
+        if ($own) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            $this->pdo->prepare('DELETE FROM game_board_links WHERE board_template_id = :id')->execute(['id' => $templateId]);
+            $ins = $this->pdo->prepare('INSERT INTO game_board_links (board_template_id, from_position, to_position, ord) VALUES (:id, :f, :t, :o)');
+            foreach ($links as $from => $outs) {
+                foreach (array_values($outs) as $o => $to) {
+                    $ins->execute(['id' => $templateId, 'f' => (int) $from, 't' => (int) $to, 'o' => $o]);
+                }
+            }
+            if ($own) {
+                $this->pdo->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($own) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function updatePlayerFinalCash(int $playerId, int $cash, bool $bankrupt): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE game_players SET cash = :cash, bankrupt = :b WHERE id = :id');
+        $stmt->bindValue(':cash', $cash, PDO::PARAM_INT);
+        $stmt->bindValue(':b', $bankrupt, PDO::PARAM_BOOL);
+        $stmt->bindValue(':id', $playerId, PDO::PARAM_INT);
+        $stmt->execute();
+    }
+
+    public function deletePlayer(int $playerId): void
+    {
+        $this->pdo->prepare('DELETE FROM game_players WHERE id = :id')->execute(['id' => $playerId]);
+    }
+
+    public function listChatSince(string $gameId, int $sinceId, int $limit = 50): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT c.id, c.from_player_id, c.to_player_id, c.is_private, c.message, c.created_at, p.nickname_snapshot AS author
+             FROM game_chat_messages c LEFT JOIN game_players p ON p.id = c.from_player_id
+             WHERE c.game_id = :g AND c.id > :since ORDER BY c.id DESC LIMIT :limit'
+        );
+        $stmt->bindValue(':g', $gameId);
+        $stmt->bindValue(':since', $sinceId, PDO::PARAM_INT);
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return array_reverse($stmt->fetchAll() ?: []);
+    }
+
+    public function pdo(): PDO
+    {
+        return $this->pdo;
+    }
+
     private function nextEventSeq(string $gameId): int
     {
         $stmt = $this->pdo->prepare('SELECT COALESCE(MAX(event_seq), 0) + 1 FROM game_events WHERE game_id = :game_id');

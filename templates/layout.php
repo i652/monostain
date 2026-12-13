@@ -9,6 +9,9 @@
   <link rel="canonical" href="<?= htmlspecialchars(($canonical ?? ''), ENT_QUOTES, 'UTF-8') ?>">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/style.css">
+  <?php foreach (($pageStyles ?? []) as $href): ?>
+  <link rel="stylesheet" href="<?= htmlspecialchars((string) $href, ENT_QUOTES, 'UTF-8') ?>">
+  <?php endforeach; ?>
   <?php
   $ogUrl = $ogUrl ?? ($canonical ?? '');
   $ogTitle = $ogTitle ?? ($title ?? '');
@@ -26,7 +29,7 @@
   <script type="application/ld+json"><?= $jsonLd ?></script>
   <?php endif; ?>
 </head>
-<body>
+<body class="<?= htmlspecialchars((string) ($bodyClass ?? ''), ENT_QUOTES, 'UTF-8') ?>">
   <?php if (($viewer ?? null) === null && !($hideAuthPopup ?? false)): ?>
     <div id="auth-popup" class="auth-overlay" role="dialog" aria-modal="true" aria-labelledby="auth-popup-title">
       <a href="#" class="auth-overlay__backdrop" aria-label="Закрыть окно авторизации"></a>
@@ -53,9 +56,12 @@
     <nav class="top-nav" id="top-nav">
       <div class="top-nav-center">
         <?php if ($viewer !== null): ?>
-          <a class="pill-link pill-link--nav" href="/game/new">Новая игра</a>
+          <a class="pill-link pill-link--nav" href="/game/new">Играть</a>
+          <a class="pill-link pill-link--nav" href="/game">Мои игры</a>
           <a class="pill-link pill-link--nav" href="/game/invites">Приглашения</a>
-          <a class="pill-link pill-link--nav" href="/game">Игра</a>
+          <?php if (($viewer['role'] ?? '') === 'admin'): ?>
+          <a class="pill-link pill-link--nav" href="/panel/game-boards">Поля</a>
+          <?php endif; ?>
         <?php endif; ?>
       </div>
       <div class="top-nav-right">
@@ -147,6 +153,8 @@
   <script src="/assets/draft-post.js"></script>
   <script src="/assets/auth-popup.js"></script>
   <script src="/assets/theme.js"></script>
-  <script src="/assets/game-client.js"></script>
+  <?php foreach (($pageScripts ?? []) as $src): ?>
+  <script src="<?= htmlspecialchars((string) $src, ENT_QUOTES, 'UTF-8') ?>" defer></script>
+  <?php endforeach; ?>
 </body>
 </html>

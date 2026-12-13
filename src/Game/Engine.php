@@ -1,0 +1,1471 @@
+<?php
+declare(strict_types=1);
+
+namespace Stain\Game;
+
+/**
+ * Игровой движок: чистые правила без БД.
+ *
+ * Использование:
+ *   $state = Engine::create($board, $players, $rules, $seed, $now);
+ *   $e = new Engine($state, $now); $e->apply($playerId, ['action' => 'roll']);
+ *   $state = $e->state(); $events = $e->events();
+ *
+ * Фазы: roll → (branch) → buy | auction | debt → act → (следующий игрок) … → finished.
+ */
+final class Engine
+{
+    public const BAIL = 50;
+    public const MAX_HOUSES = 5; // 5 = отель
+    private const LOG_SIZE = 80;
+
+    private array $s;
+    private array $events = [];
+    private int $now;
+    /** @var int[] заданные кубики для тестов */
+    private array $forcedDice = [];
+
+    public function __construct(array $state, int $now)
+    {
+        $this->s = $state;
+        $this->now = $now;
+    }
+
+    // ------------------------------------------------------------------ создание
+
+    /**
+     * @param array $players [['id'=>int,'name'=>string,'bot'=>bool], ...] в порядке мест
+     * @param array $rules   start_cash, salary, turn_seconds, duration_minutes, auction, double_rent
+     */
+    public static function create(array $board, array $players, array $rules, string $seed, int $now): array
+    {
+        $errors = Board::validate($board);
+        if ($errors !== []) {
+            throw new GameError('Поле не готово к игре: ' . implode('; ', $errors));
+        }
+        if (count($players) < 2) {
+            throw new GameError('Для игры нужно минимум два участника (можно с ботами)');
+        }
+        $rules = self::normalizeRules($rules);
+        $start = Board::findType($board, 'go');
+        $list = [];
+        foreach (array_values($players) as $i => $p) {
+            $list[] = [
+                'id' => (int) $p['id'],
+                'name' => (string) $p['name'],
+                'bot' => (bool) ($p['bot'] ?? false),
+                'color' => $i,
+                'cash' => $rules['start_cash'],
+                'pos' => $start,
+                'from' => null,
+                'jail' => 0,
+                'jail_cards' => 0,
+                'doubles' => 0,
+                'out' => false,
+                'afk' => 0,
+            ];
+        }
+        $state = [
+            'v' => 1,
+            'board' => $board,
+            'rules' => $rules,
+            'players' => $list,
+            'turn' => 0,
+            'round' => 1,
+            'phase' => 'roll',
+            'pending' => null,
+            'dice' => null,
+            'roll_no' => 0,
+            'rng_no' => 0,
+            'props' => [],
+            'decks' => [],
+            'trades' => [],
+            'next_trade' => 1,
+            'deadline' => $now + $rules['turn_seconds'],
+            'started_at' => $now,
+            'ends_at' => $rules['duration_minutes'] > 0 ? $now + $rules['duration_minutes'] * 60 : null,
+            'winner' => null,
+            'seed' => $seed,
+            'seed_hash' => FairDice::commitment($seed),
+            'last_action' => $now,
+            'log' => [],
+        ];
+        $e = new self($state, $now);
+        $e->s['decks'] = ['chance' => $e->shuffledDeck('chance'), 'chest' => $e->shuffledDeck('chest')];
+        $e->log('start', 'Партия началась. Первым ходит ' . $list[0]['name'] . '.');
+        return $e->s;
+    }
+
+    public static function normalizeRules(array $r): array
+    {
+        return [
+            'start_cash' => max(100, min(100000, (int) ($r['start_cash'] ?? 1500))),
+            'salary' => max(0, min(10000, (int) ($r['salary'] ?? 200))),
+            'turn_seconds' => max(15, min(600, (int) ($r['turn_seconds'] ?? 60))),
+            'branch_seconds' => max(5, min(120, (int) ($r['branch_seconds'] ?? 12))),
+            'duration_minutes' => max(0, min(600, (int) ($r['duration_minutes'] ?? 0))),
+            'auction' => (bool) ($r['auction'] ?? true),
+            'double_rent' => (bool) ($r['double_rent'] ?? true),
+        ];
+    }
+
+    public function state(): array
+    {
+        return $this->s;
+    }
+
+    public function events(): array
+    {
+        return $this->events;
+    }
+
+    /** Только для тестов: следующие значения кубиков. */
+    public function forceDice(int ...$values): void
+    {
+        $this->forcedDice = array_merge($this->forcedDice, $values);
+    }
+
+    // ------------------------------------------------------------------ команды
+
+    /** Применяет команду игрока. Бросает GameError при нарушении правил. */
+    public function apply(int $playerId, array $cmd): void
+    {
+        if ($this->s['phase'] === 'finished') {
+            throw new GameError('Партия уже закончилась');
+        }
+        $pi = $this->playerIndex($playerId);
+        if ($pi < 0) {
+            throw new GameError('Вы не участник этой партии');
+        }
+        if ($this->s['players'][$pi]['out']) {
+            throw new GameError('Вы выбыли из партии');
+        }
+        $action = (string) ($cmd['action'] ?? '');
+        $isTurn = $pi === $this->s['turn'];
+        if ($isTurn) {
+            $this->s['players'][$pi]['afk'] = 0;
+        }
+
+        switch ($action) {
+            case 'roll':
+                $this->requireTurn($isTurn, 'roll');
+                $this->doRoll($pi);
+                break;
+            case 'pay_bail':
+                $this->requireTurn($isTurn, 'roll');
+                $this->payBail($pi);
+                break;
+            case 'use_jail_card':
+                $this->requireTurn($isTurn, 'roll');
+                $this->useJailCard($pi);
+                break;
+            case 'choose_path':
+                $this->requireTurn($isTurn, 'branch');
+                $this->choosePath($pi, (int) ($cmd['to'] ?? -1));
+                break;
+            case 'buy':
+                $this->requireTurn($isTurn, 'buy');
+                $this->buy($pi);
+                break;
+            case 'decline':
+                $this->requireTurn($isTurn, 'buy');
+                $this->declineBuy($pi);
+                break;
+            case 'bid':
+                $this->bid($pi, (int) ($cmd['amount'] ?? 0));
+                break;
+            case 'pass':
+                $this->passAuction($pi);
+                break;
+            case 'pay_debt':
+                $this->requireTurn($pi === ($this->s['pending']['debtor'] ?? -1), 'debt');
+                $this->payDebt();
+                break;
+            case 'bankrupt':
+                $this->requireTurn($pi === ($this->s['pending']['debtor'] ?? -1), 'debt');
+                $this->bankrupt($pi);
+                break;
+            case 'build':
+                $this->build($pi, (int) ($cmd['pos'] ?? -1), $isTurn);
+                break;
+            case 'sell_house':
+                $this->sellHouse($pi, (int) ($cmd['pos'] ?? -1));
+                break;
+            case 'mortgage':
+                $this->mortgage($pi, (int) ($cmd['pos'] ?? -1));
+                break;
+            case 'unmortgage':
+                $this->unmortgage($pi, (int) ($cmd['pos'] ?? -1));
+                break;
+            case 'end_turn':
+                $this->requireTurn($isTurn, 'act');
+                $this->endTurn();
+                break;
+            case 'trade_offer':
+                $this->tradeOffer($pi, $cmd);
+                break;
+            case 'trade_accept':
+                $this->tradeRespond($pi, (int) ($cmd['id'] ?? 0), true);
+                break;
+            case 'trade_decline':
+                $this->tradeRespond($pi, (int) ($cmd['id'] ?? 0), false);
+                break;
+            case 'trade_cancel':
+                $this->tradeCancel($pi, (int) ($cmd['id'] ?? 0));
+                break;
+            case 'resign':
+                $this->resign($pi);
+                break;
+            default:
+                throw new GameError('Неизвестное действие');
+        }
+        $this->s['last_action'] = $this->now;
+    }
+
+    /**
+     * Ход сервера: боты, истёкшие таймеры, конец партии по времени.
+     * Делает не больше одного действия за вызов, чтобы клиенты успевали показать анимацию.
+     * @return bool было ли действие
+     */
+    public function tick(int $minPauseSeconds = 1): bool
+    {
+        if ($this->s['phase'] === 'finished') {
+            return false;
+        }
+        $botReady = $this->now - (int) $this->s['last_action'] >= $minPauseSeconds;
+        $timedOut = $this->now >= (int) $this->s['deadline'];
+
+        // Ответы ботов на обмены.
+        foreach ($this->s['trades'] as $id => $t) {
+            if ($t['status'] === 'open' && $this->s['players'][$t['to']]['bot'] && $botReady) {
+                $this->tradeRespond($t['to'], (int) $id, Bot::acceptTrade($this->s, $t));
+                $this->s['last_action'] = $this->now;
+                return true;
+            }
+        }
+
+        if ($this->s['phase'] === 'auction') {
+            $a = $this->s['pending'];
+            foreach ($a['active'] as $pi) {
+                if ($this->s['players'][$pi]['bot'] && $a['bidder'] !== $pi && $botReady) {
+                    $amount = Bot::auctionBid($this->s, $pi);
+                    $amount > 0 ? $this->bid($pi, $amount) : $this->passAuction($pi);
+                    $this->s['last_action'] = $this->now;
+                    return true;
+                }
+            }
+            if ($timedOut) {
+                $this->finishAuction();
+                $this->s['last_action'] = $this->now;
+                return true;
+            }
+            return false;
+        }
+
+        $actor = $this->responsibleIndex();
+        $p = $this->s['players'][$actor];
+        if (($p['bot'] && $botReady) || $timedOut) {
+            if (!$p['bot'] && $timedOut) {
+                $this->s['players'][$actor]['afk']++;
+                $this->log('afk', $p['name'] . ' не успел походить — действие выполнено автоматически.');
+                if ($this->s['players'][$actor]['afk'] >= 3) {
+                    $this->log('afk', $p['name'] . ' пропустил три хода подряд и выбывает.');
+                    $this->resign($actor);
+                    $this->s['last_action'] = $this->now;
+                    return true;
+                }
+            }
+            $cmd = Bot::decide($this->s, $actor);
+            try {
+                $this->apply($p['id'], $cmd);
+            } catch (GameError) {
+                // Бот ошибся — делаем самое безопасное действие фазы.
+                $this->apply($p['id'], Bot::fallback($this->s, $actor));
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /** Кто должен действовать сейчас (индекс игрока). */
+    public function responsibleIndex(): int
+    {
+        if ($this->s['phase'] === 'debt') {
+            return (int) $this->s['pending']['debtor'];
+        }
+        return (int) $this->s['turn'];
+    }
+
+    // ------------------------------------------------------------------ ход
+
+    private function doRoll(int $pi): void
+    {
+        $d1 = $this->nextDie();
+        $d2 = $this->nextDie();
+        $this->s['dice'] = [$d1, $d2];
+        $p = &$this->s['players'][$pi];
+        $double = $d1 === $d2;
+        $this->event('dice', ['player' => $pi, 'dice' => [$d1, $d2]]);
+
+        if ($p['jail'] > 0) {
+            if ($double) {
+                $p['jail'] = 0;
+                $p['doubles'] = 0;
+                $this->log('jail', "{$p['name']} выбросил дубль {$d1}+{$d2} и выходит из тюрьмы.");
+                unset($p);
+                $this->startMove($pi, $d1 + $d2, false);
+                return;
+            }
+            $p['jail']++;
+            if ($p['jail'] > 3) {
+                $p['jail'] = 0;
+                $name = $p['name'];
+                unset($p);
+                $this->log('jail', "{$name} отсидел три хода, платит залог " . self::BAIL . ' и ходит.');
+                $this->charge($pi, null, self::BAIL, 'залог', ['type' => 'move', 'steps' => $d1 + $d2]);
+                if ($this->s['phase'] !== 'debt') {
+                    $this->startMove($pi, $d1 + $d2, false);
+                }
+                return;
+            }
+            $this->log('jail', "{$p['name']}: {$d1}+{$d2}, не дубль. Остаётся в тюрьме (попытка " . ($p['jail'] - 1) . ' из 3).');
+            unset($p);
+            $this->toPhase('act');
+            return;
+        }
+
+        if ($double) {
+            $p['doubles']++;
+            if ($p['doubles'] >= 3) {
+                $p['doubles'] = 0;
+                $name = $p['name'];
+                unset($p);
+                $this->log('jail', "{$name} выбросил три дубля подряд и отправляется в тюрьму.");
+                $this->sendToJail($pi);
+                $this->toPhase('act');
+                return;
+            }
+        } else {
+            $p['doubles'] = 0;
+        }
+        $this->log('dice', "{$p['name']} бросает {$d1}+{$d2}" . ($double ? ' — дубль!' : '') . '.');
+        unset($p);
+        $this->startMove($pi, $d1 + $d2, $double);
+    }
+
+    private function payBail(int $pi): void
+    {
+        $p = &$this->s['players'][$pi];
+        if ($p['jail'] <= 0) {
+            throw new GameError('Вы не в тюрьме');
+        }
+        if ($p['cash'] < self::BAIL) {
+            throw new GameError('Не хватает денег на залог');
+        }
+        $p['cash'] -= self::BAIL;
+        $p['jail'] = 0;
+        $this->log('jail', "{$p['name']} платит залог " . self::BAIL . ' и выходит из тюрьмы.');
+        $this->event('cash', ['player' => $pi, 'delta' => -self::BAIL]);
+    }
+
+    private function useJailCard(int $pi): void
+    {
+        $p = &$this->s['players'][$pi];
+        if ($p['jail'] <= 0 || $p['jail_cards'] <= 0) {
+            throw new GameError('Нет карточки освобождения или вы не в тюрьме');
+        }
+        $p['jail_cards']--;
+        $p['jail'] = 0;
+        $this->log('jail', "{$p['name']} использует карточку «Выйти из тюрьмы».");
+    }
+
+    private function startMove(int $pi, int $steps, bool $double): void
+    {
+        $this->s['pending'] = ['type' => 'move', 'steps' => $steps, 'double' => $double, 'path' => []];
+        $this->continueMove($pi);
+    }
+
+    /** Двигает фишку по шагам; на развилке ставит паузу. */
+    private function continueMove(int $pi): void
+    {
+        $board = $this->s['board'];
+        $pending = &$this->s['pending'];
+        $p = &$this->s['players'][$pi];
+        while ($pending['steps'] > 0) {
+            $outs = $board['links'][$p['pos']] ?? [];
+            if (count($outs) > 1) {
+                $options = [];
+                foreach ($outs as $to) {
+                    $options[] = [
+                        'to' => $to,
+                        'dir' => $this->direction($p['from'], $p['pos'], $to),
+                        'land' => $this->previewLanding($to, $pending['steps'] - 1),
+                    ];
+                }
+                $pending['options'] = $options;
+                $this->event('move', ['player' => $pi, 'path' => $pending['path']]);
+                $pending['path'] = [];
+                unset($pending, $p);
+                $this->s['phase'] = 'branch';
+                $this->s['deadline'] = $this->now + $this->s['rules']['branch_seconds'];
+                $this->log('branch', $this->s['players'][$pi]['name'] . ' на развилке «' . $board['cells'][$this->s['players'][$pi]['pos']]['name'] . '», осталось шагов: ' . $this->s['pending']['steps'] . '.');
+                return;
+            }
+            $this->stepTo($pi, (int) $outs[0]);
+            $pending['steps']--;
+        }
+        $this->event('move', ['player' => $pi, 'path' => $pending['path']]);
+        $double = (bool) $pending['double'];
+        unset($pending, $p);
+        $this->s['pending'] = ['type' => 'turn', 'double' => $double];
+        $this->land($pi);
+    }
+
+    private function stepTo(int $pi, int $to): void
+    {
+        $p = &$this->s['players'][$pi];
+        $p['from'] = $p['pos'];
+        $p['pos'] = $to;
+        $this->s['pending']['path'][] = $to;
+        if ($this->s['board']['cells'][$to]['type'] === 'go' && $this->s['rules']['salary'] > 0) {
+            $p['cash'] += $this->s['rules']['salary'];
+            $this->log('salary', "{$p['name']} проходит «Старт» и получает {$this->s['rules']['salary']}.");
+        }
+    }
+
+    private function choosePath(int $pi, int $to): void
+    {
+        $pending = $this->s['pending'];
+        $allowed = array_column($pending['options'] ?? [], 'to');
+        if (!in_array($to, $allowed, true)) {
+            throw new GameError('Туда с этой клетки не пройти');
+        }
+        unset($this->s['pending']['options']);
+        $this->s['phase'] = 'moving';
+        $this->stepTo($pi, $to);
+        $this->s['pending']['steps']--;
+        $this->continueMove($pi);
+    }
+
+    /** Куда приведёт путь при выборе «по умолчанию» на всех следующих развилках. */
+    private function previewLanding(int $from, int $steps): int
+    {
+        $pos = $from;
+        for ($i = 0; $i < $steps; $i++) {
+            $pos = (int) ($this->s['board']['links'][$pos][0] ?? $pos);
+        }
+        return $pos;
+    }
+
+    /** left / straight / right относительно направления движения (ось y вниз). */
+    private function direction(?int $prev, int $cur, int $next): string
+    {
+        $c = $this->s['board']['cells'];
+        if ($prev === null || !isset($c[$prev])) {
+            return 'straight';
+        }
+        $inX = $c[$cur]['x'] - $c[$prev]['x'];
+        $inY = $c[$cur]['y'] - $c[$prev]['y'];
+        $outX = $c[$next]['x'] - $c[$cur]['x'];
+        $outY = $c[$next]['y'] - $c[$cur]['y'];
+        $cross = $inX * $outY - $inY * $outX;
+        if ($cross > 0) {
+            return 'right';
+        }
+        if ($cross < 0) {
+            return 'left';
+        }
+        return 'straight';
+    }
+
+    private function land(int $pi): void
+    {
+        $p = $this->s['players'][$pi];
+        $pos = $p['pos'];
+        $cell = $this->s['board']['cells'][$pos];
+        $this->log('land', "{$p['name']} на клетке «{$cell['name']}».");
+        switch ($cell['type']) {
+            case 'property':
+            case 'railroad':
+            case 'utility':
+                $prop = $this->s['props'][$pos] ?? null;
+                if ($prop === null) {
+                    $this->s['phase'] = 'buy';
+                    $this->s['pending']['pos'] = $pos;
+                    $this->s['deadline'] = $this->now + $this->s['rules']['turn_seconds'];
+                    return;
+                }
+                if ($prop['owner'] !== $pi && !$prop['mortgaged'] && !$this->s['players'][$prop['owner']]['out']) {
+                    $rent = $this->rent($pos);
+                    $this->charge($pi, $prop['owner'], $rent, 'аренда «' . $cell['name'] . '»');
+                    return;
+                }
+                $this->toPhase('act');
+                return;
+            case 'tax':
+                $this->charge($pi, null, $cell['tax'], $cell['name']);
+                return;
+            case 'chance':
+            case 'chest':
+                $this->drawCard($pi, $cell['type']);
+                return;
+            case 'go_to_jail':
+                $this->sendToJail($pi);
+                $this->toPhase('act');
+                return;
+            default:
+                $this->toPhase('act');
+        }
+    }
+
+    private function sendToJail(int $pi): void
+    {
+        $jail = Board::findType($this->s['board'], 'jail');
+        $p = &$this->s['players'][$pi];
+        if ($jail < 0) {
+            return;
+        }
+        $p['pos'] = $jail;
+        $p['from'] = null;
+        $p['jail'] = 1;
+        $p['doubles'] = 0;
+        $this->s['pending'] = ['type' => 'turn', 'double' => false];
+        $this->event('teleport', ['player' => $pi, 'to' => $jail]);
+        $this->log('jail', "{$p['name']} отправляется в тюрьму.");
+    }
+
+    /** Переход в фазу $phase для текущего игрока (с таймером хода). */
+    private function toPhase(string $phase): void
+    {
+        $this->s['phase'] = $phase;
+        $this->s['deadline'] = $this->now + $this->s['rules']['turn_seconds'];
+    }
+
+    private function endTurn(): void
+    {
+        $pi = $this->s['turn'];
+        $p = $this->s['players'][$pi];
+        $double = (bool) ($this->s['pending']['double'] ?? false);
+        if ($double && $p['jail'] === 0 && !$p['out']) {
+            $this->s['pending'] = null;
+            $this->toPhase('roll');
+            $this->log('turn', "{$p['name']} бросает ещё раз за дубль.");
+            return;
+        }
+        if ($this->s['ends_at'] !== null && $this->now >= $this->s['ends_at']) {
+            $this->finishByCapital();
+            return;
+        }
+        $this->advanceTurn();
+    }
+
+    private function advanceTurn(): void
+    {
+        $n = count($this->s['players']);
+        $i = $this->s['turn'];
+        for ($k = 1; $k <= $n; $k++) {
+            $j = ($i + $k) % $n;
+            if (!$this->s['players'][$j]['out']) {
+                if ($j <= $i) {
+                    $this->s['round']++;
+                }
+                $this->s['turn'] = $j;
+                break;
+            }
+        }
+        $this->s['pending'] = null;
+        $this->s['dice'] = null;
+        $this->s['players'][$this->s['turn']]['doubles'] = 0;
+        $this->toPhase('roll');
+        $this->event('turn', ['player' => $this->s['turn']]);
+        $this->log('turn', 'Ход игрока ' . $this->s['players'][$this->s['turn']]['name'] . '.');
+    }
+
+    // ------------------------------------------------------------------ покупка и аукцион
+
+    private function buy(int $pi): void
+    {
+        $pos = (int) $this->s['pending']['pos'];
+        $cell = $this->s['board']['cells'][$pos];
+        $p = &$this->s['players'][$pi];
+        if ($p['cash'] < $cell['price']) {
+            throw new GameError('Не хватает денег. Можно заложить имущество или отказаться — тогда будет аукцион');
+        }
+        $p['cash'] -= $cell['price'];
+        $this->s['props'][$pos] = ['owner' => $pi, 'houses' => 0, 'mortgaged' => false];
+        $this->event('buy', ['player' => $pi, 'pos' => $pos, 'price' => $cell['price']]);
+        $this->log('buy', "{$p['name']} покупает «{$cell['name']}» за {$cell['price']}.");
+        unset($p);
+        $this->toPhase('act');
+    }
+
+    private function declineBuy(int $pi): void
+    {
+        $pos = (int) $this->s['pending']['pos'];
+        $cell = $this->s['board']['cells'][$pos];
+        if (!$this->s['rules']['auction']) {
+            $this->log('buy', $this->s['players'][$pi]['name'] . " отказывается от «{$cell['name']}».");
+            $this->toPhase('act');
+            return;
+        }
+        $active = [];
+        foreach ($this->s['players'] as $i => $p) {
+            if (!$p['out'] && $p['cash'] > 0) {
+                $active[] = $i;
+            }
+        }
+        $this->s['pending'] = array_merge($this->s['pending'], ['pos' => $pos, 'bid' => 0, 'bidder' => null, 'active' => $active]);
+        $this->s['phase'] = 'auction';
+        $this->s['deadline'] = $this->now + 15;
+        $this->log('auction', "«{$cell['name']}» уходит на аукцион. Стартовая цена 10.");
+        if (count($active) === 0) {
+            $this->finishAuction();
+        }
+    }
+
+    private function bid(int $pi, int $amount): void
+    {
+        if ($this->s['phase'] !== 'auction') {
+            throw new GameError('Сейчас нет аукциона');
+        }
+        $a = &$this->s['pending'];
+        if (!in_array($pi, $a['active'], true)) {
+            throw new GameError('Вы уже вышли из этого аукциона');
+        }
+        $min = max(10, $a['bid'] + 10);
+        if ($amount < $min) {
+            throw new GameError("Ставка должна быть не меньше {$min}");
+        }
+        if ($amount > $this->s['players'][$pi]['cash']) {
+            throw new GameError('Ставка больше ваших денег');
+        }
+        $a['bid'] = $amount;
+        $a['bidder'] = $pi;
+        unset($a);
+        $this->s['deadline'] = $this->now + 10;
+        $this->log('auction', $this->s['players'][$pi]['name'] . " ставит {$amount}.");
+        $this->maybeCloseAuction();
+    }
+
+    private function passAuction(int $pi): void
+    {
+        if ($this->s['phase'] !== 'auction') {
+            throw new GameError('Сейчас нет аукциона');
+        }
+        $a = &$this->s['pending'];
+        if (!in_array($pi, $a['active'], true)) {
+            throw new GameError('Вы уже вышли из этого аукциона');
+        }
+        if ($a['bidder'] === $pi) {
+            throw new GameError('Ваша ставка лидирует');
+        }
+        $a['active'] = array_values(array_diff($a['active'], [$pi]));
+        unset($a);
+        $this->log('auction', $this->s['players'][$pi]['name'] . ' пасует.');
+        $this->maybeCloseAuction();
+    }
+
+    private function maybeCloseAuction(): void
+    {
+        $a = $this->s['pending'];
+        $others = array_diff($a['active'], [$a['bidder']]);
+        if ($others === [] || ($a['active'] === [])) {
+            $this->finishAuction();
+        }
+    }
+
+    private function finishAuction(): void
+    {
+        $a = $this->s['pending'];
+        $pos = (int) $a['pos'];
+        $cell = $this->s['board']['cells'][$pos];
+        if ($a['bidder'] !== null && $this->s['players'][$a['bidder']]['cash'] >= $a['bid']) {
+            $w = $a['bidder'];
+            $this->s['players'][$w]['cash'] -= $a['bid'];
+            $this->s['props'][$pos] = ['owner' => $w, 'houses' => 0, 'mortgaged' => false];
+            $this->event('buy', ['player' => $w, 'pos' => $pos, 'price' => $a['bid']]);
+            $this->log('auction', $this->s['players'][$w]['name'] . " выигрывает аукцион: «{$cell['name']}» за {$a['bid']}.");
+        } else {
+            $this->log('auction', "Никто не купил «{$cell['name']}».");
+        }
+        $this->s['pending'] = ['type' => 'turn', 'double' => (bool) ($a['double'] ?? false)];
+        $this->toPhase('act');
+    }
+
+    // ------------------------------------------------------------------ деньги и долги
+
+    /**
+     * Списывает $amount с игрока $pi в пользу $to (null = банк).
+     * Если денег не хватает — фаза долга, после оплаты продолжится $then.
+     */
+    private function charge(int $pi, ?int $to, int $amount, string $reason, ?array $then = null): void
+    {
+        $p = &$this->s['players'][$pi];
+        if ($p['cash'] >= $amount) {
+            $p['cash'] -= $amount;
+            if ($to !== null) {
+                $this->s['players'][$to]['cash'] += $amount;
+            }
+            $this->event('pay', ['from' => $pi, 'to' => $to, 'amount' => $amount]);
+            $this->log('pay', "{$p['name']} платит {$amount}" . ($to !== null ? ' игроку ' . $this->s['players'][$to]['name'] : '') . " ({$reason}).");
+            unset($p);
+            if ($then === null && in_array($this->s['phase'], ['roll', 'moving', 'branch', 'buy', 'debt'], true)) {
+                $this->toPhase('act');
+            }
+            return;
+        }
+        $this->log('debt', "{$p['name']} должен {$amount} ({$reason}), а на руках {$p['cash']}. Нужно заложить имущество или продать дома.");
+        unset($p);
+        $this->s['phase'] = 'debt';
+        $this->s['pending'] = [
+            'type' => 'debt',
+            'debtor' => $pi,
+            'to' => $to,
+            'amount' => $amount,
+            'reason' => $reason,
+            'then' => $then,
+            'double' => (bool) ($this->s['pending']['double'] ?? false),
+        ];
+        $this->s['deadline'] = $this->now + $this->s['rules']['turn_seconds'];
+    }
+
+    private function payDebt(): void
+    {
+        $d = $this->s['pending'];
+        $pi = (int) $d['debtor'];
+        if ($this->s['players'][$pi]['cash'] < $d['amount']) {
+            throw new GameError('Денег всё ещё не хватает');
+        }
+        $this->s['pending'] = ['type' => 'turn', 'double' => $d['double']];
+        $this->s['phase'] = 'paying';
+        $this->charge($pi, $d['to'], (int) $d['amount'], (string) $d['reason'], $d['then']);
+        $this->resumeAfterDebt($pi, $d['then']);
+    }
+
+    private function resumeAfterDebt(int $pi, ?array $then): void
+    {
+        if ($then !== null && ($then['type'] ?? '') === 'move') {
+            $this->startMove($pi, (int) $then['steps'], false);
+            return;
+        }
+        $this->toPhase('act');
+    }
+
+    private function bankrupt(int $pi): void
+    {
+        $d = $this->s['pending'];
+        $to = $d['to'] ?? null;
+        $this->eliminate($pi, $to);
+        if ($this->s['phase'] === 'finished') {
+            return;
+        }
+        if ($this->s['turn'] === $pi) {
+            $this->advanceTurn();
+        } else {
+            $this->s['pending'] = ['type' => 'turn', 'double' => (bool) ($d['double'] ?? false)];
+            $this->toPhase('act');
+        }
+    }
+
+    private function resign(int $pi): void
+    {
+        $wasTurn = $this->s['turn'] === $pi;
+        $phase = $this->s['phase'];
+        $this->log('out', $this->s['players'][$pi]['name'] . ' сдаётся.');
+        $this->eliminate($pi, null);
+        if ($this->s['phase'] === 'finished') {
+            return;
+        }
+        if ($phase === 'auction') {
+            $this->s['pending']['active'] = array_values(array_diff($this->s['pending']['active'], [$pi]));
+            if ($this->s['pending']['bidder'] === $pi) {
+                $this->s['pending']['bidder'] = null;
+                $this->s['pending']['bid'] = 0;
+            }
+            $this->maybeCloseAuction();
+            if ($wasTurn && $this->s['phase'] === 'act') {
+                $this->advanceTurn();
+            }
+            return;
+        }
+        if ($wasTurn || ($phase === 'debt' && (int) ($this->s['pending']['debtor'] ?? -1) === $pi)) {
+            if ($wasTurn) {
+                $this->advanceTurn();
+            } else {
+                $this->s['pending'] = ['type' => 'turn', 'double' => false];
+                $this->toPhase('act');
+            }
+        }
+    }
+
+    /** Выбывание: имущество кредитору (или банку), игрок вне игры. */
+    private function eliminate(int $pi, ?int $to): void
+    {
+        $p = &$this->s['players'][$pi];
+        $cash = max(0, $p['cash']);
+        foreach ($this->s['props'] as $pos => $prop) {
+            if ($prop['owner'] !== $pi) {
+                continue;
+            }
+            $cell = $this->s['board']['cells'][$pos];
+            $cash += intdiv($prop['houses'] * $cell['house'], 2);
+            if ($to !== null) {
+                $this->s['props'][$pos] = ['owner' => $to, 'houses' => 0, 'mortgaged' => $prop['mortgaged']];
+            } else {
+                unset($this->s['props'][$pos]);
+            }
+        }
+        if ($to !== null) {
+            $this->s['players'][$to]['cash'] += $cash;
+            $this->s['players'][$to]['jail_cards'] += $p['jail_cards'];
+        }
+        $p['cash'] = 0;
+        $p['jail_cards'] = 0;
+        $p['out'] = true;
+        $name = $p['name'];
+        unset($p);
+        foreach ($this->s['trades'] as $id => $t) {
+            if ($t['status'] === 'open' && ($t['from'] === $pi || $t['to'] === $pi)) {
+                $this->s['trades'][$id]['status'] = 'cancelled';
+            }
+        }
+        $this->event('out', ['player' => $pi]);
+        $this->log('out', "{$name} выбывает" . ($to !== null ? ', имущество переходит игроку ' . $this->s['players'][$to]['name'] : '') . '.');
+        $alive = array_keys(array_filter($this->s['players'], static fn($x) => !$x['out']));
+        if (count($alive) <= 1) {
+            $this->finish($alive[0] ?? null);
+        }
+    }
+
+    private function finishByCapital(): void
+    {
+        $best = null;
+        $bestWorth = -1;
+        foreach ($this->s['players'] as $i => $p) {
+            if ($p['out']) {
+                continue;
+            }
+            $w = $this->netWorth($i);
+            if ($w > $bestWorth) {
+                $bestWorth = $w;
+                $best = $i;
+            }
+        }
+        $this->log('finish', 'Время партии вышло. Побеждает самый богатый.');
+        $this->finish($best);
+    }
+
+    private function finish(?int $winner): void
+    {
+        $this->s['phase'] = 'finished';
+        $this->s['winner'] = $winner;
+        $this->s['pending'] = null;
+        $this->s['deadline'] = PHP_INT_MAX;
+        $this->event('finish', ['winner' => $winner]);
+        $this->log('finish', $winner !== null ? 'Победитель: ' . $this->s['players'][$winner]['name'] . '!' : 'Партия окончена.');
+    }
+
+    public function netWorth(int $pi): int
+    {
+        $w = $this->s['players'][$pi]['cash'];
+        foreach ($this->s['props'] as $pos => $prop) {
+            if ($prop['owner'] === $pi) {
+                $c = $this->s['board']['cells'][$pos];
+                $w += $prop['mortgaged'] ? intdiv($c['price'], 2) : $c['price'];
+                $w += $prop['houses'] * $c['house'];
+            }
+        }
+        return $w;
+    }
+
+    // ------------------------------------------------------------------ рента
+
+    public function rent(int $pos): int
+    {
+        $cell = $this->s['board']['cells'][$pos];
+        $prop = $this->s['props'][$pos];
+        $owner = $prop['owner'];
+        if ($cell['type'] === 'railroad') {
+            $n = $this->countOwned($owner, 'railroad');
+            return $cell['rent'][min(3, max(0, $n - 1))];
+        }
+        if ($cell['type'] === 'utility') {
+            $n = $this->countOwned($owner, 'utility');
+            $sum = array_sum($this->s['dice'] ?? [3, 4]);
+            return $sum * ($n >= 2 ? $cell['rent'][1] : $cell['rent'][0]);
+        }
+        $h = (int) $prop['houses'];
+        if ($h > 0) {
+            return $cell['rent'][$h];
+        }
+        $base = $cell['rent'][0];
+        if ($this->s['rules']['double_rent'] && $this->ownsGroup($owner, (int) $cell['group'])) {
+            $base *= 2;
+        }
+        return $base;
+    }
+
+    private function countOwned(int $owner, string $type): int
+    {
+        $n = 0;
+        foreach ($this->s['props'] as $pos => $prop) {
+            if ($prop['owner'] === $owner && !$prop['mortgaged'] && $this->s['board']['cells'][$pos]['type'] === $type) {
+                $n++;
+            }
+        }
+        return $n;
+    }
+
+    /** @return int[] позиции улиц группы */
+    public function groupCells(int $group): array
+    {
+        $out = [];
+        foreach ($this->s['board']['cells'] as $pos => $c) {
+            if ($c['type'] === 'property' && (int) $c['group'] === $group) {
+                $out[] = (int) $pos;
+            }
+        }
+        return $out;
+    }
+
+    public function ownsGroup(int $owner, int $group): bool
+    {
+        $cells = $this->groupCells($group);
+        if ($cells === []) {
+            return false;
+        }
+        foreach ($cells as $pos) {
+            if (($this->s['props'][$pos]['owner'] ?? null) !== $owner) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // ------------------------------------------------------------------ постройки и залог
+
+    private function ownedBy(int $pi, int $pos): array
+    {
+        $prop = $this->s['props'][$pos] ?? null;
+        if ($prop === null || $prop['owner'] !== $pi) {
+            throw new GameError('Это не ваша клетка');
+        }
+        return $prop;
+    }
+
+    private function build(int $pi, int $pos, bool $isTurn): void
+    {
+        if (!$isTurn || !in_array($this->s['phase'], ['roll', 'act'], true)) {
+            throw new GameError('Строить можно только в свой ход');
+        }
+        $prop = $this->ownedBy($pi, $pos);
+        $cell = $this->s['board']['cells'][$pos];
+        if ($cell['type'] !== 'property') {
+            throw new GameError('Строить можно только на улицах');
+        }
+        if (!$this->ownsGroup($pi, (int) $cell['group'])) {
+            throw new GameError('Сначала соберите всю цветовую группу');
+        }
+        $minHouses = PHP_INT_MAX;
+        foreach ($this->groupCells((int) $cell['group']) as $g) {
+            if ($this->s['props'][$g]['mortgaged']) {
+                throw new GameError('В группе есть заложенная улица');
+            }
+            $minHouses = min($minHouses, $this->s['props'][$g]['houses']);
+        }
+        if ($prop['houses'] >= self::MAX_HOUSES) {
+            throw new GameError('Здесь уже отель');
+        }
+        if ($prop['houses'] > $minHouses) {
+            throw new GameError('Стройте равномерно: сначала на других улицах группы');
+        }
+        if ($this->s['players'][$pi]['cash'] < $cell['house']) {
+            throw new GameError('Не хватает денег на постройку');
+        }
+        $this->s['players'][$pi]['cash'] -= $cell['house'];
+        $this->s['props'][$pos]['houses']++;
+        $h = $this->s['props'][$pos]['houses'];
+        $this->event('build', ['player' => $pi, 'pos' => $pos, 'houses' => $h]);
+        $this->log('build', $this->s['players'][$pi]['name'] . ' строит ' . ($h === 5 ? 'отель' : 'дом') . " на «{$cell['name']}» за {$cell['house']}.");
+    }
+
+    private function sellHouse(int $pi, int $pos): void
+    {
+        $prop = $this->ownedBy($pi, $pos);
+        $cell = $this->s['board']['cells'][$pos];
+        if ($prop['houses'] <= 0) {
+            throw new GameError('На этой улице нет построек');
+        }
+        $maxHouses = 0;
+        foreach ($this->groupCells((int) $cell['group']) as $g) {
+            $maxHouses = max($maxHouses, $this->s['props'][$g]['houses'] ?? 0);
+        }
+        if ($prop['houses'] < $maxHouses) {
+            throw new GameError('Продавайте равномерно: сначала на других улицах группы');
+        }
+        $refund = intdiv($cell['house'], 2);
+        $this->s['props'][$pos]['houses']--;
+        $this->s['players'][$pi]['cash'] += $refund;
+        $this->event('build', ['player' => $pi, 'pos' => $pos, 'houses' => $this->s['props'][$pos]['houses']]);
+        $this->log('build', $this->s['players'][$pi]['name'] . " продаёт постройку на «{$cell['name']}» за {$refund}.");
+    }
+
+    private function mortgage(int $pi, int $pos): void
+    {
+        $prop = $this->ownedBy($pi, $pos);
+        $cell = $this->s['board']['cells'][$pos];
+        if ($prop['mortgaged']) {
+            throw new GameError('Уже заложено');
+        }
+        if ($cell['type'] === 'property') {
+            foreach ($this->groupCells((int) $cell['group']) as $g) {
+                if (($this->s['props'][$g]['houses'] ?? 0) > 0) {
+                    throw new GameError('Сначала продайте постройки в этой группе');
+                }
+            }
+        }
+        $credit = intdiv($cell['price'], 2);
+        $this->s['props'][$pos]['mortgaged'] = true;
+        $this->s['players'][$pi]['cash'] += $credit;
+        $this->event('mortgage', ['player' => $pi, 'pos' => $pos, 'on' => true]);
+        $this->log('mortgage', $this->s['players'][$pi]['name'] . " закладывает «{$cell['name']}» и получает {$credit}.");
+    }
+
+    public static function unmortgageCost(int $price): int
+    {
+        return (int) ceil(intdiv($price, 2) * 1.1);
+    }
+
+    private function unmortgage(int $pi, int $pos): void
+    {
+        $prop = $this->ownedBy($pi, $pos);
+        $cell = $this->s['board']['cells'][$pos];
+        if (!$prop['mortgaged']) {
+            throw new GameError('Клетка не заложена');
+        }
+        if ($this->s['phase'] === 'debt' && (int) $this->s['pending']['debtor'] === $pi) {
+            throw new GameError('Сначала рассчитайтесь с долгом');
+        }
+        $cost = self::unmortgageCost($cell['price']);
+        if ($this->s['players'][$pi]['cash'] < $cost) {
+            throw new GameError("Нужно {$cost}, чтобы выкупить из залога");
+        }
+        $this->s['players'][$pi]['cash'] -= $cost;
+        $this->s['props'][$pos]['mortgaged'] = false;
+        $this->event('mortgage', ['player' => $pi, 'pos' => $pos, 'on' => false]);
+        $this->log('mortgage', $this->s['players'][$pi]['name'] . " выкупает «{$cell['name']}» из залога за {$cost}.");
+    }
+
+    // ------------------------------------------------------------------ обмены
+
+    private function tradeOffer(int $pi, array $cmd): void
+    {
+        $to = $this->playerIndex((int) ($cmd['to'] ?? 0));
+        if ($to < 0 || $to === $pi || $this->s['players'][$to]['out']) {
+            throw new GameError('Выберите другого игрока для сделки');
+        }
+        $t = [
+            'from' => $pi,
+            'to' => $to,
+            'give' => array_values(array_unique(array_map('intval', (array) ($cmd['give'] ?? [])))),
+            'get' => array_values(array_unique(array_map('intval', (array) ($cmd['get'] ?? [])))),
+            'give_cash' => max(0, (int) ($cmd['give_cash'] ?? 0)),
+            'get_cash' => max(0, (int) ($cmd['get_cash'] ?? 0)),
+            'status' => 'open',
+            'at' => $this->now,
+        ];
+        if ($t['give'] === [] && $t['get'] === [] ) {
+            throw new GameError('В сделке должна быть хотя бы одна клетка');
+        }
+        $open = array_filter($this->s['trades'], static fn($x) => $x['status'] === 'open' && $x['from'] === $pi);
+        if (count($open) >= 3) {
+            throw new GameError('Не больше трёх открытых предложений одновременно');
+        }
+        $this->validateTrade($t);
+        $id = $this->s['next_trade']++;
+        $this->s['trades'][$id] = $t;
+        // Храним только последние 20 сделок.
+        if (count($this->s['trades']) > 20) {
+            $this->s['trades'] = array_slice($this->s['trades'], -20, null, true);
+        }
+        $this->event('trade', ['id' => $id, 'status' => 'open']);
+        $this->log('trade', $this->s['players'][$pi]['name'] . ' предлагает сделку игроку ' . $this->s['players'][$to]['name'] . '.');
+    }
+
+    private function validateTrade(array $t): void
+    {
+        foreach ([[$t['give'], $t['from']], [$t['get'], $t['to']]] as [$list, $owner]) {
+            foreach ($list as $pos) {
+                if (($this->s['props'][$pos]['owner'] ?? null) !== $owner) {
+                    throw new GameError('В сделке клетка, которой у владельца уже нет');
+                }
+                $cell = $this->s['board']['cells'][$pos];
+                if ($cell['type'] === 'property') {
+                    foreach ($this->groupCells((int) $cell['group']) as $g) {
+                        if (($this->s['props'][$g]['houses'] ?? 0) > 0) {
+                            throw new GameError("Сначала продайте дома в группе «{$cell['name']}»");
+                        }
+                    }
+                }
+            }
+        }
+        if ($this->s['players'][$t['from']]['cash'] < $t['give_cash']) {
+            throw new GameError('У предлагающего не хватает денег на доплату');
+        }
+        if ($this->s['players'][$t['to']]['cash'] < $t['get_cash']) {
+            throw new GameError('У второй стороны не хватает денег на доплату');
+        }
+    }
+
+    private function tradeRespond(int $pi, int $id, bool $accept): void
+    {
+        $t = $this->s['trades'][$id] ?? null;
+        if ($t === null || $t['status'] !== 'open') {
+            throw new GameError('Сделка уже закрыта');
+        }
+        if ($t['to'] !== $pi) {
+            throw new GameError('Отвечать на сделку может только тот, кому она предложена');
+        }
+        if (!$accept) {
+            $this->s['trades'][$id]['status'] = 'declined';
+            $this->event('trade', ['id' => $id, 'status' => 'declined']);
+            $this->log('trade', $this->s['players'][$pi]['name'] . ' отклоняет сделку.');
+            return;
+        }
+        $this->validateTrade($t);
+        foreach ($t['give'] as $pos) {
+            $this->s['props'][$pos]['owner'] = $t['to'];
+        }
+        foreach ($t['get'] as $pos) {
+            $this->s['props'][$pos]['owner'] = $t['from'];
+        }
+        $this->s['players'][$t['from']]['cash'] += $t['get_cash'] - $t['give_cash'];
+        $this->s['players'][$t['to']]['cash'] += $t['give_cash'] - $t['get_cash'];
+        $this->s['trades'][$id]['status'] = 'accepted';
+        $this->event('trade', ['id' => $id, 'status' => 'accepted']);
+        $this->log('trade', $this->s['players'][$pi]['name'] . ' принимает сделку от ' . $this->s['players'][$t['from']]['name'] . '.');
+    }
+
+    private function tradeCancel(int $pi, int $id): void
+    {
+        $t = $this->s['trades'][$id] ?? null;
+        if ($t === null || $t['status'] !== 'open' || $t['from'] !== $pi) {
+            throw new GameError('Эту сделку нельзя отменить');
+        }
+        $this->s['trades'][$id]['status'] = 'cancelled';
+        $this->event('trade', ['id' => $id, 'status' => 'cancelled']);
+    }
+
+    // ------------------------------------------------------------------ карточки
+
+    public static function deck(string $type): array
+    {
+        if ($type === 'chance') {
+            return [
+                ['text' => 'Отправляйтесь на «Старт».', 'kind' => 'move_type', 'cell' => 'go'],
+                ['text' => 'Пройдите до ближайшего вокзала.', 'kind' => 'move_type', 'cell' => 'railroad'],
+                ['text' => 'Пройдите до ближайшей коммунальной компании.', 'kind' => 'move_type', 'cell' => 'utility'],
+                ['text' => 'Вернитесь на 3 клетки назад.', 'kind' => 'back', 'n' => 3],
+                ['text' => 'Банк выплачивает дивиденды: 50.', 'kind' => 'money', 'amount' => 50],
+                ['text' => 'Штраф за превышение скорости: 15.', 'kind' => 'money', 'amount' => -15],
+                ['text' => 'Кредит на строительство окупился: 150.', 'kind' => 'money', 'amount' => 150],
+                ['text' => 'Ремонт: по 25 за каждый дом и 100 за отель.', 'kind' => 'repairs', 'house' => 25, 'hotel' => 100],
+                ['text' => 'Вас избрали председателем: заплатите каждому игроку по 50.', 'kind' => 'pay_each', 'amount' => 50],
+                ['text' => 'Отправляйтесь в тюрьму.', 'kind' => 'jail'],
+                ['text' => 'Выйти из тюрьмы бесплатно. Карточку можно сохранить.', 'kind' => 'jail_card'],
+                ['text' => 'Пройдите ещё 4 клетки вперёд.', 'kind' => 'forward', 'n' => 4],
+            ];
+        }
+        return [
+            ['text' => 'Отправляйтесь на «Старт».', 'kind' => 'move_type', 'cell' => 'go'],
+            ['text' => 'Ошибка банка в вашу пользу: 200.', 'kind' => 'money', 'amount' => 200],
+            ['text' => 'Оплатите визит к врачу: 50.', 'kind' => 'money', 'amount' => -50],
+            ['text' => 'Продажа акций: 50.', 'kind' => 'money', 'amount' => 50],
+            ['text' => 'Отпускной фонд: 100.', 'kind' => 'money', 'amount' => 100],
+            ['text' => 'Возврат налога: 20.', 'kind' => 'money', 'amount' => 20],
+            ['text' => 'Наследство: 100.', 'kind' => 'money', 'amount' => 100],
+            ['text' => 'День рождения: каждый игрок дарит вам 10.', 'kind' => 'collect_each', 'amount' => 10],
+            ['text' => 'Больничный сбор: 100.', 'kind' => 'money', 'amount' => -100],
+            ['text' => 'Оплата учёбы: 50.', 'kind' => 'money', 'amount' => -50],
+            ['text' => 'Ремонт улиц: по 40 за дом и 115 за отель.', 'kind' => 'repairs', 'house' => 40, 'hotel' => 115],
+            ['text' => 'Отправляйтесь в тюрьму.', 'kind' => 'jail'],
+            ['text' => 'Выйти из тюрьмы бесплатно. Карточку можно сохранить.', 'kind' => 'jail_card'],
+        ];
+    }
+
+    private function shuffledDeck(string $type): array
+    {
+        $order = array_keys(self::deck($type));
+        for ($i = count($order) - 1; $i > 0; $i--) {
+            $j = $this->rand(0, $i);
+            [$order[$i], $order[$j]] = [$order[$j], $order[$i]];
+        }
+        return $order;
+    }
+
+    private function drawCard(int $pi, string $type): void
+    {
+        if (($this->s['decks'][$type] ?? []) === []) {
+            $this->s['decks'][$type] = $this->shuffledDeck($type);
+        }
+        $idx = array_shift($this->s['decks'][$type]);
+        $card = self::deck($type)[$idx];
+        $p = &$this->s['players'][$pi];
+        $this->event('card', ['player' => $pi, 'deck' => $type, 'text' => $card['text']]);
+        $this->log('card', ($type === 'chance' ? 'Шанс' : 'Казна') . " для {$p['name']}: {$card['text']}");
+        switch ($card['kind']) {
+            case 'money':
+                if ($card['amount'] >= 0) {
+                    $p['cash'] += $card['amount'];
+                    unset($p);
+                    $this->toPhase('act');
+                } else {
+                    unset($p);
+                    $this->charge($pi, null, -$card['amount'], 'карточка');
+                }
+                return;
+            case 'repairs':
+                $sum = 0;
+                foreach ($this->s['props'] as $prop) {
+                    if ($prop['owner'] === $pi) {
+                        $sum += $prop['houses'] === 5 ? $card['hotel'] : $prop['houses'] * $card['house'];
+                    }
+                }
+                unset($p);
+                $sum > 0 ? $this->charge($pi, null, $sum, 'ремонт') : $this->toPhase('act');
+                return;
+            case 'collect_each':
+                foreach ($this->s['players'] as $i => $o) {
+                    if ($i !== $pi && !$o['out']) {
+                        $amt = min($card['amount'], max(0, $o['cash']));
+                        $this->s['players'][$i]['cash'] -= $amt;
+                        $p['cash'] += $amt;
+                    }
+                }
+                unset($p);
+                $this->toPhase('act');
+                return;
+            case 'pay_each':
+                $others = array_filter($this->s['players'], static fn($o, $i) => $i !== $pi && !$o['out'], ARRAY_FILTER_USE_BOTH);
+                $total = $card['amount'] * count($others);
+                unset($p);
+                if ($this->s['players'][$pi]['cash'] >= $total) {
+                    foreach (array_keys($others) as $i) {
+                        $this->s['players'][$i]['cash'] += $card['amount'];
+                    }
+                    $this->s['players'][$pi]['cash'] -= $total;
+                    $this->toPhase('act');
+                } else {
+                    // Не хватает наличных — долг банку на всю сумму (упрощение правил).
+                    $this->charge($pi, null, $total, 'выплата игрокам');
+                }
+                return;
+            case 'jail':
+                unset($p);
+                $this->sendToJail($pi);
+                $this->toPhase('act');
+                return;
+            case 'jail_card':
+                $p['jail_cards']++;
+                unset($p);
+                $this->toPhase('act');
+                return;
+            case 'move_type':
+                unset($p);
+                $target = $this->nearestOfType($this->s['players'][$pi]['pos'], $card['cell']);
+                if ($target < 0) {
+                    $this->toPhase('act');
+                    return;
+                }
+                $this->walkTo($pi, $target);
+                return;
+            case 'forward':
+                unset($p);
+                $this->s['pending'] = ['type' => 'move', 'steps' => $card['n'], 'double' => (bool) ($this->s['pending']['double'] ?? false), 'path' => []];
+                $this->continueMove($pi);
+                return;
+            case 'back':
+                $pos = $p['pos'];
+                for ($i = 0; $i < $card['n']; $i++) {
+                    $pos = $this->predecessor($pos);
+                }
+                $p['pos'] = $pos;
+                $p['from'] = null;
+                unset($p);
+                $this->event('teleport', ['player' => $pi, 'to' => $pos]);
+                $this->land($pi);
+                return;
+        }
+        unset($p);
+        $this->toPhase('act');
+    }
+
+    /** Идёт по основному маршруту (первые выходы) до клетки; получает зарплату за «Старт». */
+    private function walkTo(int $pi, int $target): void
+    {
+        $double = (bool) ($this->s['pending']['double'] ?? false);
+        $this->s['pending'] = ['type' => 'move', 'steps' => 0, 'double' => $double, 'path' => []];
+        $guard = 0;
+        while ($this->s['players'][$pi]['pos'] !== $target && $guard++ < 500) {
+            $this->stepTo($pi, (int) $this->s['board']['links'][$this->s['players'][$pi]['pos']][0]);
+        }
+        $this->event('move', ['player' => $pi, 'path' => $this->s['pending']['path']]);
+        $this->s['pending'] = ['type' => 'turn', 'double' => $double];
+        $this->land($pi);
+    }
+
+    /** Ближайшая клетка типа $type по основному маршруту (вперёд). */
+    private function nearestOfType(int $from, string $type): int
+    {
+        $pos = $from;
+        $n = count($this->s['board']['cells']);
+        for ($i = 0; $i < $n + 1; $i++) {
+            $pos = (int) $this->s['board']['links'][$pos][0];
+            if ($this->s['board']['cells'][$pos]['type'] === $type) {
+                return $pos;
+            }
+        }
+        return -1;
+    }
+
+    private function predecessor(int $pos): int
+    {
+        foreach ($this->s['board']['links'] as $from => $outs) {
+            if (($outs[0] ?? null) === $pos) {
+                return (int) $from;
+            }
+        }
+        foreach ($this->s['board']['links'] as $from => $outs) {
+            if (in_array($pos, $outs, true)) {
+                return (int) $from;
+            }
+        }
+        return $pos;
+    }
+
+    // ------------------------------------------------------------------ служебное
+
+    private function requireTurn(bool $ok, string $phase): void
+    {
+        if (!$ok) {
+            throw new GameError('Сейчас не ваш ход');
+        }
+        if ($this->s['phase'] !== $phase) {
+            throw new GameError('Сейчас это действие недоступно');
+        }
+    }
+
+    public function playerIndex(int $playerId): int
+    {
+        foreach ($this->s['players'] as $i => $p) {
+            if ($p['id'] === $playerId) {
+                return $i;
+            }
+        }
+        return -1;
+    }
+
+    private function nextDie(): int
+    {
+        if ($this->forcedDice !== []) {
+            return array_shift($this->forcedDice);
+        }
+        $this->s['roll_no']++;
+        return FairDice::die($this->s['seed'], $this->s['roll_no'], 0);
+    }
+
+    private function rand(int $min, int $max): int
+    {
+        $this->s['rng_no']++;
+        return $min + (FairDice::die($this->s['seed'], -$this->s['rng_no'], 1, $max - $min + 1) - 1);
+    }
+
+    private function event(string $type, array $data): void
+    {
+        $this->events[] = ['type' => $type] + $data;
+    }
+
+    private function log(string $kind, string $text): void
+    {
+        $this->s['log'][] = ['t' => $this->now, 'k' => $kind, 'm' => $text];
+        if (count($this->s['log']) > self::LOG_SIZE) {
+            $this->s['log'] = array_slice($this->s['log'], -self::LOG_SIZE);
+        }
+    }
+
+    /**
+     * Состояние для показа игроку: без сида, с доступными действиями.
+     */
+    public static function view(array $s, ?int $viewerPlayerId): array
+    {
+        $e = new self($s, time());
+        $me = $viewerPlayerId !== null ? $e->playerIndex($viewerPlayerId) : -1;
+        $out = $s;
+        unset($out['seed'], $out['decks'], $out['rng_no']);
+        if ($s['phase'] === 'finished') {
+            $out['seed'] = $s['seed'];
+        }
+        $out['me'] = $me;
+        $out['now'] = time();
+        foreach ($out['players'] as $i => $p) {
+            $out['players'][$i]['worth'] = $e->netWorth($i);
+        }
+        $out['trades'] = array_filter($s['trades'], static fn($t) => $t['status'] === 'open' || $t['at'] > time() - 30);
+        $out['actions'] = $me >= 0 ? $e->actionsFor($me) : [];
+        return $out;
+    }
+
+    /** Список доступных действий (для кнопок клиента). */
+    public function actionsFor(int $pi): array
+    {
+        $s = $this->s;
+        $p = $s['players'][$pi];
+        if ($s['phase'] === 'finished' || $p['out']) {
+            return [];
+        }
+        $a = [];
+        $isTurn = $s['turn'] === $pi;
+        if ($isTurn) {
+            switch ($s['phase']) {
+                case 'roll':
+                    $a[] = 'roll';
+                    if ($p['jail'] > 0) {
+                        if ($p['cash'] >= self::BAIL) {
+                            $a[] = 'pay_bail';
+                        }
+                        if ($p['jail_cards'] > 0) {
+                            $a[] = 'use_jail_card';
+                        }
+                    }
+                    break;
+                case 'branch':
+                    $a[] = 'choose_path';
+                    break;
+                case 'buy':
+                    $a[] = 'decline';
+                    if ($p['cash'] >= $s['board']['cells'][$s['pending']['pos']]['price']) {
+                        $a[] = 'buy';
+                    }
+                    break;
+                case 'act':
+                    $a[] = 'end_turn';
+                    break;
+            }
+        }
+        if ($s['phase'] === 'debt' && (int) $s['pending']['debtor'] === $pi) {
+            $a[] = 'bankrupt';
+            if ($p['cash'] >= $s['pending']['amount']) {
+                $a[] = 'pay_debt';
+            }
+        }
+        if ($s['phase'] === 'auction' && in_array($pi, $s['pending']['active'], true)) {
+            $a[] = 'bid';
+            if ($s['pending']['bidder'] !== $pi) {
+                $a[] = 'pass';
+            }
+        }
+        $a[] = 'trade_offer';
+        $a[] = 'resign';
+        return $a;
+    }
+}
