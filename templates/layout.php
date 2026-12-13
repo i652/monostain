@@ -8,6 +8,11 @@
   <meta name="description" content="<?= htmlspecialchars($description ?? 'Monostain CMS', ENT_QUOTES, 'UTF-8') ?>">
   <link rel="canonical" href="<?= htmlspecialchars(($canonical ?? ''), ENT_QUOTES, 'UTF-8') ?>">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#3B3FD8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Моностейн">
   <link rel="stylesheet" href="/assets/tokens.css">
   <link rel="stylesheet" href="/assets/style.css">
   <?php foreach (($pageStyles ?? []) as $href): ?>
@@ -156,6 +161,7 @@
   <script src="/assets/draft-post.js"></script>
   <script src="/assets/auth-popup.js"></script>
   <script src="/assets/theme.js"></script>
+  <script src="/assets/pwa.js" defer></script>
   <?php if (($viewer ?? null) !== null): ?>
   <script src="/assets/turn-signal.js" defer></script>
   <?php endif; ?>
