@@ -45,9 +45,6 @@ trait AppRouteRegistration
         $r->map('GET', '#^/watch$#', function (): void {
             $this->renderWatch();
         });
-        $r->map('GET', '#^/game/([a-f0-9-]{36})/replay$#', function (array $m): void {
-            $this->renderReplay((string) $m[1]);
-        });
         $r->map('GET', '#^/game/([a-f0-9-]+)$#', function (array $m): void {
             $this->renderGameRoom((string) $m[1]);
         });
@@ -372,10 +369,10 @@ trait AppRouteRegistration
         $r->map('POST', '#^/api/v1/game/([a-f0-9-]{36})/invites$#', function (array $m): void {
             $this->handleGameInviteApi((string) $m[1]);
         });
-        $r->map('GET', '#^/api/v1/game/([a-f0-9-]{36})/replay$#', function (array $m): void {
+        $r->map('GET', '#^/api/v1/game/([a-f0-9-]{36})/dice$#', function (array $m): void {
             $actor = $this->requireAuth();
             header('Cache-Control: private, max-age=60');
-            $this->respondJson($this->gameService->replay($actor, (string) $m[1]));
+            $this->respondJson($this->gameService->diceCheck($actor, (string) $m[1]));
         });
         $r->map('GET', '#^/api/v1/game/([a-f0-9-]{36})/state$#', function (array $m): void {
             $this->handleGameStateApi((string) $m[1]);

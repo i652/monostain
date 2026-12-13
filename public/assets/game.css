@@ -310,8 +310,3 @@ body.is-game .footer, body.is-editor .footer { display: none; }
 .ms-mode__title { font-weight: 700; }
 .ms-mode:has(input:checked) { border-color: var(--ms-indigo); box-shadow: 0 0 0 2px var(--ms-indigo) inset; }
 .ms-mode:has(input:focus-visible) { outline: 2px solid var(--ms-indigo); outline-offset: 2px; }
-
-/* Запись партии */
-.ms-seek { width: 100%; accent-color: var(--ms-indigo); }
-.ms-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
-.ms-log__item.is-new { font-weight: 600; }

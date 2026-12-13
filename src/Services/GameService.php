@@ -208,8 +208,7 @@ final class GameService
             $now = time();
             $state = Engine::create($board, $list, $settings['rules'], FairDice::newSeed(), $now);
             $this->games->saveGameState($gameId, $state, $this->nextTickAt($state), 'active');
-            $this->games->insertEvent($gameId, 'game_started', (int) $actor['sub'], null, null,
-                ['seed_hash' => $state['seed_hash'], 'frame' => Engine::frame($state, $state['log'])]);
+            $this->games->insertEvent($gameId, 'game_started', (int) $actor['sub'], null, null, ['seed_hash' => $state['seed_hash']]);
             $pdo->commit();
         } catch (GameError $e) {
             $pdo->rollBack();
@@ -359,11 +358,14 @@ final class GameService
         }
         $this->games->saveGameState($gameId, $state, $finished ? null : $this->nextTickAt($state), $finished ? 'finished' : null, $winnerPlayerId);
         $events = $engine->events();
-        $newLog = $engine->newLog();
-        if ($events !== [] || $newLog !== []) {
-            // Кадр — для записи партии и проверки кубиков после её окончания.
-            $this->games->insertEvent($gameId, 'engine', $actorUserId, $actorPlayerId, $clientMsgId,
-                ['events' => $events, 'round' => $state['round'], 'frame' => Engine::frame($state, $newLog)]);
+        if ($events !== []) {
+            $payload = ['events' => $events, 'round' => $state['round']];
+            // Бросок — для проверки честности кубиков после окончания партии.
+            $rec = Engine::diceRecord($state, $engine->rollNoAtStart());
+            if ($rec !== null) {
+                $payload['dice_rec'] = $rec;
+            }
+            $this->games->insertEvent($gameId, 'engine', $actorUserId, $actorPlayerId, $clientMsgId, $payload);
         }
         if ($finished) {
             \Stain\Log::info('партия завершена', ['game' => $gameId, 'round' => $state['round'], 'players' => count($state['players']), 'winner' => $winnerPlayerId]);
@@ -604,7 +606,7 @@ final class GameService
         return $this->games->listActiveInvitesForUser((int) $actor['sub']);
     }
 
-    /** Страница «Смотреть»: идущие публичные партии и записи законченных. */
+    /** Страница «Смотреть»: идущие публичные партии. */
     public function watchList(): array
     {
         $map = function (array $g): array {
@@ -616,22 +618,17 @@ final class GameService
                 'mode' => Engine::MODES[$g['mode'] ?? 'classic']['title'] ?? 'Классика',
                 'round' => (int) $g['round'],
                 'players' => array_map(static fn($n, $b) => ['name' => (string) $n, 'bot' => (bool) $b], $names, $bots),
-                'winner' => $g['winner'] !== null && $g['winner'] !== '' ? ($names[(int) $g['winner']] ?? null) : null,
-                'has_replay' => $this->truthy($g['has_replay']),
-                'at' => (string) ($g['finished_at'] ?? $g['started_at'] ?? ''),
+                'at' => (string) ($g['started_at'] ?? ''),
             ];
         };
-        return [
-            'live' => array_map($map, $this->games->listWatchable('active', 30)),
-            'finished' => array_map($map, $this->games->listWatchable('finished', 30)),
-        ];
+        return ['live' => array_map($map, $this->games->listWatchable('active', 30))];
     }
 
     /**
-     * Запись законченной партии: поле, игроки, кадры и раскрытый seed для проверки кубиков.
-     * Доступна участникам и всем для публичных партий.
+     * Данные для проверки кубиков законченной партии: раскрытый seed, отпечаток и все броски по номерам.
+     * Доступно участникам и всем для публичных партий.
      */
-    public function replay(array $actor, string $gameId): array
+    public function diceCheck(array $actor, string $gameId): array
     {
         $game = $this->games->findGameById($gameId);
         if ($game === null) {
@@ -642,26 +639,14 @@ final class GameService
             throw new \RuntimeException('Forbidden');
         }
         if ($game['status'] !== 'finished' || $game['state'] === null) {
-            throw new \InvalidArgumentException('Запись доступна после окончания партии');
+            throw new \InvalidArgumentException('Проверить кубики можно после окончания партии');
         }
         $state = $this->decodeState($game);
-        $frames = $this->games->listFrames($gameId);
-        if ($frames === []) {
-            throw new \InvalidArgumentException('Для этой партии запись не велась');
-        }
-        $tpl = $game['board_template_id'] ? $this->games->findBoardTemplateById((int) $game['board_template_id']) : null;
         return [
-            'id' => $gameId,
-            'board_name' => (string) ($tpl['name'] ?? ''),
-            'board' => $state['board'],
-            'rules' => $state['rules'],
-            'players' => array_map(static fn(array $p): array => [
-                'name' => $p['name'], 'bot' => $p['bot'], 'color' => $p['color'], 'skin' => $p['skin'] ?? null, 'team' => $p['team'] ?? null,
-            ], $state['players']),
-            'winner' => $state['winner'],
             'seed' => $state['seed'],
             'seed_hash' => $state['seed_hash'],
-            'frames' => $frames,
+            'roll_no' => (int) $state['roll_no'],
+            'rolls' => $this->games->listDiceRecords($gameId),
         ];
     }
 

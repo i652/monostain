@@ -605,47 +605,44 @@ final class GameRepository
         return $stmt->fetchAll() ?: [];
     }
 
-    /** Идущие (active) или недавно законченные (finished) публичные партии для страницы «Смотреть». */
+    /** Идущие публичные партии для страницы «Смотреть». */
     public function listWatchable(string $status, int $limit = 30): array
     {
-        $order = $status === 'active' ? 'g.started_at DESC' : 'g.finished_at DESC';
         $stmt = $this->pdo->prepare(
-            "SELECT g.id, g.status, g.started_at, g.finished_at, bt.name AS board_name,
+            "SELECT g.id, g.started_at, bt.name AS board_name,
                     g.state->'rules'->>'mode' AS mode, (g.state->>'round')::int AS round,
                     jsonb_path_query_array(g.state, '$.players[*].name') AS names,
-                    jsonb_path_query_array(g.state, '$.players[*].bot') AS bots,
-                    (g.state->>'winner') AS winner,
-                    EXISTS (SELECT 1 FROM game_events e WHERE e.game_id = g.id AND e.event_type = 'game_started' AND e.payload_json->'frame' IS NOT NULL) AS has_replay
+                    jsonb_path_query_array(g.state, '$.players[*].bot') AS bots
              FROM games g
              LEFT JOIN game_board_templates bt ON bt.id = g.board_template_id
              WHERE g.status = :status AND g.is_public = TRUE AND g.state IS NOT NULL
-               AND (:status2 = 'active' OR g.finished_at > NOW() - INTERVAL '7 days')
-             ORDER BY {$order}
+             ORDER BY g.started_at DESC
              LIMIT :limit"
         );
         $stmt->bindValue(':status', $status);
-        $stmt->bindValue(':status2', $status);
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
         return $stmt->fetchAll() ?: [];
     }
 
-    /** Кадры записи партии по порядку. */
-    public function listFrames(string $gameId): array
+    /** Броски партии по порядку: [{rn, dice}]. Старые события с полем frame тоже подходят. */
+    public function listDiceRecords(string $gameId): array
     {
         $stmt = $this->pdo->prepare(
-            "SELECT payload_json->'frame' AS frame, EXTRACT(EPOCH FROM created_at)::bigint AS at
+            "SELECT COALESCE(payload_json->'dice_rec', payload_json->'frame') AS rec
              FROM game_events
-             WHERE game_id = :id AND event_type IN ('game_started', 'engine') AND payload_json->'frame' IS NOT NULL
+             WHERE game_id = :id AND event_type = 'engine'
+               AND (payload_json->'dice_rec' IS NOT NULL OR payload_json->'frame' IS NOT NULL)
              ORDER BY event_seq ASC"
         );
         $stmt->execute(['id' => $gameId]);
         $out = [];
+        $prev = 0;
         foreach ($stmt->fetchAll() ?: [] as $r) {
-            $f = json_decode((string) $r['frame'], true);
-            if (is_array($f)) {
-                $f['at'] = (int) $r['at'];
-                $out[] = $f;
+            $f = json_decode((string) $r['rec'], true);
+            if (is_array($f) && !empty($f['dice']) && (int) ($f['rn'] ?? 0) > $prev) {
+                $out[] = ['rn' => (int) $f['rn'], 'dice' => array_map('intval', $f['dice'])];
+                $prev = (int) $f['rn'];
             }
         }
         return $out;
