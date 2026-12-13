@@ -1,0 +1,233 @@
+/*
+ * Моностейн — токены дизайн-системы.
+ * Описание и правила: docs/design-system.md. Витрина: https://claude.ai/artifact/KmmEAUwiVGjRRnFPxPeEge
+ *
+ * Подключается раньше game.css (templates/layout.php). Все цвета, размеры и тени
+ * в игровых экранах берутся отсюда: в компонентах не пишем hex и px «на глаз».
+ *
+ * Тема: светлая по умолчанию, тёмная — html[data-theme="night"] (переключатель сайта, theme.js).
+ * Игровое поле всегда светлое (это «настольная доска»): см. блок «Островок светлой темы» внизу.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* ---------- Цвет: бренд ---------- */
+  --ms-indigo: #3B3FD8;          /* основные кнопки, активный выбор, маршрут «по краю» */
+  --ms-indigo-hover: #272AA8;
+  --ms-indigo-2: #5A5EF0;        /* второй тон для баннеров */
+  --ms-indigo-bg: #F1F1FD;       /* подсветка выбранного */
+  --ms-indigo-text: #3B3FD8;     /* индиго как цвет текста (в тёмной теме светлее) */
+  --ms-amber: #F2A900;           /* развилка, «ваш ход», альтернативный маршрут */
+  --ms-amber-hover: #DB9900;
+  --ms-amber-bg: #FFF1C7;
+  --ms-amber-text: #6B4700;      /* текст на светлом янтарном фоне */
+  --ms-amber-ink: #8A5A00;       /* янтарный как цвет текста/стрелок на белом */
+  --ms-on-amber: #2A1C00;        /* текст на кнопке --ms-amber */
+  --ms-on-accent: #FFFFFF;       /* текст на индиго и цветных плашках */
+
+  /* ---------- Цвет: нейтральные ---------- */
+  --ms-bg: #F7F8FA;              /* фон страницы и полей ввода «утопленных» */
+  --ms-bg-2: #EEF0F3;            /* фон игрового экрана, вторичные кнопки */
+  --ms-surface: #FFFFFF;         /* карточки, панели */
+  --ms-surface-2: #F3F4F7;       /* вложенные блоки внутри карточки */
+  --ms-line: #DDE1E7;            /* границы */
+  --ms-line-strong: #C9CED6;     /* граница при наведении */
+  --ms-line-faint: #E6E9EE;      /* пустые слоты сетки редактора */
+  --ms-text: #14171F;            /* основной текст */
+  --ms-text-2: #3D4350;          /* вторичный текст */
+  --ms-text-3: #5B6270;          /* подписи, метки (контраст ≥ 4.5:1 на белом) */
+  --ms-text-4: #9EA5B1;          /* только декоративное: обводки при наведении */
+  --ms-overlay: rgba(247, 248, 250, 0.82);
+  --ms-scrim: rgba(20, 23, 31, 0.48);
+
+  /* ---------- Цвет: статусы ---------- */
+  --ms-error: #C23B3B;
+  --ms-error-bg: #FBE9E9;
+  --ms-error-ink: #8A2E2E;       /* строки журнала: платежи и долги */
+  --ms-ok: #2E8A52;
+  --ms-ok-ink: #1F6A3E;          /* строки журнала: покупки и аукционы */
+  --ms-teal: #159A9C;            /* спецклетки: Казна, иконки */
+  --ms-teal-bg: #E8F6F6;
+  --ms-violet: #6B2E8A;          /* личные сообщения в чате */
+
+  /* ---------- Цвет: поле ---------- */
+  --ms-group-0: #8B5E3C;         /* коричневая */
+  --ms-group-1: #7CC4E8;         /* голубая */
+  --ms-group-2: #C2409A;         /* розовая */
+  --ms-group-3: #F08A24;         /* оранжевая */
+  --ms-group-4: #D93A3A;         /* красная */
+  --ms-group-5: #E8C61A;         /* жёлтая */
+  --ms-group-6: #2E9E5B;         /* зелёная */
+  --ms-group-7: #2B57C7;         /* синяя */
+  --ms-group-8: #159A9C;         /* бирюзовая (центр поля с развилками) */
+  --ms-group-9: #5B6270;         /* графитовая */
+  --ms-group-10: #8A5A00;        /* охра */
+  --ms-group-11: #272AA8;        /* тёмно-синяя */
+  /* Заливки клеток по типу (порядок = TYPE_FILL в board-render.js) */
+  --ms-cell: #FFFFFF;            /* улица, вокзал, коммунальная */
+  --ms-cell-go: #FFF1C7;         /* «Старт» */
+  --ms-cell-jail: #EEF0F3;       /* «Тюрьма» */
+  --ms-cell-go-to-jail: #FBE9E9; /* «В тюрьму» */
+  --ms-cell-special: #E8F6F6;    /* «Шанс», «Казна», «Парковка» */
+  --ms-cell-tax: #F7F8FA;        /* налоги */
+  --ms-grid-slot: #F7F8FA;       /* пустой слот сетки редактора */
+  --ms-grid-slot-line: #E6E9EE;
+  --ms-die-bg: #FFFFFF;          /* кубик всегда «белый пластик» */
+  --ms-die-ink: #14171F;
+
+  /* ---------- Цвет: фишки игроков (порядок = TOKEN_COLORS в board-render.js) ---------- */
+  --ms-player-1: #3B3FD8;
+  --ms-player-2: #F2A900;
+  --ms-player-3: #2E8A52;
+  --ms-player-4: #C23B3B;
+  --ms-player-5: #159A9C;
+  --ms-player-6: #C2409A;
+  --ms-player-7: #8B5E3C;
+  --ms-player-8: #14171F;
+  --ms-player-bot: #A7AAF0;
+  --ms-player-empty: #DDE1E7;
+
+  /* ---------- Типографика ---------- */
+  --ms-font-display: Unbounded, Inter, system-ui, sans-serif;  /* логотип, заголовки, крупные числа */
+  --ms-font-ui: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --ms-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ms-fs-11: 11px;   /* бейджи, подписи на клетках */
+  --ms-fs-12: 12px;   /* подписи, метки полей */
+  --ms-fs-13: 13px;   /* журнал, чат, вторичные кнопки */
+  --ms-fs-14: 14px;   /* базовый текст интерфейса */
+  --ms-fs-16: 16px;   /* крупные кнопки, заголовки блоков */
+  --ms-fs-20: 20px;   /* заголовок карточки действия */
+  --ms-fs-24: 24px;   /* заголовок страницы, суммы */
+  --ms-fs-32: 32px;   /* герой лобби */
+  --ms-lh-tight: 1.2;
+  --ms-lh: 1.4;
+  --ms-lh-loose: 1.55;
+  --ms-fw-regular: 400;
+  --ms-fw-medium: 500;
+  --ms-fw-semibold: 600;
+  --ms-fw-bold: 700;
+
+  /* ---------- Отступы (шаг 4px) ---------- */
+  --ms-space-1: 4px;
+  --ms-space-2: 8px;
+  --ms-space-3: 12px;
+  --ms-space-4: 16px;
+  --ms-space-5: 20px;
+  --ms-space-6: 24px;
+  --ms-space-8: 32px;
+  --ms-space-10: 40px;
+
+  /* ---------- Радиусы ---------- */
+  --ms-radius-xs: 4px;    /* клетки поля на телефоне */
+  --ms-radius-sm: 8px;    /* мелкие кнопки, теги, имущество */
+  --ms-radius-md: 10px;   /* кнопки, поля ввода */
+  --ms-radius: 12px;      /* карточки (основной) */
+  --ms-radius-lg: 16px;   /* модальные окна, баннеры */
+  --ms-radius-xl: 20px;   /* нижний лист на телефоне */
+  --ms-radius-pill: 999px;
+
+  /* ---------- Тени ---------- */
+  --ms-shadow-1: 0 1px 2px rgba(20, 23, 31, 0.12);    /* активный сегмент */
+  --ms-shadow-2: 0 4px 12px rgba(20, 23, 31, 0.10);   /* всплывающие меню */
+  --ms-shadow-3: 0 16px 40px rgba(20, 23, 31, 0.12);  /* модальные окна */
+  --ms-shadow-toast: 0 8px 24px rgba(0, 0, 0, 0.20);
+  --ms-shadow-token: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25));
+  --ms-focus: 0 0 0 3px rgba(59, 63, 216, 0.35);
+
+  /* ---------- Размеры ---------- */
+  --ms-control-sm: 28px;
+  --ms-control: 36px;
+  --ms-control-lg: 44px;   /* минимальная зона нажатия на телефоне */
+  --ms-control-xl: 52px;   /* главная кнопка действия */
+
+  /* ---------- Движение ---------- */
+  --ms-ease: cubic-bezier(0.2, 0, 0, 1);
+  --ms-dur-fast: 120ms;    /* наведение, нажатие */
+  --ms-dur: 160ms;         /* шаг фишки по клетке */
+  --ms-dur-slow: 350ms;    /* бросок кубиков, появление окна */
+
+  /* ---------- Слои ---------- */
+  --ms-z-board: 1;
+  --ms-z-overlay: 5;
+  --ms-z-sheet: 50;
+  --ms-z-modal: 100;
+  --ms-z-toast: 1000;
+}
+
+/* ---------- Тёмная тема ---------- */
+html[data-theme="night"] {
+  color-scheme: dark;
+  --ms-indigo: #5B5FEF;
+  --ms-indigo-hover: #7377FF;
+  --ms-indigo-2: #7377FF;
+  --ms-indigo-bg: #23264A;
+  --ms-indigo-text: #A3A6FF;
+  --ms-amber-bg: #3A2E0A;
+  --ms-amber-text: #F5C451;
+  --ms-amber-ink: #F5C451;
+
+  --ms-bg: #0F1218;
+  --ms-bg-2: #0B0D12;
+  --ms-surface: #171B23;
+  --ms-surface-2: #1E232D;
+  --ms-line: #2C3340;
+  --ms-line-strong: #3E4656;
+  --ms-line-faint: #232833;
+  --ms-text: #ECEEF2;
+  --ms-text-2: #C3C8D1;
+  --ms-text-3: #98A0AD;
+  --ms-text-4: #6B7383;
+  --ms-overlay: rgba(15, 18, 24, 0.82);
+  --ms-scrim: rgba(0, 0, 0, 0.6);
+
+  --ms-error: #F07070;
+  --ms-error-bg: #3A1E1E;
+  --ms-error-ink: #F09A9A;
+  --ms-ok: #5CC98A;
+  --ms-ok-ink: #7FD9A3;
+  --ms-teal: #2FB8BA;
+  --ms-teal-bg: #12302F;
+  --ms-violet: #C99BE0;
+
+  --ms-player-empty: #3E4656;
+  --ms-grid-slot: #1E232D;
+  --ms-grid-slot-line: #2C3340;
+
+  --ms-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --ms-shadow-2: 0 4px 12px rgba(0, 0, 0, 0.45);
+  --ms-shadow-3: 0 16px 40px rgba(0, 0, 0, 0.55);
+  --ms-focus: 0 0 0 3px rgba(163, 166, 255, 0.45);
+}
+
+/*
+ * Островок светлой темы: поле — физическая доска, в тёмной теме оно остаётся светлым.
+ * Добавьте класс .ms-light любому блоку, который должен остаться светлым.
+ */
+html[data-theme="night"] .ms-board,
+html[data-theme="night"] .ms-mini,
+html[data-theme="night"] .ms-grid svg,
+html[data-theme="night"] .ms-light {
+  color-scheme: light;
+  --ms-indigo: #3B3FD8;
+  --ms-indigo-bg: #F1F1FD;
+  --ms-indigo-text: #3B3FD8;
+  --ms-amber-bg: #FFF1C7;
+  --ms-amber-text: #6B4700;
+  --ms-amber-ink: #8A5A00;
+  --ms-bg: #F7F8FA;
+  --ms-surface: #FFFFFF;
+  --ms-line: #DDE1E7;
+  --ms-line-faint: #E6E9EE;
+  --ms-text: #14171F;
+  --ms-text-2: #3D4350;
+  --ms-text-3: #5B6270;
+  --ms-text-4: #9EA5B1;
+  --ms-error: #C23B3B;
+  --ms-teal: #159A9C;
+  --ms-teal-bg: #E8F6F6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --ms-dur-fast: 0ms; --ms-dur: 0ms; --ms-dur-slow: 0ms; }
+}
