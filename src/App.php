@@ -1385,6 +1385,18 @@ final class App
         $this->respondJson($r, $path === '' ? 201 : 200);
     }
 
+    private function renderAnalytics(): void
+    {
+        $viewer = $this->requireAuth();
+        if (($viewer['role'] ?? '') !== 'admin') {
+            throw new \RuntimeException('Forbidden');
+        }
+        $analytics = (new \Stain\Services\AnalyticsService(Database::pdo()))->report((int) ($_GET['days'] ?? 30));
+        $title = 'Аналитика - Моностейн';
+        $description = 'Удержание, воронка новичков и доходы магазина';
+        require dirname(__DIR__) . '/templates/analytics.php';
+    }
+
     private function renderStatus(): void
     {
         $viewer = $this->requireAuth();
