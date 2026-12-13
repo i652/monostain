@@ -401,7 +401,7 @@ WantedBy=timers.target
 EOF
 systemctl daemon-reload
 
-say "Первая выкладка"
+say "Выкладка последней версии из GitHub"
 sudo -u "$APP" bash "$SRC/deploy/update.sh" || warn "Выкладка не удалась, подробности: $APP_DIR/shared/storage/logs/deploy.log"
 
 ADMIN_FILE=/root/$APP-admin.txt
