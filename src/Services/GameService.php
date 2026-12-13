@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Stain\Services;
 
 use Stain\Game\Board;
+use Stain\Game\Bot;
 use Stain\Game\Engine;
 use Stain\Game\FairDice;
 use Stain\Game\GameError;
@@ -286,6 +287,8 @@ final class GameService
             'board_name' => (string) ($tpl['name'] ?? ''),
             'self' => $self,
             'snapshot' => $this->snapshot($game, $self, (int) $actor['sub']),
+            // Первые партии — с пояснениями к каждой фазе хода.
+            'newbie' => $self !== null && (int) $this->games->userGameStats((int) $actor['sub'])['played'] < 3,
         ];
     }
 
@@ -600,7 +603,16 @@ final class GameService
             ];
             return $out;
         }
-        $out['state'] = Engine::view($this->decodeState($game), $self !== null ? (int) $self['id'] : null);
+        $state = $this->decodeState($game);
+        $out['state'] = Engine::view($state, $self !== null ? (int) $self['id'] : null);
+        // Учебная партия (все соперники — боты): подсказка, как сыграл бы обычный бот.
+        $me = (int) $out['state']['me'];
+        if ($me >= 0 && $state['phase'] !== 'finished') {
+            $humans = count(array_filter($state['players'], static fn(array $p): bool => !$p['bot']));
+            if ($humans === 1) {
+                $out['advice'] = Bot::advice($state, $me);
+            }
+        }
         if (!empty($this->settings($game)['ranked'])) {
             $out['ranked'] = true;
             if ($game['status'] === 'finished') {

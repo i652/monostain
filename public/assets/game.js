@@ -336,6 +336,44 @@
     return '<p class="small">Рейтинг: <span class="ms-rating-delta ' + (d >= 0 ? 'is-up' : 'is-down') + '">' + (d >= 0 ? '+' : '−') + Math.abs(d) + '</span> → <b>' + mine.rating + '</b> · <a href="/rating">лиги и лидеры</a></p>';
   }
 
+  // ------------------------------------------------------------------ подсказки новичку
+  var NEWBIE = root.getAttribute('data-newbie') === '1';
+  var TIPS = {
+    roll: 'Бросьте кубики: фишка пройдёт столько клеток, сколько выпало. Дубль — ходите ещё раз.',
+    branch: 'Развилка! Выберите путь — у каждого своя клетка остановки. Наведите на кнопку, чтобы увидеть маршрут на поле.',
+    buy: 'Свободная улица: купите её или откажитесь — тогда она уйдёт на аукцион.',
+    auction: 'Аукцион: повышайте ставку или пасуйте. Улица достаётся последней ставке.',
+    act: 'Можно строить дома (нужна вся группа одного цвета), закладывать улицы и предлагать сделки во вкладке «Сделки». Потом завершите ход.',
+    debt: 'Нужно заплатить, а денег не хватает: продайте дома или заложите улицы. Если нечем — банкротство.'
+  };
+  function coachOff() { try { return localStorage.getItem('ms_coach_off') === '1'; } catch (e) { return false; } }
+
+  function coachHtml(s) {
+    var advice = S.snap && S.snap.advice;
+    if (!needsMe(s) || (!advice && !NEWBIE)) return '';
+    if (coachOff()) return '<p class="small"><button type="button" class="ms-linkbtn" data-coach="on">Показать подсказки</button></p>';
+    var tip = NEWBIE ? TIPS[s.phase] : null;
+    if (!tip && !advice) return '';
+    return '<div class="ms-coach" role="note">' +
+      (tip ? '<p class="small"><b>Как играть.</b> ' + esc(tip) + '</p>' : '') +
+      (advice ? '<p class="small"><b>Совет.</b> ' + esc(advice.text) + '</p>' : '') +
+      '<button type="button" class="ms-linkbtn small" data-coach="off">Скрыть подсказки</button></div>';
+  }
+
+  // Подсветить кнопку, которую советует подсказка.
+  function markAdvised() {
+    var a = S.snap && S.snap.advice;
+    if (!a || !a.action || coachOff()) return;
+    els.action.querySelectorAll('[data-cmd="' + a.action + '"]').forEach(function (b) {
+      if (a.to !== undefined) {
+        var x = {};
+        try { x = JSON.parse(b.getAttribute('data-extra') || '{}'); } catch (e) { /* без параметров */ }
+        if (x.to !== a.to) return;
+      }
+      b.classList.add('is-advised');
+    });
+  }
+
   function renderAction(s) {
     var me = s.me;
     var p = me >= 0 ? s.players[me] : null;
@@ -428,7 +466,9 @@
         (can('repay') ? btn('Погасить ' + money(Math.min(p.loan || 0, p.cash)), 'repay', { amount: Math.min(p.loan || 0, p.cash) }, 'ms-btn--sm') : '') +
         (p.loan ? '<span class="small muted">долг банку ' + money(p.loan) + '</span>' : '') + '</div>';
     }
+    out += coachHtml(s);
     els.action.innerHTML = out;
+    markAdvised();
     var routes = els.action.querySelectorAll('[data-route]');
     routes.forEach(function (r) {
       r.addEventListener('mouseenter', function () { S.hoverRoute = Number(r.getAttribute('data-route')); renderHighlights(); });
@@ -795,6 +835,12 @@
   }
 
   root.addEventListener('click', function (ev) {
+    var co = ev.target.closest('[data-coach]');
+    if (co) {
+      try { localStorage.setItem('ms_coach_off', co.getAttribute('data-coach') === 'off' ? '1' : '0'); } catch (e) { /* приватный режим */ }
+      render();
+      return;
+    }
     var rp = ev.target.closest('[data-report]');
     if (rp) {
       openReport(parseInt(rp.getAttribute('data-report'), 10));

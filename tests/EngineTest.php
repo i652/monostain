@@ -13,6 +13,7 @@ final class EngineTest
 
     public static function run(): void
     {
+        self::testAdvice();
         self::testBoardsValid();
         self::testRollMovesAndOffersPurchase();
         self::testOnlyCurrentPlayerMayRoll();
@@ -350,6 +351,25 @@ final class EngineTest
             return;
         }
         throw new \RuntimeException('EngineTest: ожидалась ошибка — ' . $msg);
+    }
+
+    private static function testAdvice(): void
+    {
+        $s = Engine::create(Board::classic(), [['id' => 1, 'name' => 'Я', 'bot' => false], ['id' => 2, 'name' => 'Бот', 'bot' => true]], [], 'adv', self::T0);
+        $s['phase'] = 'buy';
+        $s['pending'] = ['type' => 'turn', 'pos' => 3, 'double' => false];
+        $s['props'][1] = ['owner' => 0, 'houses' => 0, 'mortgaged' => false];
+        $a = Bot::advice($s, 0);
+        self::assertTrue(($a['action'] ?? '') === 'buy' && str_contains($a['text'], 'группу'), 'совет: брать улицу, собирающую группу');
+        unset($s['props'][1]);
+        $s['players'][0]['cash'] = 100;
+        self::assertTrue((Bot::advice($s, 0)['action'] ?? '') === 'decline', 'совет: беречь запас');
+        $s['players'][0]['cash'] = 50;
+        self::assertTrue(str_contains(Bot::advice($s, 0)['text'], 'не хватает'), 'совет: денег не хватает');
+        self::assertTrue(Bot::advice($s, 1) === null, 'не свой ход — без совета');
+        $s['phase'] = 'act';
+        $s['pending'] = null;
+        self::assertTrue((Bot::advice($s, 0)['action'] ?? '') === 'end_turn', 'совет в конце хода');
     }
 
     private static function newGame(?array $board = null, int $n = 2, array $rules = []): Engine

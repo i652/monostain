@@ -12,7 +12,7 @@ ob_start();
   <?php if (!empty($roomNotice)): ?>
     <p class="ms-error" role="alert"><?= $e((string) $roomNotice) ?></p>
   <?php endif; ?>
-  <div class="ms-room" id="ms-room" data-game="<?= $e((string) $room['game']['id']) ?>" data-board="<?= $e((string) $room['board_name']) ?>">
+  <div class="ms-room" id="ms-room" data-game="<?= $e((string) $room['game']['id']) ?>" data-board="<?= $e((string) $room['board_name']) ?>" data-newbie="<?= !empty($room['newbie']) ? '1' : '0' ?>">
     <aside class="ms-col ms-col--left">
       <div class="ms-players" id="ms-players" aria-label="Игроки"></div>
       <div class="ms-card ms-log" id="ms-log" aria-label="Журнал" aria-live="polite"></div>
