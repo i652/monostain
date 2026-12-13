@@ -1228,18 +1228,8 @@ final class App
         $viewer = $this->requireAuth();
         $watch = $this->gameService->watchList();
         $title = 'Смотреть партии - Моностейн';
-        $description = 'Идущие и недавние партии';
+        $description = 'Идущие партии';
         require dirname(__DIR__) . '/templates/game_watch.php';
-    }
-
-    private function renderReplay(string $gameId): void
-    {
-        $viewer = $this->requireAuth();
-        $replayUrl = '/api/v1/game/' . $gameId . '/replay';
-        $title = 'Запись партии - Моностейн';
-        $description = 'Повтор партии и проверка кубиков';
-        $bodyClass = 'is-game';
-        require dirname(__DIR__) . '/templates/game_replay.php';
     }
 
     private function renderGameRoom(string $gameId): void

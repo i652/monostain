@@ -314,8 +314,10 @@
     if (s.phase === 'finished') {
       var w = s.winner !== null && s.winner !== undefined ? s.players[s.winner] : null;
       out = '<div class="ms-action__title">' + (w ? 'Победил ' + esc(w.name) : 'Партия окончена') + '</div>' +
-        '<p class="muted small">Секрет кубиков раскрыт: в записи партии можно пересчитать каждый бросок.</p>' +
-        '<div class="ms-action__row"><a class="ms-btn ms-btn--primary" href="/game/new">Новая партия</a><a class="ms-btn" href="/game/' + gameId + '/replay">Запись и проверка кубиков</a></div>';
+        '<p class="muted small">Перед партией сервер показал отпечаток секрета, из которого считались все броски. Теперь секрет раскрыт — проверьте, что кубики никто не подкручивал.</p>' +
+        '<div class="ms-action__row"><a class="ms-btn ms-btn--primary" href="/game/new">Новая партия</a>' +
+        '<button type="button" class="ms-btn" data-dice-check>Проверить кубики</button></div>' +
+        '<p class="small" id="ms-dice-out" role="status">' + (S.diceOut || '') + '</p>';
     } else if (!p) {
       out = '<div class="ms-action__title">Вы зритель</div><p class="muted">Ходит ' + esc(turnP.name) + '.</p><a class="ms-btn ms-btn--sm" href="/watch">Другие партии</a>';
     } else if (p.out) {
@@ -729,6 +731,22 @@
   // ------------------------------------------------------------------ события
 
   root.addEventListener('click', function (ev) {
+    var dc = ev.target.closest('[data-dice-check]');
+    if (dc && window.MSDiceCheck) {
+      dc.disabled = true;
+      S.diceOut = 'Проверяем…';
+      renderAction(st());
+      api('GET', '/api/v1/game/' + gameId + '/dice')
+        .then(function (d) { return window.MSDiceCheck.verify(d); })
+        .then(function (r) {
+          S.diceOut = !r.hashOk ? '<span class="ms-error">Отпечаток не совпал с раскрытым секретом.</span>'
+            : r.bad === 0 ? '<span class="ms-pill ms-pill--amber">Честно</span> Отпечаток совпал, все ' + r.total + ' значений кубиков пересчитаны и совпали.'
+            : '<span class="ms-error">Не совпало ' + r.bad + ' из ' + r.total + ' значений.</span>';
+        })
+        .catch(function (e) { S.diceOut = esc(e.message || 'Не удалось проверить'); })
+        .then(function () { renderAction(st()); });
+      return;
+    }
     var t = ev.target.closest('[data-cmd],[data-act],[data-tab],[data-close-cell],[data-trade-for]');
     if (!t || !root.contains(t)) return;
     if (t.hasAttribute('data-tab')) {
