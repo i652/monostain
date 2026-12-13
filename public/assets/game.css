@@ -842,6 +842,10 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-mascot--404 { width: min(220px, 60vw); margin: 0 auto var(--ms-space-3); }
 @media (max-width: 900px) { .ms-mascot--hero { align-self: center; width: 140px; } }
 .ms-board-art { opacity: .35; pointer-events: none; }
+/* Рисунки темы в пустых местах поля (board-render.js: artSpots) */
+.ms-board-art-spots { pointer-events: none; }
+.ms-board-spot__bg { opacity: .7; }
+.ms-board-spot__art { opacity: .95; }
 .ms-board-pick { position: relative; }
 .ms-board-pick__icon { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; }
 
@@ -1400,3 +1404,8 @@ button.ms-player:focus-visible { outline: none; box-shadow: var(--ms-focus); }
 .ms-club-nudge__body b { font: var(--ms-fw-bold) var(--ms-fs-18)/1.25 var(--ms-font-display); }
 @media (max-width: 600px) { .ms-club-nudge { flex-wrap: wrap; } .ms-club-nudge .ms-btn { width: 100%; } }
 .ms-club-line { margin: var(--ms-space-2) 0 0; padding: var(--ms-space-2) var(--ms-space-3); border-radius: var(--ms-radius-md); background: var(--ms-amber-bg); color: var(--ms-amber-text); font-weight: var(--ms-fw-semibold); }
+/* Высокий блок хода (аукцион, подсказки) прокручивается сам — кнопки внизу колонки всегда видны. */
+@media (min-width: 901px) {
+  .ms-room > .ms-col--right > .ms-action { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  .ms-room > .ms-col--right > .ms-dock, .ms-room > .ms-col--right > .ms-dock__extra { flex: none; }
+}
