@@ -224,7 +224,7 @@
   function renderOpen(list) {
     openCount.textContent = list.length ? list.length + ' ' + plural(list.length, T('стол'), T('стола'), T('столов')) : '';
     if (!list.length) {
-      openBox.innerHTML = ('<p class="muted">' + T('Свободных столов нет. Создайте свой или нажмите «Быстрая игра».') + '</p>');
+      openBox.innerHTML = '<div class="ms-empty"><img class="ms-mascot ms-mascot--empty" src="/assets/mascot/mishka-empty.svg" alt="" width="96" height="96"><p>' + T('Свободных столов нет. Создайте свой или нажмите «Быстрая игра».') + '</p></div>';
       return;
     }
     openBox.innerHTML = list.map(function (g) {
