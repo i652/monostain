@@ -1,19 +1,23 @@
 <?php
 declare(strict_types=1);
 $canonical = rtrim(\Stain\Config::get('APP_URL', 'http://localhost:8080'), '/') . '/feedback';
+$pageStyles = ['/assets/game.css'];
 ob_start();
 ?>
-<section class="quick-create">
-  <h1>Обратная связь</h1>
-  <form id="feedback-form" class="quick-form">
-    <label for="feedback_email">Email</label>
-    <input id="feedback_email" type="email" name="email" required>
-    <label for="feedback_message">Сообщение</label>
-    <textarea id="feedback_message" name="message" maxlength="256" required></textarea>
-    <button type="submit" class="btn btn-outline">Отправить</button>
-  </form>
-  <p id="feedback-result" class="meta"></p>
-</section>
+<div class="ms ms-page">
+  <?php $hero = ['theme' => 'ocean', 'chip' => 'Связь', 'title' => 'Напишите нам', 'lead' => 'Нашли ошибку, придумали улучшение или просто хотите сказать спасибо? Мы читаем каждое письмо.', 'mascot' => 'mishka-think']; require __DIR__ . '/partials/page_hero.php'; ?>
+  <section class="ms-card ms-settings">
+    <h3><?= __h('Обратная связь') ?></h3>
+    <form id="feedback-form" class="quick-form ms-settings__form">
+      <label for="feedback_email">Email</label>
+      <input id="feedback_email" type="email" name="email" required>
+      <label for="feedback_message"><?= __h('Сообщение') ?></label>
+      <textarea id="feedback_message" name="message" maxlength="256" rows="5" required></textarea>
+      <span class="ms-settings__actions"><button type="submit" class="ms-btn ms-btn--primary"><?= __h('Отправить') ?></button></span>
+    </form>
+    <p id="feedback-result" class="meta"></p>
+  </section>
+</div>
 <script>
 (() => {
   const form = document.getElementById('feedback-form');

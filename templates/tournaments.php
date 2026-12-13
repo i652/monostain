@@ -9,10 +9,7 @@ ob_start();
 ?>
 <div class="ms" id="ms-tour-root">
   <div class="ms-shop">
-    <div class="ms-topbar">
-      <h1 class="ms-topbar__title"><?= __h('Турниры') ?></h1>
-      <span class="muted small"><?= __h('Каждую субботу и воскресенье в 18:00 по Москве. Записаться можно заранее.') ?></span>
-    </div>
+    <?php $hero = ['theme' => 'neon', 'chip' => 'Соревнования', 'title' => 'Турниры', 'lead' => 'Каждую субботу и воскресенье в 18:00 по Москве. Записаться можно заранее.']; require __DIR__ . '/partials/page_hero.php'; ?>
     <div class="ms-card">
       <ul class="ms-mod-rules small">
         <li><?= __h('Столы по 3–4 игрока, сильные разведены по разным столам. Двое лучших со стола проходят дальше, последний круг — финальный стол.') ?></li>

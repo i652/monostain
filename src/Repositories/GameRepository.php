@@ -44,6 +44,7 @@ final class GameRepository
                     gp.id AS my_player_id,
                     gp.nickname_snapshot,
                     bt.name AS board_template_name,
+                    bt.theme AS board_theme,
                     (
                       SELECT COUNT(*)::int
                       FROM game_players p2

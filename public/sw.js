@@ -1,7 +1,7 @@
 /* Моностейн: service worker — офлайн-заглушка и кэш оформления. API и страницы не кэшируются. */
 'use strict';
 
-const VERSION = 'ms-v3';
+const VERSION = 'ms-v4';
 const SHELL = [
   '/offline.html',
   '/assets/tokens.css',

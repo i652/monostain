@@ -12,6 +12,7 @@ $formatDate = static function (?string $raw): string {
     $dt = new DateTimeImmutable($raw);
     return $dt->format('d.m.Y \в H:i');
 };
+$pageStyles = ['/assets/game.css'];
 ob_start();
 $catNameSafe = htmlspecialchars((string) ($category['name'] ?? ''), ENT_QUOTES, 'UTF-8');
 ?>
@@ -22,8 +23,9 @@ $catNameSafe = htmlspecialchars((string) ($category['name'] ?? ''), ENT_QUOTES, 
   <span class="breadcrumbs__current"><?= $catNameSafe ?></span>
 </nav>
 
-<h1 class="category-archive-title"><?= $catNameSafe ?></h1>
-<p class="category-archive-intro">Здесь собраны публикации раздела «<?= $catNameSafe ?>». Всего публикаций: <?= htmlspecialchars((string) ($categoryPostCountText ?? '0 постов'), ENT_QUOTES, 'UTF-8') ?>.</p>
+<div class="ms ms-page ms-page--feed">
+  <?php $hero = ['theme' => 'neon', 'chip' => 'Блог', 'title' => (string) ($category['name'] ?? ''), 'raw_title' => true, 'lead' => 'Публикации раздела «{name}». Всего: {count}.', 'lead_params' => ['name' => (string) ($category['name'] ?? ''), 'count' => (string) ($categoryPostCountText ?? '0 постов')]]; require __DIR__ . '/partials/page_hero.php'; ?>
+</div>
 
 <section class="post-list" id="post-list" data-category-slug="<?= htmlspecialchars($categorySlugForView, ENT_QUOTES, 'UTF-8') ?>">
   <?php foreach ($posts as $idx => $item): ?>

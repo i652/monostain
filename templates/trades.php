@@ -9,10 +9,7 @@ ob_start();
 ?>
 <div class="ms" id="ms-trades-root">
   <div class="ms-shop">
-    <div class="ms-topbar">
-      <h1 class="ms-topbar__title"><?= __h('Обмен') ?></h1>
-      <span class="muted small"><?= __h('Оформление на оформление с друзьями. Без денег, подарков и перепродажи.') ?></span>
-    </div>
+    <?php $hero = ['theme' => 'fairytale', 'chip' => 'Магазин', 'title' => 'Обмен', 'lead' => 'Оформление на оформление с друзьями. Без денег, подарков и перепродажи.']; require __DIR__ . '/partials/page_hero.php'; ?>
     <div class="ms-card">
       <ul class="ms-mod-rules small">
         <li><?= __h('Только вещь на вещь: с каждой стороны от 1 до') ?> <?= (int) $r['max_items'] ?> <?= __h('предметов.') ?></li>
