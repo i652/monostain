@@ -145,6 +145,7 @@ PAYMENT_WEBHOOK_SECRET=$(openssl rand -hex 32)
 LOG_LEVEL=info
 LOG_KEEP_DAYS=30
 BACKUP_KEEP_DAYS=14
+TICK_SHARDS=1
 
 WS_ENABLED=1
 WS_HOST=127.0.0.1
@@ -156,7 +157,7 @@ else
   echo "Уже есть — значения не меняю, только дописываю недостающие ключи."
 fi
 # Ключи, появившиеся в новых версиях, дописываются в существующий .env.
-for kv in WS_ENABLED=1 WS_HOST=127.0.0.1 WS_PORT=8091 WS_PUBLIC_URL=/ws; do
+for kv in TICK_SHARDS=1 WS_ENABLED=1 WS_HOST=127.0.0.1 WS_PORT=8091 WS_PUBLIC_URL=/ws; do
   grep -qE "^${kv%%=*}=" "$ENV_FILE" || echo "$kv" >> "$ENV_FILE"
 done
 chown "$APP:$APP" "$ENV_FILE"; chmod 600 "$ENV_FILE"
@@ -307,7 +308,7 @@ cat > "/etc/cron.d/$APP" <<EOF
 # Моностейн. Время сервера — UTC (04:15 UTC = 07:15 МСК).
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-* * * * * $APP [ -f $APP_DIR/current/bin/tick.php ] && php $APP_DIR/current/bin/tick.php >/dev/null 2>>$APP_DIR/shared/storage/logs/cron.log
+* * * * * $APP [ -f $APP_DIR/current/deploy/tick-cron.sh ] && bash $APP_DIR/current/deploy/tick-cron.sh 2>>$APP_DIR/shared/storage/logs/cron.log
 15 4 * * * $APP [ -f $APP_DIR/current/bin/backup.php ] && php $APP_DIR/current/bin/backup.php >/dev/null 2>>$APP_DIR/shared/storage/logs/cron.log
 EOF
 chmod 644 "/etc/cron.d/$APP"
