@@ -307,6 +307,28 @@ final class Board
         return $b;
     }
 
+    /**
+     * Тематическое поле (BoardThemes): раскладка и цены «Города с развилками», свои названия,
+     * колоды «Сюрприз»/«Фонд» с темой. Код темы сохраняется в board.theme.
+     */
+    public static function themed(string $code): array
+    {
+        $theme = BoardThemes::THEMES[$code] ?? null;
+        if ($theme === null) {
+            throw new \InvalidArgumentException('Нет такой темы поля');
+        }
+        $b = self::crossroads();
+        foreach ($b['cells'] as $pos => $c) {
+            if (isset($theme['names'][$pos])) {
+                $b['cells'][$pos]['name'] = $theme['names'][$pos];
+            } elseif ($c['type'] === 'chance' || $c['type'] === 'chest') {
+                $b['cells'][$pos]['name'] = $theme[$c['type']];
+            }
+        }
+        $b['theme'] = $code;
+        return $b;
+    }
+
     /** Кольцо 11×11 против часовой стрелки от правого нижнего угла. */
     public static function ringXY(int $pos): array
     {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Stain\Services;
 
 use Stain\Game\Board;
+use Stain\Game\BoardThemes;
 use Stain\Game\Bot;
 use Stain\Game\Engine;
 use Stain\Game\FairDice;
@@ -991,7 +992,28 @@ final class GameService
         if ($cells === []) {
             return Board::classic();
         }
-        return Board::fromRows($cells, $this->games->listBoardLinks($templateId));
+        $board = Board::fromRows($cells, $this->games->listBoardLinks($templateId));
+        $theme = (string) ($this->games->findBoardTemplateById($templateId)['theme'] ?? '');
+        if (BoardThemes::exists($theme)) {
+            $board['theme'] = $theme;
+            $art = self::boardArt($theme);
+            if ($art !== null) {
+                $board['art'] = $art;
+            }
+        }
+        return $board;
+    }
+
+    /** Иллюстрация тематического поля, если художник её положил: public/assets/boards/{тема}.svg|webp|png. */
+    public static function boardArt(string $theme): ?string
+    {
+        foreach (['svg', 'webp', 'png'] as $ext) {
+            $file = '/assets/boards/' . $theme . '.' . $ext;
+            if (is_file(dirname(__DIR__, 2) . '/public' . $file)) {
+                return $file;
+            }
+        }
+        return null;
     }
 
     public function listBoardTemplates(array $actor): array
@@ -1021,6 +1043,8 @@ final class GameService
                 'branches' => $branches,
                 'valid' => Board::validate($board) === [],
                 'preview' => array_map(static fn(array $c): array => [$c['x'], $c['y'], $c['type'], $c['group']], array_values($board['cells'])),
+                'theme' => (string) ($board['theme'] ?? ''),
+                'icon' => isset($board['theme']) ? self::boardArt($board['theme'] . '-icon') : null,
             ];
         }
         usort($out, static fn($a, $b) => ($b['branches'] <=> $a['branches']) ?: strcmp($a['name'], $b['name']));
@@ -1302,6 +1326,24 @@ final class GameService
             $this->writeBoard((int) $tpl['id'], $board);
             $this->games->setBuiltinVersion((int) $tpl['id'], Board::BUILTIN_VERSION);
             $result['id'] = $result['id'] ?: (int) $tpl['id'];
+            $result['created'] = true;
+        }
+        // Тематические поля ищем по коду темы, а не по имени: игрок мог назвать своё поле так же.
+        foreach (array_keys(BoardThemes::THEMES) as $code) {
+            $tpl = $this->games->findBoardTemplateByTheme($code);
+            if ($tpl !== null && (int) ($tpl['builtin_version'] ?? 0) >= Board::BUILTIN_VERSION) {
+                continue;
+            }
+            if ($tpl === null) {
+                $name = BoardThemes::THEMES[$code]['title'];
+                if ($this->games->findBoardTemplateByName($name) !== null) {
+                    $name .= ' (встроенное)';
+                }
+                $tpl = $this->games->createBoardTemplate($ownerUserId, $name, true);
+                $this->games->setBoardTheme((int) $tpl['id'], $code);
+            }
+            $this->writeBoard((int) $tpl['id'], Board::themed($code));
+            $this->games->setBuiltinVersion((int) $tpl['id'], Board::BUILTIN_VERSION);
             $result['created'] = true;
         }
         return $result;
