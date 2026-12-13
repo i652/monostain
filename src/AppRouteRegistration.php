@@ -61,6 +61,17 @@ trait AppRouteRegistration
             $actor = $this->requireAuth();
             $this->respondJson(['sent' => $this->friendService->requestFromGame($actor, (string) $m[1])]);
         });
+        $r->map('POST', '#^/api/v1/push/(subscribe|unsubscribe)$#', function (array $m): void {
+            $actor = $this->requireAuth();
+            $in = $this->jsonInput();
+            if ($m[1] === 'subscribe') {
+                $keys = (array) ($in['keys'] ?? []);
+                $this->pushService->subscribe($actor, (string) ($in['endpoint'] ?? ''), (string) ($keys['p256dh'] ?? ''), (string) ($keys['auth'] ?? ''));
+            } else {
+                $this->pushService->unsubscribe($actor, (string) ($in['endpoint'] ?? ''));
+            }
+            $this->respondJson(['ok' => true]);
+        });
         $r->map('GET', '#^/trades$#', function (): void {
             $this->renderTrades();
         });

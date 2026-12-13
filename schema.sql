@@ -535,3 +535,29 @@ CREATE TABLE IF NOT EXISTS item_trades (
 );
 CREATE INDEX IF NOT EXISTS idx_item_trades_to ON item_trades (to_id, status);
 CREATE INDEX IF NOT EXISTS idx_item_trades_from ON item_trades (from_id, created_at);
+
+-- Web Push: подписки браузеров и очередь уведомлений («ваш ход», «друг зовёт»).
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL UNIQUE,
+  p256dh VARCHAR(120) NOT NULL,
+  auth VARCHAR(40) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions (user_id);
+CREATE TABLE IF NOT EXISTS push_queue (
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind VARCHAR(10) NOT NULL,
+  ref VARCHAR(64) NOT NULL DEFAULT '',
+  payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+  due_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (user_id, kind, ref)
+);
+CREATE TABLE IF NOT EXISTS push_sent (
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind VARCHAR(10) NOT NULL,
+  ref VARCHAR(64) NOT NULL DEFAULT '',
+  sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, kind, ref)
+);

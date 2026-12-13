@@ -1,7 +1,7 @@
 /* Моностейн: service worker — офлайн-заглушка и кэш оформления. API и страницы не кэшируются. */
 'use strict';
 
-const VERSION = 'ms-v1';
+const VERSION = 'ms-v2';
 const SHELL = [
   '/offline.html',
   '/assets/tokens.css',
@@ -48,4 +48,31 @@ self.addEventListener('fetch', (event) => {
       )
     );
   }
+});
+
+// Web Push: «ваш ход», «друг зовёт». Содержимое расшифровывает браузер.
+self.addEventListener('push', (event) => {
+  let m = {};
+  try { m = event.data ? event.data.json() : {}; } catch (e) { m = { title: 'Моностейн', body: event.data ? event.data.text() : '' }; }
+  event.waitUntil(self.registration.showNotification(m.title || 'Моностейн', {
+    body: m.body || '',
+    icon: '/assets/icons/icon-192.png',
+    badge: '/assets/icons/icon-192.png',
+    tag: m.tag || 'ms',
+    renotify: true,
+    data: { url: m.url || '/game/new' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if (c.url === url && 'focus' in c) return c.focus();
+      }
+      return self.clients.openWindow(url);
+    })
+  );
 });
