@@ -32,6 +32,12 @@ final class GameService
     /** @var (callable(list<int>): array<int,string>)|null */
     private $clubTags = null;
     private ?\Stain\Repositories\AchievementRepository $achievements = null;
+    private ?ReferralService $referrals = null;
+
+    public function setReferrals(?ReferralService $r): void
+    {
+        $this->referrals = $r;
+    }
 
     public function setPush(?PushService $push): void
     {
@@ -635,6 +641,11 @@ final class GameService
                 }
             }
             $this->shop->awardGameXp((int) $row['user_id'], $won, count($humans) >= 2);
+            try {
+                $this->referrals?->checkReward((int) $row['user_id']);
+            } catch (\Throwable $e) {
+                \Stain\Log::exception($e, 'приглашения');
+            }
             if ($eventBonus) {
                 $this->shop->awardXp((int) $row['user_id'], \Stain\Game\WeeklyEvent::BONUS_XP);
             }

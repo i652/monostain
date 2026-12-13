@@ -72,6 +72,9 @@ trait AppRouteRegistration
             }
             $this->respondJson(['ok' => true]);
         });
+        $r->map('GET', '#^/r/([a-z2-9]{6,12})$#', function (array $m): void {
+            $this->handleReferralLink((string) $m[1]);
+        });
         $r->map('GET', '#^/clubs$#', function (): void {
             $this->renderClubs();
         });
@@ -301,14 +304,13 @@ trait AppRouteRegistration
         });
         $r->map('POST', '#^/api/v1/auth/register$#', function (): void {
             $data = $this->jsonInput();
-            $this->respondJson(
-                $this->authService->register(
-                    (string) ($data['email'] ?? ''),
-                    (string) ($data['password'] ?? ''),
-                    (string) ($data['nickname'] ?? '')
-                ),
-                201
+            $res = $this->authService->register(
+                (string) ($data['email'] ?? ''),
+                (string) ($data['password'] ?? ''),
+                (string) ($data['nickname'] ?? '')
             );
+            $this->attachReferral((int) $res['user']['id']);
+            $this->respondJson($res, 201);
         });
         $r->map('POST', '#^/api/v1/auth/login$#', function (): void {
             $data = $this->jsonInput();
@@ -509,7 +511,7 @@ trait AppRouteRegistration
 
         $r->map('GET', '#^/([a-z0-9-]+)$#', function (array $m): ?bool {
             $seg = $m[1];
-            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile', 'shop', 'pay', 'watch', 'friends', 'rating', 'moderation', 'boards', 'trades', 'tournaments', 'clubs'];
+            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile', 'shop', 'pay', 'watch', 'friends', 'rating', 'moderation', 'boards', 'trades', 'tournaments', 'clubs', 'r'];
             if (in_array($seg, $reservedSingle, true)) {
                 return false;
             }

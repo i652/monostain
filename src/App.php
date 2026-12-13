@@ -34,6 +34,7 @@ final class App
     private ?\Stain\Services\MatchService $matchService = null;
     private ?\Stain\Services\TournamentService $tournamentService = null;
     private ?\Stain\Services\ClubService $clubService = null;
+    private ?\Stain\Services\ReferralService $referralService = null;
     private ?\Stain\Services\ModerationService $moderationService = null;
     private ?\Stain\Services\ItemTradeService $itemTradeService = null;
     private ?\Stain\Services\PushService $pushService = null;
@@ -75,6 +76,8 @@ final class App
             $this->itemTradeService = new \Stain\Services\ItemTradeService(new \Stain\Repositories\ItemTradeRepository($pdo), $friendRepository);
             $clubRepository = new \Stain\Repositories\ClubRepository($pdo);
             $this->clubService = new \Stain\Services\ClubService($clubRepository, $gameRepository, $this->shopService);
+            $this->referralService = new \Stain\Services\ReferralService(new \Stain\Repositories\ReferralRepository($pdo), $this->shopService);
+            $this->gameService->setReferrals($this->referralService);
             $this->gameService->setAchievements(new \Stain\Repositories\AchievementRepository($pdo));
             $this->gameService->setClubTags(static fn(array $ids): array => $clubRepository->tagsFor($ids));
             $this->tournamentService = new \Stain\Services\TournamentService(new \Stain\Repositories\TournamentRepository($pdo), $this->gameService, $this->shopService);
@@ -1080,8 +1083,33 @@ final class App
         $password = (string) ($_POST['password'] ?? '');
         $nickname = (string) ($_POST['nickname'] ?? '');
         $result = $this->authService->register($email, $password, $nickname);
+        $this->attachReferral((int) $result['user']['id']);
         $this->setWebAuthCookie($result['token']);
         header('Location: /');
+        exit();
+    }
+
+    /** Новичок по ссылке друга: cookie ms_ref ставит /r/КОД. */
+    private function attachReferral(int $userId): void
+    {
+        $code = (string) ($_COOKIE[\Stain\Services\ReferralService::COOKIE] ?? '');
+        if ($code === '') {
+            return;
+        }
+        try {
+            $this->referralService?->attach($userId, $code);
+        } catch (\Throwable $e) {
+            Log::exception($e, 'приглашение: привязка');
+        }
+        setcookie(\Stain\Services\ReferralService::COOKIE, '', ['expires' => time() - 3600, 'path' => '/']);
+    }
+
+    private function handleReferralLink(string $code): void
+    {
+        if (\Stain\Services\ReferralService::validCode($code)) {
+            setcookie(\Stain\Services\ReferralService::COOKIE, $code, array_merge($this->webAuthCookieOptions(), ['expires' => time() + 30 * 86400]));
+        }
+        header('Location: ' . ($this->getCurrentUser() !== null ? '/game/new' : '/#auth-popup'), true, 302);
         exit();
     }
 
@@ -1171,6 +1199,7 @@ final class App
         $user = $this->userRepository->findById((int) $actor['sub']);
         $gameStats = $this->gameService->profileStats($actor);
         $achievements = $this->gameService->achievementsView((int) $actor['sub']);
+        $invite = $this->referralService?->view((int) $actor['sub'], Config::get('APP_URL', 'http://localhost:8080'));
         $title = 'Профиль - Моностейн';
         $description = 'Управление профилем';
         require dirname(__DIR__) . '/templates/profile.php';

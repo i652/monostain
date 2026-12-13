@@ -4,7 +4,7 @@ $canonical = rtrim(\Stain\Config::get('APP_URL', 'http://localhost:8080'), '/') 
 $error = isset($_GET['error']) ? (string) $_GET['error'] : '';
 $notice = isset($_GET['notice']) ? (string) $_GET['notice'] : '';
 $pageStyles = ['/assets/game.css'];
-$pageScripts = ['/assets/signal-settings.js'];
+$pageScripts = ['/assets/signal-settings.js', '/assets/invite.js'];
 $gs = $gameStats ?? null;
 $statusRu = ['waiting' => 'ждёт игроков', 'active' => 'идёт', 'finished' => 'завершена', 'cancelled' => 'отменена'];
 ob_start();
@@ -22,6 +22,17 @@ ob_start();
     <div class="ms-card ms-stat"><span class="ms-stat__v"><?= number_format((int) $gs['best_cash'], 0, '', ' ') ?></span><span class="muted small">лучший банк победы</span></div>
   </div>
   <p class="muted small">Рейтинг меняется только в <a href="/rating">рейтинговых партиях</a>: соперников подбирает очередь, ботов нет. Обычные столы и игры с друзьями — без очков. Правила общения, жалобы и журнал наказаний — на странице <a href="/moderation">«Модерация»</a>. Онлайн-партий: <?= (int) $gs['played_online'] ?>.</p>
+  <?php if (!empty($invite)): ?>
+  <div class="ms-card ms-invite">
+    <h3 style="margin:0">Пригласить друга</h3>
+    <p class="small muted" style="margin:0">Когда друг зарегистрируется по ссылке и доиграет <?= (int) $invite['games'] ?> партии (от <?= (int) $invite['rounds'] ?> кругов), вы оба получите <?= (int) $invite['xp'] ?> опыта сезона и рамку «Друг».</p>
+    <div class="ms-invite__row">
+      <input type="text" readonly value="<?= htmlspecialchars((string) $invite['url'], ENT_QUOTES, 'UTF-8') ?>" id="ms-invite-url" aria-label="Ваша ссылка">
+      <button type="button" class="ms-btn ms-btn--primary" id="ms-invite-copy">Копировать</button>
+    </div>
+    <p class="small" style="margin:0">Пришло по ссылке: <b><?= (int) $invite['invited'] ?></b> · доиграли и получили награду: <b><?= (int) $invite['rewarded'] ?></b></p>
+  </div>
+  <?php endif; ?>
   <?php if (!empty($achievements)): $gotA = count(array_filter($achievements, static fn($a) => $a['at'] !== null)); ?>
   <div class="ms-card ms-ach">
     <h3 style="margin-bottom:8px">Достижения <span class="muted small"><?= $gotA ?> из <?= count($achievements) ?></span></h3>

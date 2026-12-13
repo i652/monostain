@@ -633,3 +633,14 @@ CREATE TABLE IF NOT EXISTS user_achievements (
   earned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (user_id, code)
 );
+
+-- Приглашения: личный код игрока и связь «кто кого привёл». Награда обоим — после 3 доигранных партий новичка.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS ref_code VARCHAR(12);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_ref_code ON users (ref_code);
+CREATE TABLE IF NOT EXISTS referrals (
+  referee_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  referrer_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  rewarded_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_referrals_referrer ON referrals (referrer_id, rewarded_at);

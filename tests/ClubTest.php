@@ -17,6 +17,8 @@ final class ClubTest
         self::assertTrue(ClubService::validateAbout(' Играем  по вечерам ') === 'Играем по вечерам', 'описание чистится');
         self::assertTrue(ClubService::canKick('owner', 'officer') && ClubService::canKick('owner', 'member'), 'владелец исключает всех');
         self::assertTrue(ClubService::canKick('officer', 'member') && !ClubService::canKick('officer', 'officer') && !ClubService::canKick('officer', 'owner'), 'офицер — только участников');
+        // Коды приглашений: только безопасный алфавит.
+        self::assertTrue(\Stain\Services\ReferralService::validCode('5e6ebeug') && !\Stain\Services\ReferralService::validCode('abc') && !\Stain\Services\ReferralService::validCode('ABCDEFGH') && !\Stain\Services\ReferralService::validCode('a/../bcd1'), 'проверка кода приглашения');
         self::assertTrue(!ClubService::canKick('member', 'member') && !ClubService::canKick('owner', 'owner'), 'участник не исключает, владельца не исключить');
     }
 

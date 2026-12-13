@@ -28,6 +28,7 @@ $service = new \Stain\Services\GameService(
 $push = new \Stain\Services\PushService(new \Stain\Repositories\PushRepository($pdo));
 $service->setPush($push);
 $clubRepo = new \Stain\Repositories\ClubRepository($pdo);
+$service->setReferrals(new \Stain\Services\ReferralService(new \Stain\Repositories\ReferralRepository($pdo), new \Stain\Services\ShopService(new \Stain\Repositories\ShopRepository($pdo))));
 $service->setAchievements(new \Stain\Repositories\AchievementRepository($pdo));
 $service->setClubTags(static fn(array $ids): array => $clubRepo->tagsFor($ids));
 // Турниры: расписание на две недели вперёд, старт и переход к следующему кругу.
