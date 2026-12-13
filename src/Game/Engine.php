@@ -19,10 +19,16 @@ final class Engine
     public const MAX_HOUSES = 5; // 5 = отель
     private const LOG_SIZE = 80;
     private const HISTORY_SIZE = 120;
+    /** Пауза перед автозавершением хода, когда делать нечего (секунды). */
+    public const AUTO_END_SECONDS = 4;
+    /** То же после карточки «Сюрприза»/«Фонда» — чтобы успеть прочитать. */
+    public const AUTO_END_CARD_SECONDS = 7;
 
     private array $s;
     private array $events = [];
     private int $now;
+    /** В этом действии вытянута карточка — пауза перед автозавершением длиннее. */
+    private bool $cardDrawn = false;
     /** @var int[] заданные кубики для тестов */
     private array $forcedDice = [];
 
@@ -374,6 +380,12 @@ final class Engine
                 $this->requireTurn($isTurn, 'act');
                 $this->endTurn();
                 break;
+            case 'hold':
+                // «Не спешить»: отменить автозавершение и вернуть обычный таймер хода.
+                $this->requireTurn($isTurn, 'act');
+                unset($this->s['auto_end']);
+                $this->s['deadline'] = $this->now + $this->s['rules']['turn_seconds'];
+                break;
             case 'trade_offer':
                 $this->tradeOffer($pi, $cmd);
                 break;
@@ -440,6 +452,12 @@ final class Engine
 
         $actor = $this->responsibleIndex();
         $p = $this->s['players'][$actor];
+        if ($timedOut && !$p['bot'] && $this->s['phase'] === 'act' && !empty($this->s['auto_end']) && $actor === $this->s['turn']) {
+            // Делать было нечего — ход завершается сам, без пометки «пропуск».
+            $this->endTurn();
+            $this->s['last_action'] = $this->now;
+            return true;
+        }
         if (($p['bot'] && $botReady) || $timedOut) {
             if (!$p['bot'] && $timedOut) {
                 // Пропуск считаем один раз за ход — по таймауту броска; таймауты внутри хода не добавляют.
@@ -762,6 +780,54 @@ final class Engine
     {
         $this->s['phase'] = $phase;
         $this->s['deadline'] = $this->now + $this->s['rules']['turn_seconds'];
+        unset($this->s['auto_end']);
+        if ($phase === 'act' && $this->nothingToDo((int) $this->s['turn'])) {
+            // Ход сделан, решать нечего: короткая пауза (показать итог) и ход завершится сам.
+            $this->s['auto_end'] = true;
+            $pause = $this->cardDrawn ? self::AUTO_END_CARD_SECONDS : self::AUTO_END_SECONDS;
+            $this->s['deadline'] = min($this->s['deadline'], $this->now + $pause);
+        }
+    }
+
+    /**
+     * У живого игрока в фазе действий нет полезных ходов: строить не на что
+     * и выкупать из залога нечего (или не хватает денег). Сделки не в счёт —
+     * для них есть кнопка «Не спешить».
+     */
+    private function nothingToDo(int $pi): bool
+    {
+        $p = $this->s['players'][$pi] ?? null;
+        if ($p === null || $p['bot'] || $p['out']) {
+            return false;
+        }
+        $cash = (int) $p['cash'];
+        foreach ($this->s['props'] as $pos => $prop) {
+            if ($prop['owner'] !== $pi) {
+                continue;
+            }
+            $cell = $this->s['board']['cells'][$pos];
+            if ($prop['mortgaged']) {
+                if ($cash >= self::unmortgageCost((int) $cell['price'])) {
+                    return false;
+                }
+                continue;
+            }
+            if ($cell['type'] !== 'property' || !$this->rule('build') || $prop['houses'] >= self::MAX_HOUSES
+                || $cash < (int) $cell['house'] || !$this->ownsGroup($pi, (int) $cell['group'])) {
+                continue;
+            }
+            $min = PHP_INT_MAX;
+            foreach ($this->groupCells((int) $cell['group']) as $g) {
+                if ($this->s['props'][$g]['mortgaged']) {
+                    continue 2;
+                }
+                $min = min($min, $this->s['props'][$g]['houses']);
+            }
+            if ($prop['houses'] <= $min) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private function endTurn(): void
@@ -1574,6 +1640,29 @@ final class Engine
 
     private function drawCard(int $pi, string $type): void
     {
+        $this->cardDrawn = true;
+        $cashBefore = array_map(static fn($p) => (int) $p['cash'], $this->s['players']);
+        $this->s['card_no'] = (int) ($this->s['card_no'] ?? 0) + 1;
+        $no = $this->s['card_no'];
+        $this->applyCard($pi, $type);
+        // Карточка для показа всем: текст и кому сколько изменилось (после всех последствий).
+        if (($this->s['last_card']['n'] ?? 0) === $no) {
+            $delta = [];
+            foreach ($this->s['players'] as $i => $p) {
+                $d = (int) $p['cash'] - $cashBefore[$i];
+                if ($d !== 0) {
+                    $delta[$i] = $d;
+                }
+            }
+            $this->s['last_card']['delta'] = $delta;
+            if ($this->s['phase'] === 'debt' && (int) ($this->s['pending']['debtor'] ?? -1) === $pi) {
+                $this->s['last_card']['debt'] = (int) $this->s['pending']['amount'];
+            }
+        }
+    }
+
+    private function applyCard(int $pi, string $type): void
+    {
         if (($this->s['decks'][$type] ?? []) === []) {
             $this->s['decks'][$type] = $this->shuffledDeck($type);
         }
@@ -1582,6 +1671,15 @@ final class Engine
         $p = &$this->s['players'][$pi];
         $theme = (string) ($this->s['board']['theme'] ?? '');
         $this->event('card', ['player' => $pi, 'deck' => $type, 'deck_name' => BoardThemes::deckName($theme, $type), 'text' => $card['text']]);
+        $this->s['last_card'] = [
+            'n' => (int) $this->s['card_no'],
+            'player' => $pi,
+            'round' => (int) $this->s['round'],
+            'deck' => $type,
+            'deck_name' => BoardThemes::exists($theme) ? BoardThemes::deckName($theme, $type) : ($type === 'chance' ? 'Сюрприз' : 'Фонд'),
+            'text' => $card['text'],
+            'delta' => [],
+        ];
         if (BoardThemes::exists($theme)) {
             $this->log('card', '{deck} для {p}: {text}', ['deck' => BoardThemes::deckName($theme, $type), 'p' => $p['name'], 'text' => $card['text']]);
         } else {
@@ -1858,6 +1956,9 @@ final class Engine
                     break;
                 case 'act':
                     $a[] = 'end_turn';
+                    if (!empty($s['auto_end'])) {
+                        $a[] = 'hold';
+                    }
                     break;
             }
         }

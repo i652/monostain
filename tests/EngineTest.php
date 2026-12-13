@@ -37,6 +37,7 @@ final class EngineTest
         self::testDiceRecordsMatchFairDice();
         self::testQuestSelection();
         self::testBotSimulation();
+        self::testCardShownAndTurnAutoEnds();
     }
 
     private static function testAfkAutopilotIsConservative(): void
@@ -634,5 +635,61 @@ final class EngineTest
         $e->apply(101, ['action' => 'roll']);
         $to = Bot::bestPath($e->state(), 0);
         self::assertTrue(in_array($to, [6, 40], true), 'бот выбирает допустимый путь');
+    }
+
+    private static function testCardShownAndTurnAutoEnds(): void
+    {
+        // «Угощаете всех кофе»: карточка видна в состоянии с итогом по деньгам, ход завершается сам.
+        $e = self::newGame();
+        $st = $e->state();
+        $st['players'][0]['pos'] = 6;
+        $st['decks']['chance'] = [8];
+        $e = new Engine($st, self::T0 + 1);
+        $e->forceDice(1, 2);
+        $e->apply(101, ['action' => 'roll']);
+        $s = $e->state();
+        self::assertTrue($s['players'][0]['pos'] === 9 && $s['phase'] === 'act', 'на «Сюрпризе», фаза действий');
+        self::assertTrue(($s['last_card']['text'] ?? '') === 'Угощаете всех кофе: заплатите каждому игроку по 40.', 'текст карточки в состоянии');
+        self::assertTrue($s['last_card']['deck_name'] === 'Сюрприз' && $s['last_card']['player'] === 0, 'колода и игрок');
+        self::assertTrue($s['last_card']['delta'] === [0 => -40, 1 => 40], 'итог карточки по деньгам: ' . json_encode($s['last_card']['delta']));
+        self::assertTrue(!empty($s['auto_end']) && $s['deadline'] === self::T0 + 1 + Engine::AUTO_END_CARD_SECONDS, 'делать нечего — автозавершение после паузы');
+        self::assertTrue(in_array('hold', Engine::view($s, 101)['actions'], true), 'можно попросить не спешить');
+
+        $e2 = new Engine($s, self::T0 + 2);
+        self::assertTrue(!$e2->tick(), 'до конца паузы ход не завершается');
+        $e2 = new Engine($s, $s['deadline']);
+        self::assertTrue($e2->tick(), 'по таймеру ход завершён');
+        $s2 = $e2->state();
+        self::assertTrue($s2['turn'] === 1 && $s2['phase'] === 'roll' && $s2['players'][0]['afk'] === 0, 'ход перешёл без пометки «пропуск»');
+        self::assertTrue(empty($s2['auto_end']), 'флаг сброшен');
+
+        // «Не спешить» — обычный таймер хода.
+        $e3 = new Engine($s, self::T0 + 3);
+        $e3->apply(101, ['action' => 'hold']);
+        $s3 = $e3->state();
+        self::assertTrue(empty($s3['auto_end']) && $s3['deadline'] === self::T0 + 3 + $s3['rules']['turn_seconds'], 'автозавершение отменено');
+
+        // Есть на что строить — ход не завершается сам.
+        $e = self::newGame();
+        $st = $e->state();
+        foreach ($e->groupCells(0) as $pos) {
+            $st['props'][$pos] = ['owner' => 0, 'houses' => 0, 'mortgaged' => false];
+        }
+        $st['players'][0]['pos'] = 10;
+        $e = new Engine($st, self::T0 + 1);
+        $e->forceDice(6, 4); // 20 — «Отдых», ничего не происходит
+        $e->apply(101, ['action' => 'roll']);
+        $s = $e->state();
+        self::assertTrue($s['phase'] === 'act' && empty($s['auto_end']), 'можно строить — решает игрок');
+
+        // Пустая клетка без вариантов — автозавершение с короткой паузой.
+        $e = self::newGame();
+        $st = $e->state();
+        $st['players'][0]['pos'] = 10;
+        $e = new Engine($st, self::T0 + 1);
+        $e->forceDice(6, 4);
+        $e->apply(101, ['action' => 'roll']);
+        $s = $e->state();
+        self::assertTrue(!empty($s['auto_end']) && $s['deadline'] === self::T0 + 1 + Engine::AUTO_END_SECONDS, 'пустая клетка — короткая пауза');
     }
 }

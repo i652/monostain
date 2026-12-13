@@ -890,6 +890,44 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-play__aside .ms-streak__word, .ms-play__aside .ms-streak__chest { display: none; }
 @media (max-width: 1000px) { .ms-play__aside .ms-streak__word { display: inline; } }
 
+/* Крестик закрытия — общее правило: закрываемый блок, карточка или окно закрывается
+   крестиком в правом верхнем углу, без отдельной кнопки «Закрыть». */
+.ms-close { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--ms-radius-pill); background: transparent; color: var(--ms-text-3); font: 400 24px/1 var(--ms-font-ui); cursor: pointer; flex: 0 0 auto; }
+.ms-close:hover { background: var(--ms-surface-2); color: var(--ms-text); }
+.ms-close:focus-visible { outline: none; box-shadow: var(--ms-focus); }
+.ms-dialog { position: relative; }
+.ms-dialog > form > .ms-close { position: absolute; top: 10px; right: 10px; }
+.ms-close--on-color { color: var(--ms-on-accent); width: 28px; height: 28px; margin: -4px -6px -4px 8px; opacity: .85; }
+.ms-close--on-color:hover { background: transparent; color: var(--ms-on-accent); opacity: 1; }
+.ms-deed__head { display: flex; align-items: center; justify-content: space-between; }
+.ms-cellhelp { margin: 8px 0 0; color: var(--ms-text-2); }
+
+/* Верхняя строка над полем: постоянная высота, поле не «прыгает» между фазами. */
+.ms-topbar { min-height: 40px; }
+.ms-die.is-empty { border-style: dashed; border-color: var(--ms-line-strong); background: transparent; }
+
+/* Деньги: всплывающее «+40 / −120» у игрока */
+.ms-player__cash { position: relative; transition: color var(--ms-dur) var(--ms-ease); }
+.ms-player__cash.is-up { color: var(--ms-ok-ink); }
+.ms-player__cash.is-down { color: var(--ms-error-ink); }
+.ms-cash-fx { position: absolute; right: 0; bottom: 100%; font: var(--ms-fw-bold) var(--ms-fs-14)/1 var(--ms-font-ui); white-space: nowrap; pointer-events: none; animation: ms-cash-fx 2.2s var(--ms-ease) forwards; }
+.ms-cash-fx--up { color: var(--ms-ok-ink); }
+.ms-cash-fx--down { color: var(--ms-error-ink); }
+@keyframes ms-cash-fx { 0% { transform: translateY(8px); opacity: 0; } 15% { transform: translateY(0); opacity: 1; } 75% { opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
+
+/* Вытянутая карточка «Сюрприза»/«Фонда» в блоке хода */
+.ms-drawn { border: 1.5px solid var(--ms-teal); border-radius: var(--ms-radius-md); background: var(--ms-teal-bg); overflow: hidden; }
+.ms-drawn__head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; padding: 8px 12px; background: var(--ms-teal); color: var(--ms-on-accent); font-weight: var(--ms-fw-bold); }
+.ms-drawn__who { font-weight: var(--ms-fw-medium); font-size: var(--ms-fs-13); opacity: .9; }
+.ms-drawn__text { margin: 10px 12px; font-size: var(--ms-fs-16); font-weight: var(--ms-fw-semibold); line-height: var(--ms-lh); color: var(--ms-text); }
+.ms-drawn__fx { list-style: none; margin: 0 12px 10px; padding: 0; display: grid; gap: 2px; }
+.ms-drawn__fx li { display: flex; justify-content: space-between; gap: 8px; font-size: var(--ms-fs-14); }
+.ms-drawn__fx li.is-up b { color: var(--ms-ok-ink); }
+.ms-drawn__fx li.is-down b { color: var(--ms-error-ink); }
+.ms-drawn__note { margin: 0 12px 10px; font-size: var(--ms-fs-13); }
+.ms-drawn.is-new { animation: ms-drawn-in .5s var(--ms-ease); }
+@keyframes ms-drawn-in { 0% { transform: rotateY(80deg) scale(.9); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ms-cash-fx, .ms-drawn.is-new { animation: none; } .ms-cash-fx { opacity: 1; } }
 /* ---------- Магазин: витрина недели, каталог, коллекция ---------- */
 #ms-shop-app { display: grid; gap: var(--ms-space-10); }
 .ms-shophead { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--ms-space-3); flex-wrap: wrap; margin-bottom: var(--ms-space-3); }

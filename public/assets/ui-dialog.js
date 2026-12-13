@@ -100,10 +100,11 @@
       mode = 'alert';
       msgEl.textContent = String(message ?? '');
       inputEl.hidden = true;
-      okBtn.textContent = T('Закрыть');
+      // Сообщение закрывается крестиком в углу — отдельная кнопка «Закрыть» не нужна.
+      okBtn.hidden = true;
       resolvePromise = resolve;
       show();
-      okBtn.focus();
+      root.querySelector('#ui-dialog-close').focus();
     });
 
   window.uiConfirm = (message) =>
@@ -114,6 +115,7 @@
       const inputEl = root.querySelector('#ui-dialog-input');
       const okBtn = root.querySelector('#ui-dialog-ok');
       mode = 'confirm';
+      okBtn.hidden = false;
       msgEl.textContent = String(message ?? '');
       inputEl.hidden = true;
       okBtn.textContent = T('Подтвердить');
@@ -130,6 +132,7 @@
       const inputEl = root.querySelector('#ui-dialog-input');
       const okBtn = root.querySelector('#ui-dialog-ok');
       mode = 'prompt';
+      okBtn.hidden = false;
       msgEl.textContent = String(message ?? '');
       inputEl.type = inputType === 'url' ? 'url' : 'text';
       inputEl.hidden = false;
