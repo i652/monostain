@@ -1,0 +1,772 @@
+/* Моностейн: игровая комната. Сервер — источник истины; клиент шлёт намерения и рисует состояние. */
+(function () {
+  'use strict';
+
+  var root = document.getElementById('ms-room');
+  if (!root || !window.MSBoard) return;
+  var gameId = root.getAttribute('data-game');
+  var initial = JSON.parse(document.getElementById('ms-initial').textContent || '{}');
+  var B = window.MSBoard;
+  var money = B.money;
+
+  var S = {
+    snap: null,
+    version: -1,
+    chatId: 0,
+    chat: [],
+    tab: 'props',
+    selected: null,
+    offset: 0,
+    busy: false,
+    unreadChat: false,
+    boardKey: null,
+    lastRoll: null,
+    hoverRoute: null,
+    trade: { to: null, give: {}, get: {}, give_cash: 0, get_cash: 0 },
+    pollTimer: null,
+    baseTitle: document.title
+  };
+
+  var $ = function (sel) { return root.querySelector(sel); };
+  var els = {
+    title: $('#ms-title'), dice: $('#ms-dice'), phase: $('#ms-phase'), timer: $('#ms-timer'),
+    players: $('#ms-players'), log: $('#ms-log'), svg: $('#ms-svg'), overlay: $('#ms-overlay'),
+    action: $('#ms-action'), cellinfo: $('#ms-cellinfo'), tabs: $('#ms-tabs'), panel: $('#ms-tabpanel')
+  };
+
+  var board = B.create(els.svg, { onCellClick: onCellClick });
+
+  // ------------------------------------------------------------------ утилиты
+
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function h(html) {
+    var t = document.createElement('template');
+    t.innerHTML = html.trim();
+    return t.content;
+  }
+
+  function toast(msg, isError) {
+    var n = document.createElement('div');
+    n.className = 'ms-toast' + (isError ? ' ms-toast--error' : '');
+    n.textContent = msg;
+    n.setAttribute('role', 'status');
+    document.body.appendChild(n);
+    setTimeout(function () { n.remove(); }, isError ? 4200 : 2400);
+  }
+
+  function api(method, url, body) {
+    var opts = { method: method, credentials: 'same-origin', headers: { 'Accept': 'application/json' } };
+    if (body !== undefined) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(body);
+    }
+    return fetch(url, opts).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (!r.ok) throw new Error(data.error || ('Ошибка ' + r.status));
+        return data;
+      });
+    });
+  }
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  function st() { return S.snap && S.snap.state; }
+  function nowSec() { return Date.now() / 1000 + S.offset; }
+  function cellOf(pos) { return st().board.cells[pos]; }
+  function playerColor(p) { return B.TOKEN_COLORS[p.color % 8]; }
+  function propsOf(state, pi) {
+    return B.entries(state.props).filter(function (e) { return e[1].owner === pi; }).map(function (e) { return e[0]; });
+  }
+  function groupCells(state, g) {
+    return B.entries(state.board.cells).filter(function (e) { return e[1].type === 'property' && e[1].group === g; }).map(function (e) { return e[0]; });
+  }
+  function ownsGroup(state, pi, g) {
+    var cells = groupCells(state, g);
+    return cells.length > 0 && cells.every(function (pos) { return state.props[pos] && state.props[pos].owner === pi; });
+  }
+  function can(action) { return st() && (st().actions || []).indexOf(action) >= 0; }
+  function isMyTurn() { var s = st(); return s && s.me >= 0 && s.turn === s.me && s.phase !== 'finished'; }
+  function unmortgageCost(price) { return Math.ceil(Math.floor(price / 2) * 1.1); }
+
+  var PHASE = {
+    roll: 'бросок', branch: 'развилка', moving: 'движение', buy: 'покупка', auction: 'аукцион',
+    debt: 'долг', paying: 'оплата', act: 'действия', finished: 'партия окончена'
+  };
+  var DIR = { left: '↰', straight: '↑', right: '↱' };
+  var DIR_TEXT = { left: 'налево', straight: 'прямо', right: 'направо' };
+  var DIE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+
+  // ------------------------------------------------------------------ сеть
+
+  function applySnapshot(snap) {
+    var prevStatus = S.snap ? S.snap.status : null;
+    S.snap = snap;
+    S.version = snap.version;
+    if (snap.state && typeof snap.state.now === 'number') {
+      S.offset = snap.state.now - Date.now() / 1000;
+    }
+    if (prevStatus === 'waiting' && snap.status === 'active') {
+      toast('Партия началась!');
+    }
+    render();
+  }
+
+  function poll() {
+    clearTimeout(S.pollTimer);
+    api('GET', '/api/v1/game/' + gameId + '/state?v=' + S.version + '&chat=' + S.chatId)
+      .then(function (data) {
+        if (data.chat && data.chat.length) addChat(data.chat);
+        if (data.changed) {
+          var snap = Object.assign({}, data);
+          delete snap.changed; delete snap.chat;
+          applySnapshot(snap);
+        }
+        schedule();
+      })
+      .catch(function () { schedule(4000); });
+  }
+
+  function schedule(ms) {
+    var status = S.snap ? S.snap.status : 'waiting';
+    var delay = ms || (status === 'active' ? 1000 : status === 'waiting' ? 2000 : 6000);
+    if (document.hidden) delay = Math.max(delay, 5000);
+    S.pollTimer = setTimeout(poll, delay);
+  }
+
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+
+  function send(action, extra) {
+    if (S.busy) return Promise.resolve();
+    S.busy = true;
+    setBusy(true);
+    var body = Object.assign({ action: action, client_msg_id: uid() }, extra || {});
+    return api('POST', '/api/v1/game/' + gameId + '/commands', body)
+      .then(function (snap) { applySnapshot(snap); })
+      .catch(function (e) { toast(e.message, true); })
+      .then(function () { S.busy = false; setBusy(false); });
+  }
+
+  function setBusy(on) {
+    root.querySelectorAll('[data-cmd]').forEach(function (b) { b.disabled = on; });
+  }
+
+  // ------------------------------------------------------------------ рендер
+
+  function render() {
+    var snap = S.snap;
+    if (!snap) return;
+    if (snap.status === 'waiting' || !snap.state) {
+      renderWaiting();
+      return;
+    }
+    var s = snap.state;
+    var key = gameId + ':' + Object.keys(s.board.cells).length;
+    if (S.boardKey !== key) {
+      board.setBoard(s.board);
+      S.boardKey = key;
+    }
+    board.update(s);
+    renderTop(s);
+    renderPlayers(s);
+    renderLog(s);
+    renderAction(s);
+    renderCellInfo();
+    renderTab();
+    renderHighlights();
+    els.overlay.classList.add('hidden');
+    var myTurn = isMyTurn() || (s.phase === 'auction' && can('bid')) || (s.phase === 'debt' && can('pay_debt')) || (s.phase === 'debt' && can('bankrupt'));
+    document.title = (myTurn ? '● Ваш ход — ' : '') + S.baseTitle;
+  }
+
+  function renderTop(s) {
+    els.title.textContent = 'Раунд ' + s.round;
+    var d = s.dice || [0, 0];
+    var rollKey = s.roll_no + ':' + d.join(',');
+    var animate = S.lastRoll !== null && S.lastRoll !== rollKey;
+    S.lastRoll = rollKey;
+    els.dice.innerHTML = s.dice ? d.map(function (v) { return '<span class="ms-die' + (animate ? ' is-roll' : '') + '" title="' + v + '">' + v + '</span>'; }).join('') : '';
+    var turnP = s.players[s.turn];
+    els.phase.innerHTML = s.phase === 'finished'
+      ? '<span class="ms-pill ms-pill--amber">Партия окончена</span>'
+      : '<span class="ms-pill ms-pill--indigo">' + esc(turnP.name) + ' · ' + esc(PHASE[s.phase] || s.phase) + '</span>' +
+        (s.ends_at ? ' <span class="ms-pill">до конца ' + Math.max(0, Math.ceil((s.ends_at - nowSec()) / 60)) + ' мин</span>' : '');
+  }
+
+  function tickTimer() {
+    var s = st();
+    if (!s || s.phase === 'finished' || !s.deadline) {
+      els.timer.textContent = '';
+      return;
+    }
+    var left = Math.max(0, Math.round(s.deadline - nowSec()));
+    els.timer.textContent = '⏱ ' + left + ' с';
+    els.timer.classList.toggle('is-low', left <= 10);
+  }
+  setInterval(tickTimer, 500);
+
+  function renderPlayers(s) {
+    var html = s.players.map(function (p, i) {
+      var meta = [];
+      if (p.bot) meta.push('<span class="ms-pill">бот</span>');
+      if (p.jail > 0) meta.push('<span class="ms-pill ms-pill--red">в тюрьме</span>');
+      if (p.jail_cards > 0) meta.push('<span class="ms-pill">карта выхода ×' + p.jail_cards + '</span>');
+      if (p.afk > 0 && !p.out) meta.push('<span class="ms-pill ms-pill--red">пропуск ' + p.afk + '/3</span>');
+      if (s.winner === i) meta.push('<span class="ms-pill ms-pill--amber">победитель</span>');
+      meta.push('<span>капитал ' + money(p.worth) + '</span>');
+      meta.push('<span>' + propsOf(s, i).length + ' влад.</span>');
+      return '<div class="ms-player' + (s.turn === i && s.phase !== 'finished' ? ' is-turn' : '') + (p.out ? ' is-out' : '') + (s.me === i ? ' is-me' : '') + '">' +
+        '<span class="ms-player__dot" style="background:' + playerColor(p) + '"></span>' +
+        '<span class="ms-player__name">' + esc(p.name) + '</span>' +
+        '<span class="ms-player__cash">' + money(p.cash) + '</span>' +
+        '<span class="ms-player__meta">' + meta.join(' ') + '</span></div>';
+    }).join('');
+    els.players.innerHTML = html;
+  }
+
+  function renderLog(s) {
+    els.log.innerHTML = (s.log || []).slice().reverse().map(function (l) {
+      return '<div class="ms-log__item ms-log__item--' + esc(l.k) + '">' + esc(l.m) + '</div>';
+    }).join('');
+  }
+
+  function deedHtml(pos) {
+    var s = st();
+    var c = cellOf(pos);
+    var pr = s.props[pos];
+    var color = c.type === 'property' ? B.GROUP_COLORS[(c.group || 0) % B.GROUP_COLORS.length] : '#159A9C';
+    var rows = '';
+    if (c.type === 'property') {
+      var labels = ['Без домов', '1 дом', '2 дома', '3 дома', '4 дома', 'Отель'];
+      rows = c.rent.map(function (r, i) {
+        return '<tr' + (pr && pr.houses === i ? ' class="is-now"' : '') + '><td>' + labels[i] + '</td><td>' + money(r) + '</td></tr>';
+      }).join('');
+      rows += '<tr><td>Дом / отель</td><td>' + money(c.house) + '</td></tr>';
+      if (s.rules.double_rent) rows += '<tr><td colspan="2" class="muted small">Вся группа без домов — рента ×2</td></tr>';
+    } else if (c.type === 'railroad') {
+      rows = c.rent.map(function (r, i) { return '<tr><td>' + (i + 1) + ' вокзал' + (i ? 'а' : '') + '</td><td>' + money(r) + '</td></tr>'; }).join('');
+    } else if (c.type === 'utility') {
+      rows = '<tr><td>Одна компания</td><td>кубики × ' + c.rent[0] + '</td></tr><tr><td>Обе</td><td>кубики × ' + c.rent[1] + '</td></tr>';
+    } else if (c.type === 'tax') {
+      rows = '<tr><td>Налог</td><td>' + money(c.tax) + '</td></tr>';
+    }
+    if (c.price > 0) {
+      rows += '<tr><td>Залог</td><td>' + money(Math.floor(c.price / 2)) + '</td></tr>';
+    }
+    var owner = pr ? s.players[pr.owner] : null;
+    return '<div class="ms-deed"><div class="ms-deed__head" style="background:' + color + '">' + esc(c.name) +
+      (c.price ? ' · ' + money(c.price) : '') + '</div><div class="ms-deed__body">' +
+      '<div class="small muted">' + esc(B.TYPE_LABEL[c.type] || c.type) + (owner ? ' · владелец: <b>' + esc(owner.name) + '</b>' : (c.price ? ' · свободна' : '')) +
+      (pr && pr.mortgaged ? ' · <span class="ms-pill ms-pill--red">заложена</span>' : '') + '</div>' +
+      (rows ? '<table>' + rows + '</table>' : '') + '</div></div>';
+  }
+
+  function btn(label, action, extra, cls) {
+    return '<button type="button" class="ms-btn ' + (cls || '') + '" data-cmd="' + action + '"' +
+      (extra ? " data-extra='" + esc(JSON.stringify(extra)) + "'" : '') + '>' + label + '</button>';
+  }
+
+  function renderAction(s) {
+    var me = s.me;
+    var p = me >= 0 ? s.players[me] : null;
+    var turnP = s.players[s.turn];
+    var out = '';
+    if (s.phase === 'finished') {
+      var w = s.winner !== null && s.winner !== undefined ? s.players[s.winner] : null;
+      out = '<div class="ms-action__title">' + (w ? 'Победил ' + esc(w.name) : 'Партия окончена') + '</div>' +
+        '<p class="muted small">Зерно кубиков раскрыто — можно проверить, что все броски были честными (вкладка «Правила»).</p>' +
+        '<div class="ms-action__row"><a class="ms-btn ms-btn--primary" href="/game/new">Новая партия</a><a class="ms-btn" href="/game">Мои игры</a></div>';
+    } else if (!p) {
+      out = '<div class="ms-action__title">Вы зритель</div><p class="muted">Ходит ' + esc(turnP.name) + '.</p>';
+    } else if (p.out) {
+      out = '<div class="ms-action__title">Вы выбыли</div><p class="muted">Можно досмотреть партию.</p>';
+    } else if (s.phase === 'auction') {
+      var a = s.pending;
+      var bidder = a.bidder !== null && a.bidder !== undefined ? s.players[a.bidder].name : 'нет';
+      var min = Math.max(10, a.bid + 10);
+      out = '<div class="ms-action__title">Аукцион</div>' + deedHtml(a.pos) +
+        '<div>Ставка: <b>' + money(a.bid) + '</b> · лидирует: <b>' + esc(bidder) + '</b></div>';
+      if (can('bid')) {
+        out += '<div class="ms-action__row">' +
+          [min, a.bid + 50, a.bid + 100].filter(function (v, i, arr) { return v >= min && v <= p.cash && arr.indexOf(v) === i; })
+            .map(function (v) { return btn('+ ' + money(v - a.bid) + ' → ' + money(v), 'bid', { amount: v }, 'ms-btn--sm'); }).join('') + '</div>' +
+          '<div class="ms-action__row"><input type="number" id="ms-bid" min="' + min + '" max="' + p.cash + '" value="' + Math.min(min, p.cash) + '">' +
+          '<button type="button" class="ms-btn ms-btn--primary" data-cmd="bid-custom">Ставка</button></div>';
+        if (can('pass')) out += btn('Пас', 'pass', null, 'ms-btn--big');
+      } else {
+        out += '<p class="muted small">Вы не участвуете в этом аукционе.</p>';
+      }
+    } else if (s.phase === 'debt') {
+      var d = s.pending;
+      var debtor = s.players[d.debtor];
+      if (d.debtor === me) {
+        out = '<div class="ms-action__title">Нужно заплатить ' + money(d.amount) + '</div>' +
+          '<p class="small">' + esc(d.reason) + '. На руках ' + money(p.cash) + '. Продайте дома или заложите имущество во вкладке «Имущество».</p>' +
+          (can('pay_debt') ? btn('Заплатить ' + money(d.amount), 'pay_debt', null, 'ms-btn--amber ms-btn--big') : '') +
+          btn('Объявить банкротство', 'bankrupt', null, 'ms-btn--danger');
+      } else {
+        out = '<div class="ms-action__title">' + esc(debtor.name) + ' ищет деньги</div><p class="muted small">Долг ' + money(d.amount) + ' (' + esc(d.reason) + ').</p>';
+      }
+    } else if (s.turn === me) {
+      if (s.phase === 'roll') {
+        out = '<div class="ms-action__title">' + (p.jail > 0 ? 'Вы в тюрьме' : 'Ваш ход') + '</div>' +
+          (p.jail > 0 ? '<p class="small">Выбросьте дубль, заплатите залог или используйте карту. Попытка ' + p.jail + ' из 3.</p>' : '') +
+          btn(p.jail > 0 ? 'Бросить на дубль' : 'Бросить кубики', 'roll', null, 'ms-btn--amber ms-btn--big') +
+          '<div class="ms-action__row">' +
+          (can('pay_bail') ? btn('Залог 50', 'pay_bail') : '') +
+          (can('use_jail_card') ? btn('Карта выхода', 'use_jail_card') : '') + '</div>' +
+          (buildable(s, me).length ? '<p class="muted small">До броска можно строить — вкладка «Имущество».</p>' : '');
+      } else if (s.phase === 'branch') {
+        var steps = s.pending.steps;
+        out = '<div class="ms-action__title">Развилка: куда идём?</div>' +
+          '<p class="small muted">Осталось шагов: ' + steps + '. Без выбора — по первому маршруту.</p><div class="ms-routes">' +
+          (s.pending.options || []).map(function (o, i) {
+            var land = cellOf(o.land);
+            var pr = s.props[o.land];
+            var info = land.price ? (pr ? (pr.owner === me ? 'ваша' : 'владелец ' + esc(s.players[pr.owner].name)) : 'свободна, ' + money(land.price))
+              : (land.type === 'tax' ? 'налог ' + money(land.tax) : esc(B.TYPE_LABEL[land.type] || ''));
+            return '<button type="button" class="ms-route' + (i === 0 ? ' is-default' : '') + '" data-cmd="choose_path" data-extra=\'{"to":' + o.to + '}\' data-route="' + i + '">' +
+              '<span class="ms-route__dir">' + (DIR[o.dir] || '↑') + '</span><span><span class="small muted">' + (DIR_TEXT[o.dir] || '') + ' · через «' + esc(cellOf(o.to).name) + '»</span><br>' +
+              '<span class="ms-route__land">→ ' + esc(land.name) + '</span> <span class="small muted">' + info + '</span></span></button>';
+          }).join('') + '</div>';
+      } else if (s.phase === 'buy') {
+        var c = cellOf(s.pending.pos);
+        out = '<div class="ms-action__title">Купить?</div>' + deedHtml(s.pending.pos) +
+          '<div class="ms-action__row">' +
+          (can('buy') ? btn('Купить за ' + money(c.price), 'buy', null, 'ms-btn--primary') : '<span class="ms-error">Не хватает денег</span>') +
+          btn(s.rules.auction ? 'На аукцион' : 'Отказаться', 'decline') + '</div>';
+      } else if (s.phase === 'act') {
+        var again = s.pending && s.pending.double && p.jail === 0;
+        out = '<div class="ms-action__title">' + (again ? 'Дубль! Ещё бросок' : 'Действия') + '</div>' +
+          '<p class="muted small">Стройте, закладывайте, предлагайте сделки. Потом завершите ход.</p>' +
+          btn(again ? 'Бросить ещё раз' : 'Завершить ход', 'end_turn', null, (again ? 'ms-btn--amber' : 'ms-btn--primary') + ' ms-btn--big');
+      } else {
+        out = '<div class="ms-action__title">Ход…</div>';
+      }
+    } else {
+      out = '<div class="ms-action__title">Ходит ' + esc(turnP.name) + '</div><p class="muted small">' +
+        (s.phase === 'branch' ? 'Выбирает путь на развилке.' : s.phase === 'buy' ? 'Решает, покупать ли «' + esc(cellOf(s.pending.pos).name) + '».' : 'Ждём хода.') + '</p>';
+    }
+    els.action.innerHTML = out;
+    var routes = els.action.querySelectorAll('[data-route]');
+    routes.forEach(function (r) {
+      r.addEventListener('mouseenter', function () { S.hoverRoute = Number(r.getAttribute('data-route')); renderHighlights(); });
+      r.addEventListener('mouseleave', function () { S.hoverRoute = null; renderHighlights(); });
+    });
+  }
+
+  function buildable(s, me) {
+    return propsOf(s, me).filter(function (pos) {
+      var c = cellOf(pos);
+      var pr = s.props[pos];
+      return c.type === 'property' && !pr.mortgaged && pr.houses < 5 && ownsGroup(s, me, c.group);
+    });
+  }
+
+  /** Подсветка маршрутов развилки с номерами шагов. */
+  function routePath(s, opt) {
+    var path = [opt.to];
+    var pos = opt.to;
+    for (var i = 1; i < s.pending.steps; i++) {
+      var outs = s.board.links[pos] || [];
+      pos = outs[0];
+      if (pos === undefined) break;
+      path.push(pos);
+    }
+    return path;
+  }
+
+  function renderHighlights() {
+    var s = st();
+    if (!s) return;
+    var list = [];
+    if (s.phase === 'branch' && s.pending && s.pending.options) {
+      s.pending.options.forEach(function (o, i) {
+        if (S.hoverRoute !== null && S.hoverRoute !== i) return;
+        var path = routePath(s, o);
+        path.forEach(function (pos, k) {
+          list.push({ pos: pos, label: k + 1, cls: k === path.length - 1 ? 'is-target' : (i === 0 ? 'is-hl' : 'is-hl-alt') });
+        });
+      });
+    } else if ((s.phase === 'buy' || s.phase === 'auction') && s.pending) {
+      list.push({ pos: s.pending.pos, cls: 'is-target' });
+    }
+    if (S.selected !== null) list.push({ pos: S.selected, cls: 'is-selected' });
+    board.highlight(list);
+  }
+
+  function onCellClick(pos) {
+    var s = st();
+    if (!s) return;
+    if (s.phase === 'branch' && s.turn === s.me && s.pending && s.pending.options) {
+      var opt = s.pending.options.filter(function (o) { return o.to === pos || routePath(s, o).indexOf(pos) >= 0; });
+      if (opt.length === 1) {
+        send('choose_path', { to: opt[0].to });
+        return;
+      }
+    }
+    S.selected = S.selected === pos ? null : pos;
+    renderCellInfo();
+    renderHighlights();
+  }
+
+  function propButtons(s, pos) {
+    var me = s.me;
+    var pr = s.props[pos];
+    if (!pr || pr.owner !== me || s.players[me].out || s.phase === 'finished') return '';
+    var c = cellOf(pos);
+    var b = [];
+    if (c.type === 'property' && !pr.mortgaged && pr.houses < 5 && ownsGroup(s, me, c.group) && s.turn === me && (s.phase === 'roll' || s.phase === 'act')) {
+      b.push(btn((pr.houses === 4 ? 'Отель' : 'Дом') + ' −' + money(c.house), 'build', { pos: pos }, 'ms-btn--sm'));
+    }
+    if (pr.houses > 0) b.push(btn('Продать дом +' + money(Math.floor(c.house / 2)), 'sell_house', { pos: pos }, 'ms-btn--sm'));
+    if (!pr.mortgaged && pr.houses === 0) b.push(btn('Заложить +' + money(Math.floor(c.price / 2)), 'mortgage', { pos: pos }, 'ms-btn--sm'));
+    if (pr.mortgaged) b.push(btn('Выкупить −' + money(unmortgageCost(c.price)), 'unmortgage', { pos: pos }, 'ms-btn--sm'));
+    return b.join('');
+  }
+
+  function renderCellInfo() {
+    var s = st();
+    if (!s || S.selected === null || !s.board.cells[S.selected]) {
+      els.cellinfo.innerHTML = '';
+      els.cellinfo.classList.add('hidden');
+      return;
+    }
+    var pos = S.selected;
+    var pr = s.props[pos];
+    var html = deedHtml(pos) + '<div class="ms-action__row" style="margin-top:8px">' + propButtons(s, pos);
+    if (pr && s.me >= 0 && pr.owner !== s.me && !s.players[s.me].out && s.phase !== 'finished') {
+      html += '<button type="button" class="ms-btn ms-btn--sm" data-trade-for="' + pos + '">Предложить обмен</button>';
+    }
+    html += '<button type="button" class="ms-btn ms-btn--sm ms-btn--ghost" data-close-cell>Закрыть</button></div>';
+    els.cellinfo.innerHTML = html;
+    els.cellinfo.classList.remove('hidden');
+  }
+
+  // ------------------------------------------------------------------ вкладки
+
+  function renderTabs() {
+    els.tabs.querySelectorAll('button').forEach(function (b) {
+      var t = b.getAttribute('data-tab');
+      b.classList.toggle('is-active', t === S.tab);
+      var dot = b.querySelector('.ms-dot');
+      var need = (t === 'chat' && S.unreadChat && S.tab !== 'chat') || (t === 'trades' && hasIncomingTrade());
+      if (need && !dot) b.appendChild(h('<span class="ms-dot"></span>'));
+      if (!need && dot) dot.remove();
+    });
+  }
+
+  function hasIncomingTrade() {
+    var s = st();
+    if (!s) return false;
+    return B.entries(s.trades).some(function (e) { return e[1].status === 'open' && e[1].to === s.me; });
+  }
+
+  function renderTab() {
+    renderTabs();
+    var s = st();
+    if (S.tab === 'chat') { renderChat(); return; }
+    if (!s) {
+      els.panel.innerHTML = '<p class="muted">Вкладка станет доступна после старта партии.</p>';
+      return;
+    }
+    if (S.tab === 'props') renderProps(s);
+    else if (S.tab === 'trades') renderTrades(s);
+    else if (S.tab === 'rules') renderRules(s);
+  }
+
+  function renderProps(s) {
+    if (s.me < 0) { els.panel.innerHTML = '<p class="muted">Вы не участвуете в партии.</p>'; return; }
+    var mine = propsOf(s, s.me).sort(function (a, b) {
+      var ca = cellOf(a); var cb = cellOf(b);
+      return ((ca.group === null ? 99 : ca.group) - (cb.group === null ? 99 : cb.group)) || (a - b);
+    });
+    if (!mine.length) {
+      els.panel.innerHTML = '<p class="muted">Пока ничего нет. Покупайте улицы, вокзалы и компании — соберите цветовую группу, чтобы строить дома.</p>';
+      return;
+    }
+    els.panel.innerHTML = mine.map(function (pos) {
+      var c = cellOf(pos);
+      var pr = s.props[pos];
+      var color = c.type === 'property' ? B.GROUP_COLORS[(c.group || 0) % B.GROUP_COLORS.length] : '#159A9C';
+      var tag = pr.mortgaged ? ' <span class="ms-pill ms-pill--red">залог</span>' : (pr.houses === 5 ? ' <span class="ms-pill">отель</span>' : (pr.houses ? ' <span class="ms-pill">домов: ' + pr.houses + '</span>' : ''));
+      return '<div class="ms-prop"><span class="ms-prop__bar" style="background:' + color + '"></span>' +
+        '<span><span class="ms-prop__name">' + esc(c.name) + '</span>' + tag + '</span>' +
+        '<span class="ms-prop__acts">' + propButtons(s, pos) + '</span></div>';
+    }).join('');
+  }
+
+  function tradeDesc(s, t) {
+    var names = function (list) { return list.map(function (p) { return '«' + esc(cellOf(p).name) + '»'; }); };
+    var give = names(t.give);
+    if (t.give_cash) give.push(money(t.give_cash));
+    var get = names(t.get);
+    if (t.get_cash) get.push(money(t.get_cash));
+    return '<b>' + esc(s.players[t.from].name) + '</b> отдаёт ' + (give.join(', ') || 'ничего') +
+      ' и получает от <b>' + esc(s.players[t.to].name) + '</b> ' + (get.join(', ') || 'ничего');
+  }
+
+  function renderTrades(s) {
+    var me = s.me;
+    var STATUS = { open: 'ожидает', accepted: 'принята', declined: 'отклонена', cancelled: 'отменена', failed: 'не состоялась' };
+    var list = B.entries(s.trades).reverse().map(function (e) {
+      var id = e[0]; var t = e[1];
+      var acts = '';
+      if (t.status === 'open' && t.to === me) acts = btn('Принять', 'trade_accept', { id: id }, 'ms-btn--sm ms-btn--primary') + btn('Отклонить', 'trade_decline', { id: id }, 'ms-btn--sm');
+      if (t.status === 'open' && t.from === me) acts = btn('Отозвать', 'trade_cancel', { id: id }, 'ms-btn--sm');
+      return '<div class="ms-trade"><div>' + tradeDesc(s, t) + '</div><div class="ms-action__row"><span class="ms-pill">' + (STATUS[t.status] || esc(t.status)) + '</span>' + acts + '</div></div>';
+    }).join('');
+    var form = '';
+    if (me >= 0 && !s.players[me].out && s.phase !== 'finished') {
+      var partners = s.players.map(function (p, i) { return [p, i]; }).filter(function (x) { return x[1] !== me && !x[0].out; });
+      if (S.trade.to === null || !partners.some(function (x) { return x[1] === S.trade.to; })) {
+        S.trade.to = partners.length ? partners[0][1] : null;
+      }
+      var tradeable = function (pi) {
+        return propsOf(s, pi).filter(function (pos) {
+          var c = cellOf(pos);
+          if (c.type !== 'property') return true;
+          return groupCells(s, c.group).every(function (g) { return !s.props[g] || s.props[g].houses === 0; });
+        });
+      };
+      var checks = function (list, side) {
+        if (!list.length) return '<span class="muted small">нечего предложить</span>';
+        return list.map(function (pos) {
+          return '<label class="ms-check small"><input type="checkbox" data-trade-side="' + side + '" value="' + pos + '"' + (S.trade[side][pos] ? ' checked' : '') + '> ' + esc(cellOf(pos).name) + '</label>';
+        }).join('');
+      };
+      if (S.trade.to !== null) {
+        form = '<div class="ms-trade"><b>Новая сделка</b>' +
+          '<label class="ms-field">С кем<select id="ms-trade-to">' + partners.map(function (x) {
+            return '<option value="' + x[1] + '"' + (x[1] === S.trade.to ? ' selected' : '') + '>' + esc(x[0].name) + (x[0].bot ? ' (бот)' : '') + '</option>';
+          }).join('') + '</select></label>' +
+          '<div class="ms-trade__cols"><div><div class="small muted">Отдаю</div><div class="ms-trade__list">' + checks(tradeable(me), 'give') + '</div>' +
+          '<label class="ms-field">Деньги<input type="number" min="0" id="ms-trade-gc" value="' + (S.trade.give_cash || 0) + '"></label></div>' +
+          '<div><div class="small muted">Получаю</div><div class="ms-trade__list">' + checks(tradeable(S.trade.to), 'get') + '</div>' +
+          '<label class="ms-field">Деньги<input type="number" min="0" id="ms-trade-tc" value="' + (S.trade.get_cash || 0) + '"></label></div></div>' +
+          '<button type="button" class="ms-btn ms-btn--primary" data-cmd="trade-send">Предложить</button>' +
+          '<span class="muted small">Сделка проходит только после согласия второй стороны. Боты оценивают выгоду сами.</span></div>';
+      }
+    }
+    els.panel.innerHTML = form + (list || '<p class="muted small">Сделок пока не было.</p>');
+  }
+
+  function renderRules(s) {
+    var r = s.rules;
+    els.panel.innerHTML = '<div class="ms-card small">' +
+      '<div>Стартовый капитал: <b>' + money(r.start_cash) + '</b></div>' +
+      '<div>За проход «Старта»: <b>' + money(r.salary) + '</b></div>' +
+      '<div>Время на ход: <b>' + r.turn_seconds + ' с</b>, на развилку: <b>' + r.branch_seconds + ' с</b></div>' +
+      '<div>Длительность: <b>' + (r.duration_minutes ? r.duration_minutes + ' мин, потом победа по капиталу' : 'до последнего игрока') + '</b></div>' +
+      '<div>Аукцион при отказе: <b>' + (r.auction ? 'да' : 'нет') + '</b> · Двойная рента за группу: <b>' + (r.double_rent ? 'да' : 'нет') + '</b></div>' +
+      '<div>Три пропуска хода подряд — выбывание.</div></div>' +
+      '<div class="ms-card small"><b>Честные кубики</b><p>До первого броска сервер опубликовал отпечаток секретного зерна. Все броски выводятся из этого зерна. После партии зерно раскрывается: SHA-256 от зерна должен совпасть с отпечатком.</p>' +
+      '<div class="muted">Отпечаток:</div><div class="mono">' + esc(s.seed_hash) + '</div>' +
+      (s.seed ? '<div class="muted" style="margin-top:6px">Зерно (раскрыто):</div><div class="mono">' + esc(s.seed) + '</div><div id="ms-verify" class="small"></div>' : '') + '</div>' +
+      '<div class="ms-card small"><b>Развилки</b><p>Клетка со значком ⑂ — перекрёсток. Когда фишка проходит через него, вы выбираете путь: интерфейс заранее показывает номера шагов и клетку, где вы остановитесь. Если не выбрать — фишка пойдёт по первому маршруту.</p></div>';
+    if (s.seed && window.crypto && crypto.subtle) {
+      crypto.subtle.digest('SHA-256', new TextEncoder().encode(s.seed)).then(function (buf) {
+        var hex = Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+        var v = document.getElementById('ms-verify');
+        if (v) v.innerHTML = hex === s.seed_hash ? '<span class="ms-ok">✓ Отпечаток совпадает</span>' : '<span class="ms-error">Отпечаток не совпал</span>';
+      });
+    }
+  }
+
+  // ------------------------------------------------------------------ чат
+
+  function addChat(list) {
+    list.forEach(function (m) {
+      if (m.id > S.chatId) S.chatId = m.id;
+      S.chat.push(m);
+    });
+    if (S.chat.length > 200) S.chat = S.chat.slice(-200);
+    if (S.tab !== 'chat') S.unreadChat = true;
+    if (S.tab === 'chat') renderChat(); else renderTabs();
+  }
+
+  function renderChat() {
+    var box = els.panel.querySelector('.ms-chat');
+    if (!box) {
+      els.panel.innerHTML = '<div class="ms-chat" aria-live="polite"></div>' +
+        '<form class="ms-chat__form" id="ms-chat-form"><input type="text" maxlength="300" placeholder="Сообщение…" id="ms-chat-input" autocomplete="off">' +
+        '<button class="ms-btn ms-btn--primary" type="submit">→</button></form>';
+      box = els.panel.querySelector('.ms-chat');
+    }
+    var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
+    box.innerHTML = S.chat.length ? S.chat.map(function (m) {
+      return '<div class="ms-chat__msg' + (m.to ? ' ms-chat__msg--private' : '') + '"><b>' + esc(m.author || 'Игрок') + ':</b> ' + esc(m.text) + '</div>';
+    }).join('') : '<p class="muted small">Сообщений пока нет. Мат фильтруется автоматически.</p>';
+    if (atBottom || !box.dataset.init) { box.scrollTop = box.scrollHeight; box.dataset.init = '1'; }
+    S.unreadChat = false;
+    renderTabs();
+  }
+
+  // ------------------------------------------------------------------ ожидание игроков
+
+  function renderWaiting() {
+    var snap = S.snap;
+    var l = Object.assign({}, snap.lobby || {});
+    l.bots = Math.max(0, Math.min(l.bots || 0, l.max_players - (l.players || []).length));
+    if (l.board && S.boardKey !== 'lobby') {
+      board.setBoard(l.board);
+      S.boardKey = 'lobby';
+    }
+    els.title.textContent = 'Ожидание игроков';
+    els.dice.innerHTML = '';
+    els.phase.innerHTML = '<span class="ms-pill">игроков ' + (l.players || []).length + ' · ботов ' + l.bots + ' · мест ' + l.max_players + '</span>';
+    var seats = [];
+    (l.players || []).forEach(function (p) {
+      seats.push('<div class="ms-player' + (p.id === snap.self_player_id ? ' is-me' : '') + '"><span class="ms-player__dot" style="background:#3B3FD8"></span><span class="ms-player__name">' + esc(p.name) + '</span><span></span></div>');
+    });
+    for (var i = 0; i < l.bots; i++) {
+      seats.push('<div class="ms-player"><span class="ms-player__dot" style="background:#A7AAF0"></span><span class="ms-player__name">Бот</span><span class="ms-pill">бот</span></div>');
+    }
+    for (var j = (l.players || []).length + l.bots; j < l.max_players; j++) {
+      seats.push('<div class="ms-player"><span class="ms-player__dot" style="background:#DDE1E7"></span><span class="ms-player__name muted">свободное место</span><span></span></div>');
+    }
+    els.players.innerHTML = seats.join('');
+    var r = l.rules || {};
+    els.log.innerHTML = '<div class="ms-log__item">Ход: ' + (r.turn_seconds || 60) + ' с · Старт: ' + money(r.start_cash || 1500) +
+      ' · ' + (r.duration_minutes ? 'лимит ' + r.duration_minutes + ' мин' : 'без лимита времени') + '</div>' +
+      '<div class="ms-log__item">Свободные места при старте займут боты.</div>';
+    var act = '<div class="ms-action__title">Комната ожидания</div>';
+    if (snap.self_player_id) {
+      act += '<div class="ms-invite"><input type="text" readonly id="ms-invite-url" placeholder="Ссылка-приглашение">' +
+        '<button type="button" class="ms-btn" data-act="invite">Ссылка</button></div>';
+      if (snap.is_creator) act += '<button type="button" class="ms-btn ms-btn--amber ms-btn--big" data-act="start">Начать партию</button>';
+      else act += '<p class="muted small">Ждём, когда создатель начнёт партию.</p>';
+      act += '<button type="button" class="ms-btn ms-btn--danger" data-act="leave">Покинуть стол</button>';
+    } else {
+      act += '<button type="button" class="ms-btn ms-btn--primary ms-btn--big" data-act="join">Сесть за стол</button>';
+    }
+    els.action.innerHTML = act;
+    els.overlay.classList.remove('hidden');
+    els.overlay.innerHTML = '<div class="ms-overlay__box"><h2>Скоро начнём</h2><p class="muted">Поле: ' + esc(root.getAttribute('data-board') || '') +
+      '. Отправьте друзьям ссылку-приглашение или начните с ботами.</p></div>';
+    els.cellinfo.classList.add('hidden');
+    renderTab();
+  }
+
+  function lobbyAction(act) {
+    var base = '/api/v1/game/' + gameId + '/';
+    if (act === 'invite') {
+      api('POST', base + 'invites', {}).then(function (inv) {
+        var input = document.getElementById('ms-invite-url');
+        input.value = inv.url;
+        input.select();
+        if (navigator.clipboard) navigator.clipboard.writeText(inv.url).then(function () { toast('Ссылка скопирована'); }, function () {});
+      }).catch(function (e) { toast(e.message, true); });
+    } else if (act === 'start') {
+      api('POST', base + 'start', {}).then(poll).catch(function (e) { toast(e.message, true); });
+    } else if (act === 'leave') {
+      api('POST', base + 'leave', {}).then(function () { location.href = '/game/new'; }).catch(function (e) { toast(e.message, true); });
+    } else if (act === 'join') {
+      api('POST', base + 'join', {}).then(function () { location.reload(); }).catch(function (e) { toast(e.message, true); });
+    }
+  }
+
+  // ------------------------------------------------------------------ события
+
+  root.addEventListener('click', function (ev) {
+    var t = ev.target.closest('[data-cmd],[data-act],[data-tab],[data-close-cell],[data-trade-for]');
+    if (!t || !root.contains(t)) return;
+    if (t.hasAttribute('data-tab')) {
+      S.tab = t.getAttribute('data-tab');
+      if (S.tab === 'chat') els.panel.innerHTML = '';
+      renderTab();
+      return;
+    }
+    if (t.hasAttribute('data-act')) { lobbyAction(t.getAttribute('data-act')); return; }
+    if (t.hasAttribute('data-close-cell')) { S.selected = null; renderCellInfo(); renderHighlights(); return; }
+    if (t.hasAttribute('data-trade-for')) {
+      var pos = Number(t.getAttribute('data-trade-for'));
+      var s = st();
+      S.trade = { to: s.props[pos].owner, give: {}, get: {}, give_cash: 0, get_cash: 0 };
+      S.trade.get[pos] = true;
+      S.tab = 'trades';
+      renderTab();
+      return;
+    }
+    var cmd = t.getAttribute('data-cmd');
+    if (cmd === 'bid-custom') {
+      send('bid', { amount: Number(document.getElementById('ms-bid').value) });
+      return;
+    }
+    if (cmd === 'trade-send') {
+      var st0 = st();
+      var give = Object.keys(S.trade.give).filter(function (k) { return S.trade.give[k]; }).map(Number);
+      var get = Object.keys(S.trade.get).filter(function (k) { return S.trade.get[k]; }).map(Number);
+      var gc = Number(document.getElementById('ms-trade-gc').value) || 0;
+      var tc = Number(document.getElementById('ms-trade-tc').value) || 0;
+      send('trade_offer', { to: st0.players[S.trade.to].id, give: give, get: get, give_cash: gc, get_cash: tc }).then(function () {
+        S.trade = { to: S.trade.to, give: {}, get: {}, give_cash: 0, get_cash: 0 };
+        renderTab();
+      });
+      return;
+    }
+    if (cmd === 'resign') {
+      if (!window.confirm('Сдаться и выйти из партии?')) return;
+    }
+    var extra = t.getAttribute('data-extra');
+    send(cmd, extra ? JSON.parse(extra) : null);
+  });
+
+  root.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t.id === 'ms-trade-to') {
+      S.trade = { to: Number(t.value), give: S.trade.give, get: {}, give_cash: S.trade.give_cash, get_cash: S.trade.get_cash };
+      renderTab();
+    } else if (t.hasAttribute('data-trade-side')) {
+      S.trade[t.getAttribute('data-trade-side')][t.value] = t.checked;
+    } else if (t.id === 'ms-trade-gc') {
+      S.trade.give_cash = Number(t.value) || 0;
+    } else if (t.id === 'ms-trade-tc') {
+      S.trade.get_cash = Number(t.value) || 0;
+    }
+  });
+
+  root.addEventListener('submit', function (ev) {
+    if (ev.target.id !== 'ms-chat-form') return;
+    ev.preventDefault();
+    var input = document.getElementById('ms-chat-input');
+    var text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    api('POST', '/api/v1/game/' + gameId + '/chat', { message: text })
+      .then(poll)
+      .catch(function (e) { toast(e.message, true); input.value = text; });
+  });
+
+  // Горячие клавиши: пробел — главное действие, 1/2/3 — маршрут на развилке.
+  document.addEventListener('keydown', function (ev) {
+    if (ev.target.closest('input,textarea,select')) return;
+    var s = st();
+    if (!s) return;
+    if (ev.key === ' ' || ev.key === 'Enter') {
+      var main = els.action.querySelector('.ms-btn--big[data-cmd]');
+      if (main) { ev.preventDefault(); main.click(); }
+    } else if (/^[1-4]$/.test(ev.key) && s.phase === 'branch') {
+      var r = els.action.querySelector('[data-route="' + (Number(ev.key) - 1) + '"]');
+      if (r) r.click();
+    } else if (ev.key === 'Escape') {
+      S.selected = null; renderCellInfo(); renderHighlights();
+    }
+  });
+
+  var resignBtn = document.getElementById('ms-resign');
+  if (resignBtn) {
+    resignBtn.addEventListener('click', function () {
+      if (window.confirm('Сдаться и выйти из партии?')) send('resign');
+    });
+  }
+
+  applySnapshot(initial);
+  schedule(300);
+})();

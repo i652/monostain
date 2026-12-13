@@ -28,6 +28,12 @@ final class ApiErrorMapper
             ];
         }
 
+        if ($e instanceof \PDOException || $e instanceof \Error) {
+            // Не раскрываем клиенту текст SQL-ошибок и внутренних сбоев.
+            error_log('[api] ' . $e::class . ': ' . $e->getMessage());
+            return [500, ['error' => 'Внутренняя ошибка сервера, попробуйте ещё раз', 'code' => 'INTERNAL']];
+        }
+
         $msg = $e->getMessage();
 
         if ($msg === 'Unauthorized') {

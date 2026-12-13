@@ -9,6 +9,14 @@ Stain is a lightweight blog CMS built with native PHP, PostgreSQL, native CSS, a
 - Nginx + php-fpm (или Apache на shared-хостинге)
 - Docker Compose — **только для локальной разработки**; production обычно разворачивается на VPS или **обычном shared-хостинге** с PHP и PostgreSQL (или внешней БД).
 
+## Игра «Моностейн»
+
+Онлайн-«монополия» с перекрёстками: на развилках игрок сам выбирает путь. 1–8 участников, свободные места занимают боты. Лобби — `/game/new`, мои партии — `/game`, редактор полей (админ) — `/panel/game-boards`.
+
+Как всё устроено: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). План и прогресс: [docs/PLAN.md](docs/PLAN.md), [docs/PROGRESS.md](docs/PROGRESS.md).
+
+Локально без Docker: `php -S 127.0.0.1:8090 -t public bin/dev-router.php`.
+
 Дополнительно: [интеграция с VK — обзор](docs/VK_INTEGRATION.md), [аудит CSS](docs/CSS_AUDIT.md).
 
 ## Quick start (локально через Docker)
@@ -37,7 +45,7 @@ docker compose exec app php bin/migrate.php
 docker compose exec app php bin/seed_admin.php admin@example.com StrongPass123!
 ```
 
-`seed_admin.php` заодно создаёт опубликованную карту «Классическая Монополия» (отдельно: `php bin/seed_classic_board.php`).
+`seed_admin.php` заодно создаёт опубликованные поля «Классическая Монополия» и «Город с развилками» (отдельно: `php bin/seed_classic_board.php`).
 
 ## Развёртывание на shared-хостинге / без Docker
 
@@ -47,7 +55,7 @@ docker compose exec app php bin/seed_admin.php admin@example.com StrongPass123!
 2. Укажите `Document Root` на каталог `public/` (или эквивалент: только публичная папка должна отдаваться напрямую).
 3. Скопируйте `.env.example` в `.env`, заполните `DB_*`, `JWT_SECRET`, `APP_URL`, при необходимости `MAIL_*` и `AUTH_COOKIE_*` (при HTTPS — `AUTH_COOKIE_SECURE=1`).
 4. Выполните миграции: `php bin/migrate.php` (через SSH, cron-хостинга или одноразовый скрипт).
-5. Создайте администратора: `php bin/seed_admin.php email@example.com YourPassword`. Скрипт также создаст классическую карту.
+5. Создайте администратора: `php bin/seed_admin.php email@example.com YourPassword`. Скрипт также создаст поля «Классическая Монополия» и «Город с развилками».
 
 `.env` читается из корня проекта самим приложением (`src/bootstrap.php`), Docker для этого не нужен. Вне `APP_ENV=dev` приложение не запустится без `JWT_SECRET` длиной от 32 символов.
 6. Проверьте лимиты загрузки: в панели хостинга или в `php.ini` / `.user.ini` выровняйте `upload_max_filesize` и `post_max_size` под `UPLOAD_MAX_*` в `.env`.

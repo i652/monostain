@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Лобби</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Unbounded:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14171F}
+button,input{font-family:inherit}
+a{color:#3B3FD8}a:hover{color:#272AA8}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;background:#EEF0F3;display:flex;flex-direction:column">
+  <header style="height:60px;flex:none;display:flex;align-items:center;gap:28px;padding:0 28px;background:#FFFFFF;border-bottom:1px solid #DDE1E7">
+    <div style="font-family:Unbounded,Inter,sans-serif;font-weight:700;font-size:18px">моностейн</div>
+    <nav style="display:flex;gap:4px">
+      <a href="#" style="padding:8px 14px;border-radius:8px;background:#EEF0F3;color:#14171F;text-decoration:none;font-size:14px;font-weight:600">Играть</a>
+      <a href="Editor.dc.html" style="padding:8px 14px;border-radius:8px;color:#3D4350;text-decoration:none;font-size:14px;font-weight:600">Поля</a>
+      <a href="#" style="padding:8px 14px;border-radius:8px;color:#3D4350;text-decoration:none;font-size:14px;font-weight:600">Рейтинг</a>
+      <a href="#" style="padding:8px 14px;border-radius:8px;color:#3D4350;text-decoration:none;font-size:14px;font-weight:600">Магазин</a>
+    </nav>
+    <div style="flex:1"></div>
+    <div style="display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#FFF1C7;font-size:13px;font-weight:600;color:#6B4700">Премиум до 12 янв</div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:36px;height:36px;border-radius:50%;background:#3B3FD8;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-weight:700">А</div>
+      <div style="font-size:14px;font-weight:600">Анна</div>
+    </div>
+  </header>
+
+  <main style="flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:20px;padding:24px 28px">
+    <div style="display:flex;flex-direction:column;gap:20px;min-height:0">
+      <section style="background:#14171F;color:#FFFFFF;border-radius:18px;padding:28px 32px;display:flex;align-items:center;gap:32px">
+        <div style="flex:1;display:flex;flex-direction:column;gap:8px">
+          <h1 style="margin:0;font-family:Unbounded,Inter,sans-serif;font-size:30px;font-weight:700;line-height:1.15">Быстрая игра</h1>
+          <p style="margin:0;font-size:15px;line-height:1.5;color:#C9CED6">Подберём стол за несколько секунд. Если людей мало, места займут боты, а живой игрок может сменить бота в любой момент.</p>
+        </div>
+        <a href="Main.dc.html" style="height:60px;padding:0 32px;border-radius:14px;background:#F2A900;color:#14171F;font-size:18px;font-weight:700;text-decoration:none;display:flex;align-items:center">Найти игру</a>
+      </section>
+
+      <section style="flex:1;min-height:0;background:#FFFFFF;border-radius:18px;padding:20px 24px;display:flex;flex-direction:column;gap:14px;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <h2 style="margin:0 12px 0 0;font-size:18px;font-weight:700">Открытые столы</h2>
+          <sc-for list="{{filters}}" as="f" hint-placeholder-count="4">
+            <button onClick="{{f.pick}}" style="height:34px;padding:0 14px;border-radius:999px;border:none;background:{{f.bg}};color:{{f.fg}};font-size:13px;font-weight:600;cursor:pointer">{{f.label}}</button>
+          </sc-for>
+        </div>
+        <sc-for list="{{rooms}}" as="r" hint-placeholder-count="5">
+          <div style="display:grid;grid-template-columns:52px minmax(0,1fr) 150px 120px 110px;align-items:center;gap:16px;padding:10px 0;border-top:1px solid #EEF0F3">
+            <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
+              <rect x="3" y="3" width="38" height="38" rx="6" fill="none" stroke="#14171F" stroke-width="5"/>
+              <line x1="22" y1="5" x2="22" y2="39" stroke="#F2A900" stroke-width="5" opacity="{{r.v}}"/>
+              <line x1="5" y1="22" x2="39" y2="22" stroke="#F2A900" stroke-width="5" opacity="{{r.h}}"/>
+            </svg>
+            <div style="min-width:0">
+              <div style="font-size:15px;font-weight:600">{{r.name}}</div>
+              <div style="font-size:13px;color:#5B6270">{{r.meta}}</div>
+            </div>
+            <div style="display:flex;gap:4px;align-items:center">
+              <sc-for list="{{r.seats}}" as="s" hint-placeholder-count="4">
+                <span style="width:14px;height:14px;border-radius:50%;background:{{s}}"></span>
+              </sc-for>
+            </div>
+            <div style="font-size:13px;color:#3D4350">{{r.timer}}</div>
+            <a href="Main.dc.html" style="height:38px;border-radius:10px;background:#EEF0F3;color:#14171F;font-size:14px;font-weight:600;text-decoration:none;display:flex;align-items:center;justify-content:center">{{r.cta}}</a>
+          </div>
+        </sc-for>
+      </section>
+    </div>
+
+    <aside style="background:#FFFFFF;border-radius:18px;padding:22px 24px;display:flex;flex-direction:column;gap:16px;min-height:0">
+      <h2 style="margin:0;font-family:Unbounded,Inter,sans-serif;font-size:20px;font-weight:700">Своя игра</h2>
+      <div style="font-size:12px;font-weight:600;color:#5B6270;text-transform:uppercase;letter-spacing:0.06em">Поле</div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+        <sc-for list="{{boards}}" as="b" hint-placeholder-count="3">
+          <button onClick="{{b.pick}}" style="padding:12px 8px;border-radius:12px;border:{{b.border}};background:{{b.bg}};cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px">
+            <svg width="56" height="56" viewBox="0 0 44 44" aria-hidden="true">
+              <rect x="3" y="3" width="38" height="38" rx="6" fill="none" stroke="#14171F" stroke-width="5"/>
+              <line x1="22" y1="5" x2="22" y2="39" stroke="#F2A900" stroke-width="5" opacity="{{b.v}}"/>
+              <line x1="5" y1="22" x2="39" y2="22" stroke="#F2A900" stroke-width="5" opacity="{{b.h}}"/>
+            </svg>
+            <span style="font-size:13px;font-weight:600;color:#14171F">{{b.name}}</span>
+            <span style="font-size:11px;color:#5B6270">{{b.meta}}</span>
+          </button>
+        </sc-for>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div>
+          <div style="font-size:15px;font-weight:600">Игроков за столом</div>
+          <div style="font-size:12px;color:#5B6270">Пустые места займут боты</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <button onClick="{{dec}}" aria-label="Меньше игроков" style="width:44px;height:44px;border-radius:10px;border:1px solid #DDE1E7;background:#FFFFFF;font-size:20px;cursor:pointer">−</button>
+          <div style="width:44px;text-align:center;font-family:Unbounded,Inter,sans-serif;font-size:22px;font-weight:700">{{players}}</div>
+          <button onClick="{{inc}}" aria-label="Больше игроков" style="width:44px;height:44px;border-radius:10px;border:1px solid #DDE1E7;background:#FFFFFF;font-size:20px;cursor:pointer">+</button>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:15px;font-weight:600;margin-bottom:8px">Время на ход</div>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:4px;border-radius:12px;background:#EEF0F3">
+          <sc-for list="{{timers}}" as="t" hint-placeholder-count="4">
+            <button onClick="{{t.pick}}" style="height:36px;border-radius:9px;border:none;background:{{t.bg}};box-shadow:{{t.sh}};font-size:13px;font-weight:600;cursor:pointer">{{t.label}}</button>
+          </sc-for>
+        </div>
+      </div>
+      <sc-for list="{{toggles}}" as="o" hint-placeholder-count="3">
+        <button onClick="{{o.flip}}" style="display:flex;align-items:center;gap:12px;border:none;background:none;padding:0;text-align:left;cursor:pointer">
+          <span style="flex:1;display:flex;flex-direction:column">
+            <span style="font-size:15px;font-weight:600;color:#14171F">{{o.label}}</span>
+            <span style="font-size:12px;color:#5B6270">{{o.hint}}</span>
+          </span>
+          <span style="width:44px;height:26px;border-radius:13px;background:{{o.track}};position:relative;flex:none">
+            <span style="position:absolute;top:3px;left:{{o.knob}};width:20px;height:20px;border-radius:50%;background:#FFFFFF"></span>
+          </span>
+        </button>
+      </sc-for>
+      <a href="Main.dc.html" style="margin-top:auto;height:56px;border-radius:14px;background:#3B3FD8;color:#FFFFFF;font-size:17px;font-weight:700;text-decoration:none;display:flex;align-items:center;justify-content:center">Создать и пригласить</a>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { filter: 'all', board: 'cross', players: 4, timer: '60', opts: { priv: false, auction: true, fast: false } }; }
+  renderVals() {
+    const s = this.state;
+    const F = [['all','Все'],['cross','С развилками'],['classic','Классика'],['fast','Быстрые']];
+    const ROOMS = [
+      { name: 'Пятничная', board: 'cross', meta: 'Город с развилками · рейтинговая', seats: ['#3B3FD8','#C23B3B','#2E8A52','#D5DAE1'], timer: '60 с на ход', cta: 'Сесть' },
+      { name: 'Новички, без спешки', board: 'classic', meta: 'Классическое поле · без рейтинга', seats: ['#C23B3B','#D5DAE1','#D5DAE1','#D5DAE1','#D5DAE1'], timer: '90 с на ход', cta: 'Сесть' },
+      { name: 'Блиц 20 минут', board: 'eight', meta: 'Восьмёрка · быстрый режим', seats: ['#2E8A52','#14171F','#3B3FD8'], timer: '30 с на ход', cta: 'Сесть' },
+      { name: 'Турнир сезона', board: 'cross', meta: 'Город с развилками · идёт 3-й круг', seats: ['#3B3FD8','#C23B3B','#2E8A52','#14171F','#8B5E3C','#159A9C'], timer: '60 с на ход', cta: 'Смотреть' },
+      { name: 'С друзьями', board: 'classic', meta: 'Классическое поле · 2 бота', seats: ['#14171F','#8A94A3','#8A94A3','#D5DAE1'], timer: '60 с на ход', cta: 'Сесть' }
+    ];
+    const lines = { classic: ['0','0'], cross: ['1','1'], eight: ['1','0'] };
+    const rooms = ROOMS.filter((r) => s.filter === 'all' || (s.filter === 'fast' ? r.timer.startsWith('30') : s.filter === 'cross' ? r.board !== 'classic' : r.board === s.filter))
+      .map((r) => ({ ...r, v: lines[r.board][0], h: lines[r.board][1] }));
+    const B = [['classic','Классика','40 клеток'],['cross','Развилки','57 клеток'],['eight','Восьмёрка','49 клеток']];
+    const T = [['30','30 с'],['60','60 с'],['90','90 с'],['0','Без']];
+    const O = [['priv','Только по ссылке','Стол не виден в общем списке'],['auction','Аукцион','Если игрок отказался покупать'],['fast','Быстрый режим','Старт с 2 улицами, игра ~25 минут']];
+    return {
+      filters: F.map(([id, label]) => ({ label, bg: s.filter === id ? '#14171F' : '#EEF0F3', fg: s.filter === id ? '#FFFFFF' : '#14171F', pick: () => this.setState({ filter: id }) })),
+      rooms,
+      boards: B.map(([id, name, meta]) => ({ name, meta, v: lines[id][0], h: lines[id][1], border: s.board === id ? '2px solid #3B3FD8' : '1px solid #DDE1E7', bg: s.board === id ? '#F1F1FD' : '#FFFFFF', pick: () => this.setState({ board: id }) })),
+      players: String(s.players),
+      dec: () => this.setState({ players: Math.max(1, s.players - 1) }),
+      inc: () => this.setState({ players: Math.min(8, s.players + 1) }),
+      timers: T.map(([id, label]) => ({ label, bg: s.timer === id ? '#FFFFFF' : 'transparent', sh: s.timer === id ? '0 1px 2px rgba(20,23,31,0.15)' : 'none', pick: () => this.setState({ timer: id }) })),
+      toggles: O.map(([id, label, hint]) => ({ label, hint, track: s.opts[id] ? '#3B3FD8' : '#C9CED6', knob: s.opts[id] ? '21px' : '3px', flip: () => this.setState({ opts: { ...s.opts, [id]: !s.opts[id] } }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -313,3 +313,32 @@ CREATE INDEX IF NOT EXISTS idx_game_events_created_at ON game_events (created_at
 CREATE INDEX IF NOT EXISTS idx_game_chat_game_created ON game_chat_messages (game_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_game_invites_user_status ON game_invites (invited_user_id, status);
 CREATE INDEX IF NOT EXISTS idx_game_transactions_game_created ON game_transactions (game_id, created_at DESC);
+
+-- ---------------------------------------------------------------------------
+-- Этап 1–2: серверный движок и доска-граф
+-- Состояние партии целиком в games.state (JSONB), version растёт на каждое изменение.
+ALTER TABLE games ADD COLUMN IF NOT EXISTS state JSONB;
+ALTER TABLE games ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 0;
+ALTER TABLE games ADD COLUMN IF NOT EXISTS tick_at TIMESTAMPTZ;
+ALTER TABLE games ADD COLUMN IF NOT EXISTS settings JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE games ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT TRUE;
+CREATE INDEX IF NOT EXISTS idx_games_open ON games (status, is_public, created_at DESC);
+
+-- Позиции больше не ограничены сеткой 11×11.
+ALTER TABLE game_board_cells DROP CONSTRAINT IF EXISTS game_board_cells_position_check;
+ALTER TABLE game_board_cells ADD CONSTRAINT game_board_cells_position_check CHECK (position BETWEEN 0 AND 999);
+ALTER TABLE game_players DROP CONSTRAINT IF EXISTS game_players_position_check;
+ALTER TABLE game_players ADD CONSTRAINT game_players_position_check CHECK (position BETWEEN 0 AND 999);
+ALTER TABLE game_property_state DROP CONSTRAINT IF EXISTS game_property_state_cell_position_check;
+ALTER TABLE game_property_state ADD CONSTRAINT game_property_state_cell_position_check CHECK (cell_position BETWEEN 0 AND 999);
+
+-- Связи клеток: направленный граф маршрута. ord = порядок выходов (0 — путь по умолчанию).
+CREATE TABLE IF NOT EXISTS game_board_links (
+  board_template_id BIGINT NOT NULL REFERENCES game_board_templates(id) ON DELETE CASCADE,
+  from_position SMALLINT NOT NULL,
+  to_position SMALLINT NOT NULL,
+  ord SMALLINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (board_template_id, from_position, to_position)
+);
+
+ALTER TABLE game_board_templates ADD COLUMN IF NOT EXISTS description VARCHAR(300) NOT NULL DEFAULT '';

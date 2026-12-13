@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Редактор поля</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Unbounded:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#14171F}
+button,input,select{font-family:inherit}
+a{color:#3B3FD8}a:hover{color:#272AA8}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;background:#EEF0F3;display:flex;flex-direction:column">
+  <header style="height:60px;flex:none;display:flex;align-items:center;gap:14px;padding:0 20px;background:#FFFFFF;border-bottom:1px solid #DDE1E7">
+    <a href="#" aria-label="Назад к списку полей" style="width:40px;height:40px;border-radius:10px;border:1px solid #DDE1E7;display:flex;align-items:center;justify-content:center;color:#14171F">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+    </a>
+    <label style="display:flex;flex-direction:column">
+      <span style="font-size:11px;color:#5B6270">Название поля</span>
+      <input value="Город с развилками" style="border:none;font-size:17px;font-weight:700;padding:0;width:260px;background:transparent">
+    </label>
+    <div style="display:flex;align-items:center;gap:6px;font-size:13px;color:#2E7A4B">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>
+      Черновик сохранён 4 с назад
+    </div>
+    <div style="flex:1"></div>
+    <button aria-label="Отменить" style="width:40px;height:40px;border-radius:10px;border:1px solid #DDE1E7;background:#FFFFFF;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14171F" stroke-width="2" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3"/></svg></button>
+    <button aria-label="Повторить" style="width:40px;height:40px;border-radius:10px;border:1px solid #DDE1E7;background:#FFFFFF;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14171F" stroke-width="2" aria-hidden="true"><path d="M15 14l5-5-5-5M20 9H9a5 5 0 000 10h3"/></svg></button>
+    <button style="height:40px;padding:0 16px;border-radius:10px;border:1px solid #DDE1E7;background:#FFFFFF;font-size:14px;font-weight:600;cursor:pointer">Тест-прогон с ботами</button>
+    <button style="height:40px;padding:0 18px;border-radius:10px;border:none;background:{{publishBg}};color:#FFFFFF;font-size:14px;font-weight:700;cursor:pointer">Опубликовать</button>
+  </header>
+
+  <main style="flex:1;min-height:0;display:grid;grid-template-columns:64px 236px minmax(0,1fr) 340px;gap:16px;padding:16px 20px">
+    <nav aria-label="Инструменты" style="background:#FFFFFF;border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:6px;align-self:start">
+      <sc-for list="{{tools}}" as="t" hint-placeholder-count="4">
+        <button onClick="{{t.pick}}" aria-label="{{t.label}}" title="{{t.label}}" style="width:48px;height:48px;border-radius:10px;border:none;background:{{t.bg}};color:{{t.fg}};cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:9px;font-weight:600">
+          <span style="font-size:18px;line-height:1">{{t.glyph}}</span>{{t.short}}
+        </button>
+      </sc-for>
+    </nav>
+
+    <aside style="background:#FFFFFF;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px;min-height:0;overflow:hidden">
+      <h2 style="margin:0;font-size:13px;font-weight:600;color:#5B6270;text-transform:uppercase;letter-spacing:0.06em">Тип клетки</h2>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+        <sc-for list="{{kinds}}" as="k" hint-placeholder-count="8">
+          <button onClick="{{k.pick}}" style="height:52px;border-radius:10px;border:{{k.border}};background:#FFFFFF;cursor:pointer;display:flex;flex-direction:column;overflow:hidden;padding:0;text-align:left">
+            <span style="height:6px;width:100%;background:{{k.band}}"></span>
+            <span style="padding:6px 8px;font-size:12px;font-weight:600">{{k.label}}</span>
+          </button>
+        </sc-for>
+      </div>
+      <h2 style="margin:0;font-size:13px;font-weight:600;color:#5B6270;text-transform:uppercase;letter-spacing:0.06em">Цветовая группа</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <sc-for list="{{groups}}" as="g" hint-placeholder-count="9">
+          <span title="{{g.title}}" style="width:28px;height:28px;border-radius:8px;background:{{g.color}}"></span>
+        </sc-for>
+      </div>
+      <div style="margin-top:auto;padding:12px;border-radius:10px;background:#F3F4F7;font-size:12px;line-height:1.5;color:#3D4350">
+        <b style="color:#14171F">Как рисовать.</b> Инструмент «Путь»: нажмите на свободный слот рядом с концом маршрута — клетка добавится и сразу встанет в порядок хода. Стрелки показывают направление.
+      </div>
+    </aside>
+
+    <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-width:0">
+      <div style="display:grid;grid-template-columns:repeat(11,56px);grid-template-rows:repeat(11,56px);gap:2px;padding:10px;border-radius:18px;background-color:#E3E7EC;background-image:radial-gradient(#B9C0CA 1.2px, transparent 1.4px);background-size:58px 58px;background-position:38px 38px">
+        <sc-for list="{{cells}}" as="c" hint-placeholder-count="57">
+          <button onClick="{{c.pick}}" aria-label="{{c.label}}" style="grid-column:{{c.col}};grid-row:{{c.row}};position:relative;padding:0;border:{{c.border}};background:{{c.bg}};border-radius:6px;box-shadow:{{c.ring}};overflow:hidden;cursor:pointer;display:flex;flex-direction:column;text-align:left">
+            <span style="height:7px;width:100%;flex:none;background:{{c.band}}"></span>
+            <span style="padding:3px 4px;font-size:9px;line-height:1.15;font-weight:600;color:{{c.fg}}">{{c.name}}</span>
+            <span style="position:absolute;right:3px;bottom:2px;font-size:12px;font-weight:700;color:{{c.arrowColor}}">{{c.arrow}}</span>
+          </button>
+        </sc-for>
+      </div>
+      <div style="display:flex;gap:16px;font-size:12px;color:#3D4350">
+        <span>← ↑ → ↓ направление хода</span>
+        <span style="display:flex;align-items:center;gap:6px"><span style="width:12px;height:12px;transform:rotate(45deg);background:#F2A900;border-radius:2px"></span>развилка: 2+ выхода</span>
+        <span>Клеток: {{count}} · Улиц: {{streets}}</span>
+      </div>
+    </div>
+
+    <aside style="display:flex;flex-direction:column;gap:16px;min-height:0">
+      <section style="background:#FFFFFF;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <h2 style="margin:0;font-size:13px;font-weight:600;color:#5B6270;text-transform:uppercase;letter-spacing:0.06em">Клетка</h2>
+          <span style="font-size:12px;color:#5B6270">позиция {{selPos}}</span>
+        </div>
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:#5B6270">Название
+          <input value="{{selName}}" style="height:38px;border-radius:8px;border:1px solid #DDE1E7;padding:0 10px;font-size:14px;color:#14171F">
+        </label>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:#5B6270">Цена
+            <input value="{{selPrice}}" style="height:38px;border-radius:8px;border:1px solid #DDE1E7;padding:0 10px;font-size:14px;color:#14171F">
+          </label>
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:#5B6270">Тип
+            <select style="height:38px;border-radius:8px;border:1px solid #DDE1E7;padding:0 8px;font-size:14px;color:#14171F;background:#FFFFFF"><option>{{selType}}</option></select>
+          </label>
+        </div>
+        <div style="font-size:12px;color:#5B6270">Рента: база · 1 · 2 · 3 · 4 дома · отель</div>
+        <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px">
+          <sc-for list="{{rent}}" as="r" hint-placeholder-count="6">
+            <span style="height:32px;border-radius:6px;background:#F3F4F7;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600">{{r}}</span>
+          </sc-for>
+        </div>
+        <div style="font-size:12px;color:#5B6270">Выходы из клетки</div>
+        <div style="font-size:13px;line-height:1.5;padding:10px;border-radius:8px;background:#F3F4F7">{{selExits}}</div>
+      </section>
+      <section style="flex:1;min-height:0;background:#FFFFFF;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;overflow:hidden">
+        <h2 style="margin:0 0 4px;font-size:13px;font-weight:600;color:#5B6270;text-transform:uppercase;letter-spacing:0.06em">Проверка поля</h2>
+        <sc-for list="{{checks}}" as="v" hint-placeholder-count="5">
+          <div style="display:flex;gap:8px;font-size:13px;line-height:1.4">
+            <span style="flex:none;width:18px;height:18px;border-radius:50%;background:{{v.bg}};color:#FFFFFF;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">{{v.icon}}</span>
+            <span>{{v.text}}</span>
+          </div>
+        </sc-for>
+      </section>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { tool: 'path', kind: 'p', sel: 'r5', added: [] }; }
+  renderVals() {
+    const G = ['#8B5E3C','#7CC4E8','#C2409A','#F08A24','#D93A3A','#E8C61A','#2E9E5B','#2B57C7','#159A9C'];
+    const RING = [
+      ['c','Старт'],['p','Луговая',60,0],['k','Казна'],['p','Полевая',60,0],['t','Налог',200],['x','Развилка'],['p','Речная',100,1],['h','Шанс'],['p','Береговая',100,1],['p','Причальная',120,1],
+      ['c','Тюрьма'],['p','Садовая',140,2],['u','Электро',150],['p','Вишнёвая',140,2],['p','Яблочная',160,2],['x','Развилка'],['p','Кленовая',180,3],['k','Казна'],['p','Дубовая',180,3],['p','Сосновая',200,3],
+      ['c','Парковка'],['p','Звёздная',220,4],['h','Шанс'],['p','Лунная',220,4],['p','Солнечная',240,4],['x','Развилка'],['p','Мостовая',260,5],['p','Башенная',260,5],['u','Водоканал',150],['p','Арочная',280,5],
+      ['c','В тюрьму'],['p','Озёрная',300,6],['p','Лесная',300,6],['k','Казна'],['p','Горная',320,6],['x','Развилка'],['h','Шанс'],['p','Набережная',350,7],['t','Роскошь',100],['p','Верхняя',400,7]
+    ];
+    const ringXY = (i) => i <= 10 ? [10 - i, 10] : i <= 20 ? [0, 20 - i] : i <= 30 ? [i - 20, 0] : [10, i - 30];
+    const ringArrow = (i) => i < 10 ? '←' : i < 20 ? '↑' : i < 30 ? '→' : '↓';
+    const list = [];
+    RING.forEach((d, i) => { const [x, y] = ringXY(i); list.push({ id: 'r' + i, d, x, y, arrow: ringArrow(i), pos: i }); });
+    const inner = [
+      [5,9,['p','Рыночная',260,8],'↑'],[5,8,['k','Казна'],'↑'],[5,7,['r','Вокзал Ю',200],'↑'],[5,6,['p','Торговая',280,8],'↑'],
+      [1,5,['p','Мельничная',240,8],'→'],[2,5,['r','Вокзал З',200],'→'],[3,5,['h','Шанс'],'→'],[4,5,['p','Ремесленная',260,8],'→'],
+      [5,4,['p','Фонтанная',320,8],'↑'],[5,3,['h','Шанс'],'↑'],[5,2,['r','Вокзал С',200],'↑'],[5,1,['p','Ратушная',300,8],'↑'],
+      [5,5,['x','Центр'],'↕']
+    ];
+    inner.forEach(([x, y, d, a], i) => list.push({ id: x + ':' + y, d, x, y, arrow: a, pos: 40 + i }));
+    const missing = [[6,5,'Биржевая',350],[7,5,'Казна'],[8,5,'Вокзал В',200],[9,5,'Портовая',300]];
+    const { tool, kind, sel, added } = this.state;
+    missing.forEach(([x, y, n, pr], i) => {
+      const id = x + ':' + y;
+      if (added.includes(id)) list.push({ id, d: i === 1 ? ['k', n] : i === 2 ? ['r', n, pr] : ['p', n, pr, 8], x, y, arrow: '→', pos: 53 + i });
+    });
+    const allAdded = added.length === 4;
+    const nextSlot = missing.find(([x, y]) => !added.includes(x + ':' + y));
+
+    const bandOf = (t, g) => t === 'p' ? G[g] : t === 'x' ? '#F2A900' : t === 'h' ? '#3B3FD8' : t === 'k' ? '#159A9C' : t === 'r' ? '#14171F' : t === 'u' ? '#8A94A3' : t === 't' ? '#5B6270' : 'transparent';
+    const cells = list.map((c) => {
+      const [t, name, , g] = c.d;
+      const isSel = c.id === sel;
+      return {
+        col: c.x + 1, row: c.y + 1, name, label: name, band: bandOf(t, g),
+        bg: t === 'x' ? '#FFF1C7' : t === 'c' ? '#E7EAF0' : '#FFFFFF', fg: '#14171F', border: 'none',
+        ring: isSel ? '0 0 0 3px #3B3FD8' : 'none', arrow: c.arrow, arrowColor: '#8A94A3',
+        pick: () => this.setState({ sel: c.id })
+      };
+    });
+    if (nextSlot) {
+      const [x, y] = nextSlot;
+      cells.push({ col: x + 1, row: y + 1, name: '+ добавить', label: 'Добавить клетку', band: 'transparent', bg: '#F1F1FD', fg: '#3B3FD8', border: '2px dashed #3B3FD8', ring: 'none', arrow: '', arrowColor: '#3B3FD8',
+        pick: () => this.setState({ added: added.concat(x + ':' + y), sel: x + ':' + y }) });
+    }
+    const s = list.find((c) => c.id === sel) || list[5];
+    const [st, sn, sp] = s.d;
+    const typeName = { p: 'Улица', x: 'Развилка', c: 'Угол', h: 'Шанс', k: 'Казна', r: 'Вокзал', u: 'Коммунальная', t: 'Налог' }[st];
+    const exits = s.id === 'r5' ? '← Речная (по краю) · ↑ Рыночная (к центру). Игрок выбирает.' : s.id === '5:5' ? (allAdded ? '↑ Фонтанная · → Биржевая. Вход: снизу и слева.' : '↑ Фонтанная. Правый выход ещё не достроен.') : (s.arrow + ' следующая клетка по маршруту');
+    const TOOLS = [['path','Путь','✎','Путь — рисовать маршрут'],['select','Выбор','⌖','Выбор и правка клетки'],['fork','Развилка','◆','Сделать развилку'],['erase','Ластик','⌫','Удалить клетку']];
+    const KINDS = [['p','Улица','#2B57C7'],['r','Вокзал','#14171F'],['h','Шанс','#3B3FD8'],['k','Казна','#159A9C'],['t','Налог','#5B6270'],['u','Коммунальная','#8A94A3'],['x','Развилка','#F2A900'],['c','Угол','#C9CED6']];
+    return {
+      cells, count: String(list.length), streets: String(list.filter((c) => c.d[0] === 'p').length),
+      publishBg: allAdded ? '#3B3FD8' : '#9AA1AD',
+      tools: TOOLS.map(([id, short, glyph, label]) => ({ short, glyph, label, bg: tool === id ? '#3B3FD8' : '#F3F4F7', fg: tool === id ? '#FFFFFF' : '#14171F', pick: () => this.setState({ tool: id }) })),
+      kinds: KINDS.map(([id, label, band]) => ({ label, band, border: kind === id ? '2px solid #3B3FD8' : '1px solid #DDE1E7', pick: () => this.setState({ kind: id }) })),
+      groups: G.map((color, i) => ({ color, title: 'Группа ' + (i + 1) })),
+      selPos: String(s.pos), selName: sn, selPrice: sp ? String(sp) : '—', selType: typeName,
+      rent: st === 'p' ? ['18','90','250','700','875','1050'] : ['—','—','—','—','—','—'],
+      selExits: exits,
+      checks: [
+        { icon: '✓', bg: '#2E7A4B', text: 'Есть Старт, Тюрьма и «В тюрьму»' },
+        { icon: '✓', bg: '#2E7A4B', text: 'Внешний круг замкнут, 40 клеток' },
+        allAdded ? { icon: '✓', bg: '#2E7A4B', text: 'Все развилки ведут обратно на круг' } : { icon: '!', bg: '#B3261E', text: 'Центр: правый выход не достроен. Нажмите «+ добавить» на поле (осталось ' + (4 - added.length) + ')' },
+        { icon: 'i', bg: '#5B6270', text: 'Бирюзовая группа: ' + (allAdded ? 8 : 6) + ' улиц. Обычно в группе 2–4, иначе монополию почти не собрать' },
+        { icon: '✓', bg: '#2E7A4B', text: 'Средний круг ≈ 6 ходов — темп как у классики' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1093,16 +1093,17 @@ final class App
     {
         $viewer = $this->requireAuth();
         $boardTemplates = $this->gameService->listBoardTemplatesForNewGame($viewer);
-        $title = 'Новая игра - Monostain';
-        $description = 'Создание игры';
-        require dirname(__DIR__) . '/templates/game_new.php';
+        $openGames = $this->gameService->listOpenGames();
+        $title = 'Лобби - Моностейн';
+        $description = 'Быстрая игра, открытые столы и создание своей игры';
+        require dirname(__DIR__) . '/templates/game_lobby.php';
     }
 
     private function renderInvites(): void
     {
         $viewer = $this->requireAuth();
         $invites = $this->gameService->listMyInvites($viewer);
-        $title = 'Приглашения - Monostain';
+        $title = 'Приглашения - Моностейн';
         $description = 'Активные приглашения';
         require dirname(__DIR__) . '/templates/game_invites.php';
     }
@@ -1111,7 +1112,7 @@ final class App
     {
         $viewer = $this->requireAuth();
         $games = $this->gameService->listGamesForUser($viewer);
-        $title = 'Игры - Monostain';
+        $title = 'Мои игры - Моностейн';
         $description = 'Список игр';
         require dirname(__DIR__) . '/templates/game_list.php';
     }
@@ -1119,9 +1120,18 @@ final class App
     private function renderGameRoom(string $gameId): void
     {
         $viewer = $this->requireAuth();
-        $gameView = $this->gameService->getGameView($viewer, $gameId);
-        $title = 'Игра - Monostain';
-        $description = 'Игровая сессия';
+        $invite = trim((string) ($_GET['invite'] ?? ''));
+        if ($invite !== '') {
+            try {
+                $this->gameService->joinByInvite($viewer, $invite);
+            } catch (\Throwable $e) {
+                $roomNotice = $this->translateErrorMessage($e->getMessage());
+            }
+        }
+        $room = $this->gameService->getRoom($viewer, $gameId);
+        $title = ($room['board_name'] !== '' ? $room['board_name'] : 'Игра') . ' - Моностейн';
+        $description = 'Игровая комната';
+        $bodyClass = 'is-game';
         require dirname(__DIR__) . '/templates/game_room.php';
     }
 
@@ -1131,12 +1141,46 @@ final class App
         $this->respondJson($this->gameService->createGame($actor, $this->jsonInput()), 201);
     }
 
+    private function handleQuickPlayApi(): void
+    {
+        $actor = $this->requireAuth();
+        $this->respondJson($this->gameService->quickPlay($actor));
+    }
+
+    private function handleOpenGamesApi(): void
+    {
+        $this->requireAuth();
+        $this->respondJson(['games' => $this->gameService->listOpenGames()]);
+    }
+
+    private function handleGameJoinApi(string $gameId): void
+    {
+        $actor = $this->requireAuth();
+        $this->respondJson($this->gameService->joinOpen($actor, $gameId));
+    }
+
+    private function handleGameStartApi(string $gameId): void
+    {
+        $actor = $this->requireAuth();
+        $this->gameService->startGame($actor, $gameId);
+        $this->respondJson(['ok' => true]);
+    }
+
+    private function handleGameLeaveApi(string $gameId): void
+    {
+        $actor = $this->requireAuth();
+        $this->gameService->leaveWaiting($actor, $gameId);
+        $this->respondJson(['ok' => true]);
+    }
+
     private function handleGameInviteApi(string $gameId): void
     {
         $actor = $this->requireAuth();
         $data = $this->jsonInput();
         $nickname = isset($data['nickname']) ? (string) $data['nickname'] : null;
-        $this->respondJson($this->gameService->createInvite($actor, $gameId, $nickname), 201);
+        $invite = $this->gameService->createInvite($actor, $gameId, $nickname);
+        $invite['url'] = rtrim(Config::get('APP_URL', ''), '/') . '/game/' . $gameId . '?invite=' . rawurlencode((string) $invite['token']);
+        $this->respondJson($invite, 201);
     }
 
     private function handleJoinByInviteApi(): void
@@ -1155,94 +1199,60 @@ final class App
         $actor = $this->requireAuth();
         $data = $this->jsonInput();
         $msg = (string) ($data['message'] ?? '');
-        $toPlayerId = isset($data['to_player_id']) ? (int) $data['to_player_id'] : null;
+        $toPlayerId = isset($data['to_player_id']) && (int) $data['to_player_id'] > 0 ? (int) $data['to_player_id'] : null;
         $this->respondJson($this->gameService->postChat($actor, $gameId, $msg, $toPlayerId), 201);
     }
 
-    private function handleGamePollApi(string $gameId): void
+    private function handleGameStateApi(string $gameId): void
     {
         $actor = $this->requireAuth();
-        $sinceSeq = max(0, (int) ($_GET['since'] ?? 0));
-        $events = $this->gameService->pollEvents($actor, $gameId, $sinceSeq);
-        $this->respondJson(['events' => $events]);
+        $since = (int) ($_GET['v'] ?? -1);
+        $chat = max(0, (int) ($_GET['chat'] ?? 0));
+        header('Cache-Control: no-store');
+        $this->respondJson($this->gameService->poll($actor, $gameId, $since, $chat));
     }
 
     private function handleGameCommandApi(string $gameId): void
     {
         $actor = $this->requireAuth();
-        $event = $this->gameService->handleCommand($actor, $gameId, $this->jsonInput());
-        $this->respondJson($event, 201);
+        $this->respondJson($this->gameService->command($actor, $gameId, $this->jsonInput()));
     }
 
     private function renderBoardTemplatesAdmin(): void
     {
         $viewer = $this->requireAuth();
         $templates = $this->gameService->listBoardTemplates($viewer);
-        $title = 'Карты игры - Monostain';
-        $description = 'Конструктор карт';
+        $title = 'Поля игры - Моностейн';
+        $description = 'Конструктор полей';
         require dirname(__DIR__) . '/templates/game_boards.php';
     }
 
     private function handleBoardTemplateCreate(): void
     {
-        $actor = $this->requireAuth();
-        $name = trim((string) ($_POST['name'] ?? ''));
-        $published = isset($_POST['is_published']) && (string) $_POST['is_published'] === '1';
-        $this->gameService->createBoardTemplate($actor, [
-            'name' => $name,
-            'is_published' => $published,
-        ]);
-        header('Location: /panel/game-boards?notice=' . rawurlencode('Карта создана'));
+        header('Location: /panel/game-boards/new');
         exit();
     }
 
-    /**
-     * @param array{name:string,is_published:bool,cells:array}|null $draft несохранённые данные формы (после ошибки валидации)
-     */
-    private function renderBoardTemplateEditor(?int $templateId, ?array $draft = null, string $formError = ''): void
+    private function renderBoardTemplateEditor(?int $templateId): void
     {
         $viewer = $this->requireAuth();
-        $view = $this->gameService->getBoardTemplateEditorView($viewer, $templateId);
-        $boardTemplate = $view['template'];
-        $boardCells = $view['cells'];
-        if ($draft !== null) {
-            $boardTemplate = array_merge(is_array($boardTemplate) ? $boardTemplate : [], [
-                'name' => $draft['name'],
-                'is_published' => $draft['is_published'],
-            ]);
-            $boardCells = $draft['cells'];
-        }
-        $cardCatalog = $view['catalog'];
-        $title = ($templateId === null ? 'Новая карта' : 'Редактирование карты') . ' - Monostain';
-        $description = 'Редактор карт';
+        $editor = $this->gameService->getBoardEditorData($viewer, $templateId);
+        $title = ($templateId === null ? 'Новое поле' : 'Редактор поля') . ' - Моностейн';
+        $description = 'Редактор поля';
+        $bodyClass = 'is-editor';
         require dirname(__DIR__) . '/templates/game_board_editor.php';
     }
 
-    private function handleBoardTemplateSave(?int $templateId): void
+    private function handleBoardSaveApi(?int $templateId): void
     {
         $actor = $this->requireAuth();
-        $cellsJson = (string) ($_POST['cells_json'] ?? '[]');
-        $name = (string) ($_POST['name'] ?? '');
-        $published = isset($_POST['is_published']) && (string) $_POST['is_published'] === '1';
-        try {
-            $saved = $this->gameService->saveBoardTemplateEditor($actor, [
-                'name' => $name,
-                'is_published' => $published,
-                'cells' => $cellsJson,
-            ], $templateId);
-        } catch (\InvalidArgumentException $e) {
-            // Не теряем работу: показываем редактор с отправленными клетками и текстом ошибки.
-            $decoded = json_decode($cellsJson, true);
-            http_response_code(422);
-            $this->renderBoardTemplateEditor($templateId, [
-                'name' => $name,
-                'is_published' => $published,
-                'cells' => is_array($decoded) ? $decoded : [],
-            ], $e->getMessage());
-            return;
-        }
-        header('Location: /panel/game-boards/' . (int) $saved['id'] . '/edit?notice=' . rawurlencode('Карта сохранена'));
-        exit();
+        $this->respondJson($this->gameService->saveBoard($actor, $this->jsonInput(), $templateId));
+    }
+
+    private function handleBoardSimulateApi(): void
+    {
+        $actor = $this->requireAuth();
+        $this->respondJson($this->gameService->simulateBoard($actor, $this->jsonInput()));
     }
 
     private function translateErrorMessage(string $message): string
