@@ -172,8 +172,8 @@ body.is-game .site-footer, body.is-editor .site-footer { display: none; }
 .ms-chat__msg--private { color: var(--ms-violet); }
 .ms-chat__form { display: flex; gap: 6px; }
 
-.ms-prop { display: grid; grid-template-columns: 6px 1fr auto; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--ms-line); border-radius: 8px; }
-.ms-prop__bar { align-self: stretch; border-radius: 3px; }
+.ms-prop { display: grid; grid-template-columns: 12px 1fr auto; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--ms-line); border-radius: 8px; }
+.ms-prop__bar { width: 12px; height: 12px; align-self: center; border-radius: 4px; }
 .ms-prop__name { font-weight: 600; font-size: 13px; }
 .ms-prop__acts { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 .ms-trade { border: 1px solid var(--ms-line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
@@ -1198,33 +1198,15 @@ html[data-theme="night"] .ms-club-hero { background: var(--ms-surface); }
 .ms-auth__lead { margin: 0 0 var(--ms-space-3); color: var(--ms-text-2); max-width: 36ch; }
 .ms-auth .auth-wrap { width: 100%; text-align: left; }
 /* ===== Игровой экран: поле — главное (13.12.2026) =====
-   Узкие боковые колонки, кубики/фаза/журнал — в пустой середине кольца, вкладки — кнопки с попапами. */
+   Кубики и фаза — над полем, клетки растягиваются в ширину под экран, вкладки — кнопки с попапами.
+   Без цветных полос-бордеров сбоку у карточек: цвет — точкой или плашкой. */
 @media (min-width: 901px) {
   .ms-room { grid-template-columns: 220px minmax(0, 1fr) 300px; gap: var(--ms-space-3); height: calc(100dvh - 80px); min-height: 560px; }
-  .ms-room.has-hud .ms-boardwrap { padding: 6px; }
 }
 @media (min-width: 901px) and (max-width: 1180px) { .ms-room { grid-template-columns: 196px minmax(0, 1fr) 270px; } }
 @media (min-width: 1680px) { .ms-room { grid-template-columns: 260px minmax(0, 1fr) 340px; } }
 
 .ms-topbar__head { display: flex; align-items: center; gap: 12px; margin-right: auto; }
-
-/* Центр кольца: размеры от размера самой середины (cqmin), чтобы на ноутбуке и большом экране всё было соразмерно полю. */
-.ms-hud { position: absolute; z-index: 1; container-type: size; display: flex; flex-direction: column; align-items: center; gap: 3cqmin; padding: 3cqmin; box-sizing: border-box; pointer-events: none; }
-.ms-hud[hidden] { display: none; }
-.ms-hud .ms-topbar { flex-direction: column; align-items: center; gap: 2.4cqmin; min-height: 0; pointer-events: auto; }
-.ms-hud .ms-topbar__head { margin: 0; gap: 2cqmin; align-items: baseline; }
-.ms-hud .ms-topbar__title { font-size: clamp(13px, 3.4cqmin, 24px); text-align: center; }
-.ms-hud .ms-timer { font-size: clamp(12px, 3cqmin, 20px); min-width: 0; text-align: left; }
-.ms-hud .ms-topbar__phase { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.ms-hud .ms-topbar__phase .ms-pill { font-size: clamp(11px, 2.5cqmin, 16px); padding: .3em .8em; }
-.ms-hud .ms-dice { gap: 3cqmin; margin-top: 1cqmin; }
-.ms-hud .ms-die { width: clamp(30px, 12cqmin, 88px); height: clamp(30px, 12cqmin, 88px); font-size: clamp(16px, 6.4cqmin, 46px); border-width: 2px; border-radius: 22%; box-shadow: var(--ms-shadow-2); }
-.ms-hud .ms-die.is-empty { box-shadow: none; }
-.ms-hud .ms-log { flex: 1 1 0; min-height: 0; width: min(100%, 78cqw); background: transparent; border: 0; box-shadow: none; padding: 0; border-radius: 0; text-align: center; gap: .45em;
-  font-size: clamp(12px, 2.5cqmin, 16px); overflow-y: auto; scrollbar-width: none; pointer-events: auto;
-  -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
-.ms-hud .ms-log::-webkit-scrollbar { display: none; }
-.ms-hud .ms-log__item:first-child { color: var(--ms-text); font-weight: var(--ms-fw-semibold); }
 
 /* Подсказка при наведении на клетку */
 .ms-tip { position: absolute; z-index: var(--ms-z-overlay); pointer-events: none; display: grid; gap: 2px; max-width: 240px; padding: 8px 10px; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); background: var(--ms-surface); color: var(--ms-text); box-shadow: var(--ms-shadow-2); font-size: var(--ms-fs-13); line-height: 1.35; }
@@ -1290,7 +1272,7 @@ button.ms-player:focus-visible { outline: none; box-shadow: var(--ms-focus); }
 .ms-tcard__label { margin-bottom: 4px; font-size: var(--ms-fs-11); color: var(--ms-text-3); text-transform: uppercase; letter-spacing: .04em; }
 .ms-tcard ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
 .ms-tcard li { display: flex; align-items: center; gap: 6px; }
-.ms-tcard li i { width: 4px; height: 14px; border-radius: 2px; flex: none; }
+.ms-tcard li i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 .ms-tcard__cash { font-weight: var(--ms-fw-bold); }
 .ms-tcard p { margin: 0; }
 
@@ -1301,11 +1283,11 @@ button.ms-player:focus-visible { outline: none; box-shadow: var(--ms-focus); }
 .ms-deal__col--get h4 { color: var(--ms-ok-ink); }
 .ms-deal__swap { align-self: center; font-size: 22px; color: var(--ms-text-3); }
 .ms-deal__list { display: grid; gap: 6px; max-height: 320px; overflow-y: auto; }
-.ms-deal__item { display: grid; grid-template-columns: auto 5px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 10px; border: 1.5px solid var(--ms-line); border-radius: var(--ms-radius-md); background: var(--ms-surface); cursor: pointer; }
+.ms-deal__item { display: grid; grid-template-columns: auto 12px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 10px; border: 1.5px solid var(--ms-line); border-radius: var(--ms-radius-md); background: var(--ms-surface); cursor: pointer; }
 .ms-deal__item:has(input:checked) { border-color: var(--ms-indigo); background: var(--ms-indigo-bg); }
 .ms-deal__item.is-off { opacity: .55; cursor: not-allowed; }
 .ms-deal__item input { margin: 0; accent-color: var(--ms-indigo); }
-.ms-deal__bar { align-self: stretch; border-radius: 3px; }
+.ms-deal__bar { width: 12px; height: 12px; border-radius: 4px; }
 .ms-deal__name { display: grid; font-weight: var(--ms-fw-semibold); font-size: var(--ms-fs-14); }
 .ms-deal__name small { font-weight: var(--ms-fw-regular); font-size: var(--ms-fs-12); color: var(--ms-text-3); }
 .ms-deal__price { font-size: var(--ms-fs-13); color: var(--ms-text-2); font-variant-numeric: tabular-nums; }
@@ -1344,7 +1326,6 @@ button.ms-player:focus-visible { outline: none; box-shadow: var(--ms-focus); }
 
 /* Журнал: всплывающие события в левом нижнем углу (не больше трёх) и попап с историей */
 .ms-hudlink { border: 0; background: none; padding: 2px 6px; color: var(--ms-indigo-text); font: var(--ms-fw-semibold) var(--ms-fs-13)/1.3 var(--ms-font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.ms-hud .ms-hudlink { font-size: clamp(12px, 2.5cqmin, 16px); margin-top: 1cqmin; }
 .ms-feed { position: fixed; left: 16px; bottom: 16px; z-index: var(--ms-z-toast); display: flex; flex-direction: column; gap: 6px; width: min(220px, calc(100vw - 32px)); pointer-events: none; }
 .ms-feed__item { pointer-events: auto; text-align: left; padding: 9px 12px; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); background: var(--ms-surface); color: var(--ms-text); box-shadow: var(--ms-shadow-2); font: var(--ms-fw-medium) var(--ms-fs-13)/1.35 var(--ms-font-ui); cursor: pointer; animation: ms-feed-in .25s var(--ms-ease); transition: opacity .3s var(--ms-ease), transform .3s var(--ms-ease); }
 .ms-feed__item.is-gone { opacity: 0; transform: translateX(-12px); }
@@ -1375,6 +1356,46 @@ button.ms-player:focus-visible { outline: none; box-shadow: var(--ms-focus); }
 .ms-jrow--buy .ms-jrow__text { color: var(--ms-ok-ink); }
 .ms-bids { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: var(--ms-fs-13); color: var(--ms-text-2); }
 .ms-bids li:first-child { color: var(--ms-text); font-weight: var(--ms-fw-semibold); }
+
+.ms-cell__name--wide { font-size: 18px; }
+.ms-boardwrap { padding: 6px; }
+
+/* Раскладка «поле + колонка справа» (по умолчанию): игроки, ход и кнопки — в одной колонке, поле забирает остальную ширину. */
+@media (min-width: 901px) {
+  .ms-room.ms-room--solo { grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "center players" "center side"; }
+  .ms-room--solo > .ms-col--center { grid-area: center; }
+  .ms-room--solo > .ms-col--left { grid-area: players; gap: 8px; }
+  .ms-room--solo > .ms-col--right { grid-area: side; }
+  .ms-room--solo .ms-players { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .ms-room--solo .ms-player { padding: 7px 9px; }
+  .ms-room--solo .ms-react { flex-wrap: nowrap; justify-content: space-between; }
+  .ms-room--solo .ms-react__btn { font-size: 16px; padding: 5px 6px; }
+}
+@media (min-width: 1680px) { .ms-room.ms-room--solo { grid-template-columns: minmax(0, 1fr) 380px; } }
+.ms-feed--inline { position: static; width: auto; margin-top: auto; justify-content: flex-end; min-height: 0; overflow: hidden; flex: 0 1 auto; z-index: auto; }
+.ms-feed--inline + .ms-dock { margin-top: 0; }
+.ms-feed--inline .ms-feed__item { box-shadow: var(--ms-shadow-1); }
+.ms-layout { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+
+/* Раскладка «без шапки сайта»: поле получает ещё ~60 px высоты, домой — ссылка в строке над полем. */
+.ms-focus-home { display: none; font: var(--ms-fw-bold) var(--ms-fs-14)/1 var(--ms-font-display); color: var(--ms-text-2); text-decoration: none; }
+.ms-focus-home:hover { color: var(--ms-indigo-text); }
+@media (min-width: 901px) {
+  body.ms-focus .site-header { display: none; }
+  body.ms-focus .ms-room { height: calc(100dvh - 24px); }
+  body.ms-focus .ms-focus-home { display: inline; }
+  /* Карточки игроков в колонке: имя сверху, деньги и статусы ниже — имена не обрезаются. */
+  .ms-room--solo .ms-player { grid-template-columns: 12px minmax(0, 1fr); row-gap: 2px; }
+  .ms-room--solo .ms-player__cash { grid-column: 2; text-align: left; }
+  .ms-room--solo .ms-player__meta { grid-column: 2; }
+}
+.ms-cell__name--wide { font-size: 19px; }
+@media (max-width: 600px) {
+  .ms-topbar { gap: 6px 10px; }
+  .ms-topbar .ms-die { width: 28px; height: 28px; font-size: 15px; }
+  .ms-hudlink { margin-left: auto; font-size: var(--ms-fs-12); }
+}
+@media (max-width: 900px) { .ms-feed .ms-feed__item:nth-last-child(n+3) { display: none; } }
 @media (min-width: 1680px) { .ms-feed { width: 260px; } }
 /* Подсказка «до своего клуба» в профиле */
 .ms-club-nudge { display: flex; align-items: center; gap: var(--ms-space-5); }
@@ -1383,3 +1404,8 @@ button.ms-player:focus-visible { outline: none; box-shadow: var(--ms-focus); }
 .ms-club-nudge__body b { font: var(--ms-fw-bold) var(--ms-fs-18)/1.25 var(--ms-font-display); }
 @media (max-width: 600px) { .ms-club-nudge { flex-wrap: wrap; } .ms-club-nudge .ms-btn { width: 100%; } }
 .ms-club-line { margin: var(--ms-space-2) 0 0; padding: var(--ms-space-2) var(--ms-space-3); border-radius: var(--ms-radius-md); background: var(--ms-amber-bg); color: var(--ms-amber-text); font-weight: var(--ms-fw-semibold); }
+/* Высокий блок хода (аукцион, подсказки) прокручивается сам — кнопки внизу колонки всегда видны. */
+@media (min-width: 901px) {
+  .ms-room > .ms-col--right > .ms-action { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  .ms-room > .ms-col--right > .ms-dock, .ms-room > .ms-col--right > .ms-dock__extra { flex: none; }
+}

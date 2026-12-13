@@ -12,7 +12,7 @@ ob_start();
   <?php if (!empty($roomNotice)): ?>
     <p class="ms-error" role="alert"><?= $e((string) $roomNotice) ?></p>
   <?php endif; ?>
-  <div class="ms-room" id="ms-room" data-game="<?= $e((string) $room['game']['id']) ?>" data-board="<?= $e((string) $room['board_name']) ?>" data-newbie="<?= !empty($room['newbie']) ? '1' : '0' ?>">
+  <div class="ms-room ms-room--solo" id="ms-room" data-game="<?= $e((string) $room['game']['id']) ?>" data-board="<?= $e((string) $room['board_name']) ?>" data-newbie="<?= !empty($room['newbie']) ? '1' : '0' ?>">
     <aside class="ms-col ms-col--left">
       <div class="ms-players" id="ms-players" aria-label="<?= __h('Игроки') ?>"></div>
       <div class="ms-react" id="ms-react" role="group" aria-label="<?= __h('Быстрые реакции') ?>" hidden></div>
@@ -22,6 +22,7 @@ ob_start();
     <section class="ms-col ms-col--center">
       <div class="ms-topbar" id="ms-topbar">
         <div class="ms-topbar__head">
+          <a class="ms-focus-home" href="/game" title="<?= __h('Мои игры') ?>" aria-label="<?= __h('Мои игры') ?>">‹ <?= __h('Моностейн') ?></a>
           <span class="ms-topbar__title" id="ms-title"><?= $e((string) $room['board_name']) ?></span>
           <span class="ms-timer" id="ms-timer" aria-live="off"></span>
         </div>
@@ -31,7 +32,6 @@ ob_start();
       </div>
       <div class="ms-boardwrap" id="ms-boardwrap">
         <svg id="ms-svg" role="img" aria-label="<?= __h('Игровое поле') ?>"></svg>
-        <div class="ms-hud" id="ms-hud" hidden></div>
         <div class="ms-tip" id="ms-tip" role="tooltip" hidden></div>
         <div class="ms-overlay hidden" id="ms-overlay"></div>
       </div>
