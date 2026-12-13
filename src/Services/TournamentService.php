@@ -335,6 +335,9 @@ final class TournamentService
         foreach ($this->repo->players($id) as $p) {
             $place = $p['place'] !== null ? (int) $p['place'] : null;
             $this->shop->awardTournament((int) $p['user_id'], $place !== null ? (self::PRIZE_XP[$place] ?? self::PARTICIPATION_XP) : self::PARTICIPATION_XP, $place === 1 ? self::CUP_ITEM : null);
+            if ($place === 1) {
+                $this->games->grantAchievements((int) $p['user_id'], ['champion'], null);
+            }
         }
     }
 }

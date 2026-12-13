@@ -624,3 +624,12 @@ CREATE TABLE IF NOT EXISTS club_requests (
 
 -- Быстрые реакции в партии хранятся рядом с чатом: kind = 'react', message — код реакции.
 ALTER TABLE game_chat_messages ADD COLUMN IF NOT EXISTS kind VARCHAR(10) NOT NULL DEFAULT 'text';
+
+-- Достижения игроков: одно на код, с партией, в которой получено.
+CREATE TABLE IF NOT EXISTS user_achievements (
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code VARCHAR(30) NOT NULL,
+  game_id UUID,
+  earned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, code)
+);

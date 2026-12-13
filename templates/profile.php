@@ -22,6 +22,20 @@ ob_start();
     <div class="ms-card ms-stat"><span class="ms-stat__v"><?= number_format((int) $gs['best_cash'], 0, '', ' ') ?></span><span class="muted small">лучший банк победы</span></div>
   </div>
   <p class="muted small">Рейтинг меняется только в <a href="/rating">рейтинговых партиях</a>: соперников подбирает очередь, ботов нет. Обычные столы и игры с друзьями — без очков. Правила общения, жалобы и журнал наказаний — на странице <a href="/moderation">«Модерация»</a>. Онлайн-партий: <?= (int) $gs['played_online'] ?>.</p>
+  <?php if (!empty($achievements)): $gotA = count(array_filter($achievements, static fn($a) => $a['at'] !== null)); ?>
+  <div class="ms-card ms-ach">
+    <h3 style="margin-bottom:8px">Достижения <span class="muted small"><?= $gotA ?> из <?= count($achievements) ?></span></h3>
+    <ul class="ms-ach__grid">
+      <?php foreach ($achievements as $a): ?>
+        <li class="ms-ach__item<?= $a['at'] === null ? ' is-locked' : '' ?>" title="<?= htmlspecialchars($a['desc'], ENT_QUOTES, 'UTF-8') ?>">
+          <span class="ms-ach__icon" aria-hidden="true"><?= htmlspecialchars($a['icon'], ENT_QUOTES, 'UTF-8') ?></span>
+          <span><b><?= htmlspecialchars($a['title'], ENT_QUOTES, 'UTF-8') ?></b>
+            <span class="small muted" style="display:block"><?= htmlspecialchars($a['desc'], ENT_QUOTES, 'UTF-8') ?> · +<?= (int) $a['xp'] ?> опыта<?= $a['at'] !== null ? ' · ' . date('d.m.Y', (int) $a['at']) : '' ?></span></span>
+        </li>
+      <?php endforeach; ?>
+    </ul>
+  </div>
+  <?php endif; ?>
   <div class="ms-form__row" style="align-items:start">
     <div class="ms-card">
       <h3 style="margin-bottom:8px">Последние партии</h3>

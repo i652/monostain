@@ -75,6 +75,7 @@ final class App
             $this->itemTradeService = new \Stain\Services\ItemTradeService(new \Stain\Repositories\ItemTradeRepository($pdo), $friendRepository);
             $clubRepository = new \Stain\Repositories\ClubRepository($pdo);
             $this->clubService = new \Stain\Services\ClubService($clubRepository, $gameRepository, $this->shopService);
+            $this->gameService->setAchievements(new \Stain\Repositories\AchievementRepository($pdo));
             $this->gameService->setClubTags(static fn(array $ids): array => $clubRepository->tagsFor($ids));
             $this->tournamentService = new \Stain\Services\TournamentService(new \Stain\Repositories\TournamentRepository($pdo), $this->gameService, $this->shopService);
             $this->tournamentService->setModeration($this->moderationService);
@@ -1169,6 +1170,7 @@ final class App
         $viewer = $actor;
         $user = $this->userRepository->findById((int) $actor['sub']);
         $gameStats = $this->gameService->profileStats($actor);
+        $achievements = $this->gameService->achievementsView((int) $actor['sub']);
         $title = 'Профиль - Моностейн';
         $description = 'Управление профилем';
         require dirname(__DIR__) . '/templates/profile.php';
