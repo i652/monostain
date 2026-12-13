@@ -355,6 +355,12 @@ PHP $PHP_VERSION, пул: $FPM_CHILDREN процессов, сайт: http://$SE
 $PUBLIC_IP $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)
 ----------------------------------------------------------------
 EOF
+IPV6=$(ip -6 addr show scope global 2>/dev/null | awk '/inet6/ && !/deprecated/ {sub("/.*","",$2); print $2; exit}')
+if [[ -n "$IPV6" ]]; then
+  echo "IPv6 для AAAA-записей домена: $IPV6"
+else
+  warn "Глобального IPv6 на сервере нет — AAAA-записи не добавляйте (или включите IPv6 в панели хостера)."
+fi
 if [[ -z "$DEPLOY_KEY" ]] && ! [[ -s "$APP_DIR/.ssh/authorized_keys" ]]; then
   warn "Ключ деплоя не задан: перезапустите с --deploy-key \"ssh-ed25519 ...\""
 fi
