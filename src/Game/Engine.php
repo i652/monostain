@@ -193,8 +193,8 @@ final class Engine
         $rules = self::MODES[$mode]['fixed'] + $rules;
         // Событие недели правит классику поверх версии правил.
         $event = (string) ($r['event'] ?? '');
-        if ($mode === 'classic' && isset(WeeklyEvent::EVENTS[$event])) {
-            $rules = array_merge($rules, WeeklyEvent::EVENTS[$event]['rules'], ['event' => $event]);
+        if ($mode === 'classic' && $event !== '' && WeeklyEvent::find($event) !== null) {
+            $rules = array_merge($rules, WeeklyEvent::find($event)['rules'], ['event' => $event]);
         }
         return $rules;
     }

@@ -134,7 +134,7 @@ final class GameService
         if ($this->truthy($data['event'] ?? false)) {
             $event = \Stain\Game\WeeklyEvent::current();
             $settings['rules'] = \Stain\Game\WeeklyEvent::rules($event['code'], $data);
-            $settings['event'] = ['code' => $event['code'], 'week' => $event['week'], 'title' => $event['title']];
+            $settings['event'] = ['code' => $event['code'], 'week' => $event['week'], 'title' => $event['title']] + (!empty($event['holiday']) ? ['holiday' => true] : []);
         }
         $gameId = $this->newUuidV4();
         $isPublic = $this->truthy($data['is_public'] ?? true);
@@ -648,6 +648,13 @@ final class GameService
             }
             if ($eventBonus) {
                 $this->shop->awardXp((int) $row['user_id'], \Stain\Game\WeeklyEvent::BONUS_XP);
+                if (!empty($gSettings['event']['holiday'])) {
+                    try {
+                        $this->shop->progressHoliday((int) $row['user_id'], (string) $gSettings['event']['code']);
+                    } catch (\Throwable $e) {
+                        \Stain\Log::exception($e, 'праздник: награды');
+                    }
+                }
             }
             $metrics = ['games' => 1, 'wins' => $won ? 1 : 0] + array_map('intval', $statsById[(int) $row['id']] ?? []);
             $this->shop->progressQuests((int) $row['user_id'], $metrics);

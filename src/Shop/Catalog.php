@@ -106,6 +106,8 @@ final class Catalog
             'token_compass' => ['kind' => 'token', 'title' => 'Компас', 'desc' => 'Награда сезона, 5 уровень', 'price' => null, 'glyph' => '✦'],
             'token_fork' => ['kind' => 'token', 'title' => 'Развилка', 'desc' => 'Награда пропуска, 10 уровень', 'price' => null, 'glyph' => '⑂'],
             'token_anchor' => ['kind' => 'token', 'title' => 'Якорь', 'desc' => 'Сезон 2, бесплатно, 5 уровень', 'price' => null, 'glyph' => '⚓'],
+            'token_snowflake' => ['kind' => 'token', 'title' => 'Снежинка', 'desc' => 'Новогодняя ярмарка: 1 партия', 'price' => null, 'glyph' => '❄'],
+            'token_blossom' => ['kind' => 'token', 'title' => 'Цветок', 'desc' => 'Весенняя оттепель: 1 партия', 'price' => null, 'glyph' => '❀'],
             'token_trident' => ['kind' => 'token', 'title' => 'Трезубец', 'desc' => 'Сезон 2, пропуск, 10 уровень', 'price' => null, 'glyph' => '♆'],
             // Кубики
             'dice_classic' => ['kind' => 'dice', 'title' => 'Белые', 'desc' => 'Классический пластик', 'price' => 0, 'style' => 'classic'],
@@ -117,6 +119,8 @@ final class Catalog
             'dice_route' => ['kind' => 'dice', 'title' => 'Маршрут', 'desc' => 'Награда сезона, 15 уровень', 'price' => null, 'style' => 'route'],
             'dice_harbor' => ['kind' => 'dice', 'title' => 'Морские', 'desc' => 'Сезон 2, пропуск, 3 уровень', 'price' => null, 'style' => 'harbor'],
             'dice_coral' => ['kind' => 'dice', 'title' => 'Коралловые', 'desc' => 'Сезон 2, бесплатно, 15 уровень', 'price' => null, 'style' => 'coral'],
+            'dice_snow' => ['kind' => 'dice', 'title' => 'Снежные', 'desc' => 'Новогодняя ярмарка: 3 партии', 'price' => null, 'style' => 'snow'],
+            'dice_thaw' => ['kind' => 'dice', 'title' => 'Оттепель', 'desc' => 'Весенняя оттепель: 3 партии', 'price' => null, 'style' => 'thaw'],
             // Темы поля (видите только вы)
             'theme_classic' => ['kind' => 'theme', 'title' => 'Классика', 'desc' => 'Светлое поле', 'price' => 0, 'style' => 'classic'],
             'theme_paper' => ['kind' => 'theme', 'title' => 'Бумага', 'desc' => 'Тёплые тона старой карты', 'price' => 14900, 'style' => 'paper'],
@@ -124,11 +128,14 @@ final class Catalog
             'theme_sunset' => ['kind' => 'theme', 'title' => 'Закат', 'desc' => 'Персиковые и розовые клетки', 'price' => 19900, 'style' => 'sunset'],
             'theme_crossroads' => ['kind' => 'theme', 'title' => 'Перекрёстки', 'desc' => 'Награда пропуска, 20 уровень', 'price' => null, 'style' => 'crossroads'],
             'theme_harbor' => ['kind' => 'theme', 'title' => 'Морской порт', 'desc' => 'Сезон 2, пропуск, 20 уровень', 'price' => null, 'style' => 'harbor'],
+            'theme_winter' => ['kind' => 'theme', 'title' => 'Зима', 'desc' => 'Новогодняя ярмарка: 10 партий', 'price' => null, 'style' => 'winter'],
             // Рамки профиля
             'frame_none' => ['kind' => 'frame', 'title' => 'Без рамки', 'desc' => '', 'price' => 0, 'style' => 'none'],
             'frame_plus' => ['kind' => 'frame', 'title' => 'Рамка «Плюс»', 'desc' => 'Для подписчиков «Моностейн+»', 'price' => null, 'style' => 'plus', 'plus' => true],
             'frame_season' => ['kind' => 'frame', 'title' => 'Рамка сезона', 'desc' => 'Награда пропуска, 30 уровень', 'price' => null, 'style' => 'season'],
             'frame_harbor' => ['kind' => 'frame', 'title' => 'Рамка «Маяк»', 'desc' => 'Сезон 2, пропуск, 30 уровень', 'price' => null, 'style' => 'harbor'],
+            'frame_garland' => ['kind' => 'frame', 'title' => 'Рамка «Гирлянда»', 'desc' => 'Новогодняя ярмарка: 6 партий', 'price' => null, 'style' => 'garland'],
+            'frame_bloom' => ['kind' => 'frame', 'title' => 'Рамка «Цветение»', 'desc' => 'Весенняя оттепель: 6 партий', 'price' => null, 'style' => 'bloom'],
             'frame_friend' => ['kind' => 'frame', 'title' => 'Рамка «Друг»', 'desc' => 'За приглашённого друга, который доиграл три партии', 'price' => null, 'style' => 'friend'],
             'frame_cup' => ['kind' => 'frame', 'title' => 'Рамка «Кубок»', 'desc' => 'Победителю турнира выходного дня', 'price' => null, 'style' => 'cup'],
             // Подписка и пропуск

@@ -93,6 +93,13 @@
   --ms-die-coral-bg: #FFE3DA;
   --ms-die-coral-ink: #A3402A;
   --ms-harbor: #1F6FA8;
+  --ms-die-snow-bg: #EAF4FF;
+  --ms-die-snow-ink: #2A5D9F;
+  --ms-die-thaw-bg: #E3F6D8;
+  --ms-die-thaw-ink: #3B7A1E;
+  --ms-garland-1: #D93A3A;
+  --ms-garland-2: #2E9E5B;
+  --ms-bloom: #E47BB0;
 
   /* ---------- Цвет: фишки игроков (порядок = TOKEN_COLORS в board-render.js) ---------- */
   --ms-player-1: #3B3FD8;
@@ -226,6 +233,13 @@ html[data-theme="night"] {
   --ms-die-coral-bg: #FFE3DA;
   --ms-die-coral-ink: #A3402A;
   --ms-harbor: #1F6FA8;
+  --ms-die-snow-bg: #EAF4FF;
+  --ms-die-snow-ink: #2A5D9F;
+  --ms-die-thaw-bg: #E3F6D8;
+  --ms-die-thaw-ink: #3B7A1E;
+  --ms-garland-1: #D93A3A;
+  --ms-garland-2: #2E9E5B;
+  --ms-bloom: #E47BB0;
 
   --ms-player-empty: #3E4656;
   --ms-grid-slot: #1E232D;
@@ -284,6 +298,10 @@ html[data-theme="night"] .ms-light {
 .ms-theme-crossroads {
   --ms-cell: #F7F7FF; --ms-cell-go: #FFF1C7; --ms-cell-jail: #ECEDF8;
   --ms-cell-go-to-jail: #FBE9E9; --ms-cell-special: #E4E5FB; --ms-cell-tax: #F1F1FD;
+}
+.ms-theme-winter {
+  --ms-cell: #F6FAFF; --ms-cell-go: #FFF1C7; --ms-cell-jail: #E6EDF6;
+  --ms-cell-go-to-jail: #FBE3E3; --ms-cell-special: #E1EEFB; --ms-cell-tax: #EEF4FB;
 }
 .ms-theme-harbor {
   --ms-cell: #F2F8FD; --ms-cell-go: #FFF1C7; --ms-cell-jail: #E3ECF4;

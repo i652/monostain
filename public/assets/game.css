@@ -118,6 +118,9 @@ body.is-game .footer, body.is-editor .footer { display: none; }
 .ms-die--season { background: var(--ms-die-season-bg); color: var(--ms-die-season-ink); border-color: var(--ms-amber); }
 .ms-die--route { background: var(--ms-die-route-bg); color: var(--ms-die-route-ink); border-color: var(--ms-die-route-ink); }
 .ms-die--harbor { background: var(--ms-die-harbor-bg); color: var(--ms-die-harbor-ink); border-color: var(--ms-die-harbor-bg); }
+.ms-die--snow { background: var(--ms-die-snow-bg); color: var(--ms-die-snow-ink); border-color: var(--ms-die-snow-ink); }
+.ms-die--thaw { background: var(--ms-die-thaw-bg); color: var(--ms-die-thaw-ink); border-color: var(--ms-die-thaw-ink); }
+.ms-die--sm { width: 24px; height: 24px; font-size: 13px; }
 .ms-die--coral { background: var(--ms-die-coral-bg); color: var(--ms-die-coral-ink); border-color: var(--ms-die-coral-ink); }
 @keyframes ms-shake { 0% { transform: rotate(0); } 25% { transform: rotate(-15deg); } 50% { transform: rotate(12deg); } 75% { transform: rotate(-6deg); } 100% { transform: rotate(0); } }
 .ms-timer { font: 600 13px Inter, sans-serif; color: var(--ms-text-2); min-width: 54px; text-align: right; }
@@ -204,6 +207,8 @@ body.is-game .footer, body.is-editor .footer { display: none; }
 .ms-frame--plus { border-color: var(--ms-indigo); box-shadow: 0 0 0 3px var(--ms-indigo-bg); }
 .ms-frame--season { border-color: var(--ms-amber); box-shadow: 0 0 0 3px var(--ms-amber-bg); }
 .ms-frame--harbor { border-color: var(--ms-harbor); box-shadow: 0 0 0 3px var(--ms-die-coral-bg); }
+.ms-frame--garland { border-color: var(--ms-garland-1); box-shadow: 0 0 0 3px var(--ms-garland-2); }
+.ms-frame--bloom { border-color: var(--ms-bloom); box-shadow: 0 0 0 3px var(--ms-die-thaw-bg); }
 .ms-frame--friend { border-color: var(--ms-ok); box-shadow: 0 0 0 3px var(--ms-indigo-bg); }
 .ms-frame--cup { border-color: var(--ms-amber); box-shadow: 0 0 0 2px var(--ms-amber), 0 0 0 5px var(--ms-amber-bg); }
 .ms-progress { height: 10px; border-radius: 99px; background: var(--ms-bg); border: 1px solid var(--ms-line); overflow: hidden; }
@@ -528,3 +533,12 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-an-heat { background: color-mix(in srgb, var(--ms-indigo-text) calc(var(--a, 0) * 1%), transparent); }
 @media (max-width: 600px) { .ms-an-funnel li { grid-template-columns: 1fr 70px; } .ms-an-funnel__track { grid-column: 1 / -1; grid-row: 2; } }
 
+
+/* Праздник: дорожка наград в баннере лобби */
+.ms-holiday { list-style: none; margin: 10px 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.ms-holiday__step { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface); opacity: .75; }
+.ms-holiday__step.is-done { opacity: 1; border-color: var(--ms-ok); }
+.ms-holiday__icon { display: grid; place-items: center; width: 28px; height: 28px; font-size: 18px; }
+.ms-holiday__icon .ms-frame-prev { width: 22px; height: 22px; border-width: 2px; }
+.ms-theme-chip { width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--ms-line); background: linear-gradient(135deg, var(--ms-cell-go) 50%, var(--ms-cell-special) 50%); }
+.ms-event__soon { margin-top: 8px; }

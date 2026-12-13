@@ -162,6 +162,24 @@ final class ShopRepository
         $stmt->execute(['u' => $userId, 's' => $season, 'x' => $xp]);
     }
 
+    /** +1 доигранная партия праздника; возвращает новое число. */
+    public function addHolidayGame(int $userId, string $holiday): int
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO holiday_progress (user_id, holiday, games) VALUES (:u, :h, 1)
+             ON CONFLICT (user_id, holiday) DO UPDATE SET games = holiday_progress.games + 1 RETURNING games'
+        );
+        $stmt->execute(['u' => $userId, 'h' => $holiday]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    public function holidayGames(int $userId, string $holiday): int
+    {
+        $stmt = $this->pdo->prepare('SELECT games FROM holiday_progress WHERE user_id = :u AND holiday = :h');
+        $stmt->execute(['u' => $userId, 'h' => $holiday]);
+        return (int) ($stmt->fetchColumn() ?: 0);
+    }
+
     public function streakRow(int $userId): ?array
     {
         $stmt = $this->pdo->prepare('SELECT streak, best, last_day::text AS last_day FROM login_streaks WHERE user_id = :u');

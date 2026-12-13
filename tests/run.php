@@ -11,6 +11,7 @@ require_once __DIR__ . '/TournamentTest.php';
 require_once __DIR__ . '/ClubTest.php';
 require_once __DIR__ . '/EventTest.php';
 require_once __DIR__ . '/I18nTest.php';
+require_once __DIR__ . '/HolidayTest.php';
 require_once __DIR__ . '/AchievementTest.php';
 require_once __DIR__ . '/SeasonTest.php';
 
@@ -23,6 +24,7 @@ TournamentTest::run();
 ClubTest::run();
 EventTest::run();
 I18nTest::run();
+HolidayTest::run();
 AchievementTest::run();
 SeasonTest::run();
 echo "tests/run.php: OK\n";
