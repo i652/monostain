@@ -362,11 +362,17 @@
   }
 
   // Новые достижения за эту партию.
+  function spriteIcon(name) {
+    var m = document.querySelector('meta[name="ms-sprite"]');
+    var url = (m && m.content) || '/assets/icons/sprite.svg';
+    return '<svg class="ms-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="' + esc(url) + '#' + esc(String(name).replace(/[^a-z0-9_-]/g, '')) + '"></use></svg>';
+  }
+
   function achievementsLine() {
     var list = (S.snap && S.snap.achievements) || [];
     if (!list.length) return '';
     return ('<div class="ms-ach-new"><span class="small muted">' + T('Новые достижения:') + '</span> ') + list.map(function (a) {
-      return '<span class="ms-pill ms-pill--amber" title="' + esc(a.desc) + '">' + esc(a.icon) + ' ' + esc(a.title) + ' +' + a.xp + '</span>';
+      return '<span class="ms-pill ms-pill--amber" title="' + esc(a.desc) + '">' + spriteIcon('ach-' + a.code) + ' ' + esc(a.title) + ' +' + a.xp + '</span>';
     }).join(' ') + (' <a class="small" href="/profile">' + T('все') + '</a></div>');
   }
 

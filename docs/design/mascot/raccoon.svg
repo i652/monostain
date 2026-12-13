@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Енот Стейн">
+  <g stroke="#14171F" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <!-- хвост -->
+    <path d="M142 186 C176 180 186 150 172 128 C166 120 156 124 158 134 C164 152 152 166 136 170 Z" fill="#9AA0AC"/>
+    <path d="M168 132 L160 140 M174 146 L162 150 M170 162 L158 160" stroke-width="5"/>
+    <!-- тело -->
+    <path d="M56 200 C54 164 74 142 100 142 C126 142 146 164 144 200 Z" fill="#9AA0AC"/>
+    <path d="M80 200 C80 176 88 166 100 166 C112 166 120 176 120 200 Z" fill="#E7E9EE" stroke="none"/>
+    <!-- уши -->
+    <path d="M50 70 L48 30 L80 50 Z" fill="#9AA0AC"/>
+    <path d="M150 70 L152 30 L120 50 Z" fill="#9AA0AC"/>
+    <!-- голова -->
+    <path d="M100 44 C140 44 164 70 166 98 C168 118 140 142 100 142 C60 142 32 118 34 98 C36 70 60 44 100 44 Z" fill="#9AA0AC"/>
+    <!-- маска -->
+    <path d="M46 96 C52 80 72 78 92 92 C96 96 104 96 108 92 C128 78 148 80 154 96 C150 110 134 114 118 108 C108 104 92 104 82 108 C66 114 50 110 46 96 Z" fill="#3D4350"/>
+    <!-- морда -->
+    <path d="M72 116 C76 104 124 104 128 116 C130 132 114 140 100 140 C86 140 70 132 72 116 Z" fill="#F3F4F7"/>
+    <ellipse cx="100" cy="114" rx="9" ry="6" fill="#14171F"/>
+    <path d="M100 120 V126 M90 128 C96 133 104 133 110 128" fill="none"/>
+    <!-- каска -->
+    <path d="M56 58 C58 22 142 22 144 58 Z" fill="#F2A900"/>
+    <path d="M44 60 H156 C156 66 152 68 148 68 H52 C48 68 44 66 44 60 Z" fill="#F2A900"/>
+    <path d="M100 27 V58" stroke-width="4"/>
+  </g>
+  <rect x="80" y="40" width="40" height="10" rx="3" fill="#3B3FD8"/>
+  <!-- глаза -->
+  <ellipse cx="74" cy="96" rx="6" ry="7" fill="#fff"/><ellipse cx="126" cy="96" rx="6" ry="7" fill="#fff"/>
+  <circle cx="75" cy="97" r="3.5" fill="#14171F"/><circle cx="127" cy="97" r="3.5" fill="#14171F"/>
+  <!-- домик в лапах -->
+  <g stroke="#14171F" stroke-width="4" stroke-linejoin="round">
+    <path d="M30 164 L52 146 L74 164 V190 H30 Z" fill="#2E9E5B"/>
+    <path d="M26 166 L52 142 L78 166" fill="none"/>
+    <rect x="46" y="172" width="12" height="18" fill="#fff"/>
+    <ellipse cx="74" cy="178" rx="11" ry="9" fill="#9AA0AC"/>
+  </g>
+</svg>

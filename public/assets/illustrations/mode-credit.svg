@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 96" width="160" height="96" fill="none" style="stroke:var(--ms-ill-ink,var(--ms-text,#14171F))" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="0" y="0" width="160" height="96" rx="12" style="fill:var(--ms-ill-bg,var(--ms-surface-2,#F3F4F7))" stroke="none"/>
+  <title>Кредит</title>
+  <path d="M22 36 60 16l38 20z" style="fill:var(--ms-amber,#F2A900)"/><rect x="26" y="36" width="68" height="6" style="fill:var(--ms-ill-paper,var(--ms-surface,#FFFFFF))"/>
+  <path d="M33 42v28M47 42v28M61 42v28M75 42v28M89 42v28" stroke-width="3"/><rect x="20" y="70" width="80" height="8" rx="2" style="fill:var(--ms-ill-paper,var(--ms-surface,#FFFFFF))"/>
+  <circle cx="128" cy="34" r="18" style="fill:var(--ms-indigo-bg,#F1F1FD)"/><text x="128" y="39" text-anchor="middle" style="font:700 10px var(--ms-font-display,Unbounded,sans-serif);fill:var(--ms-indigo-text,#3B3FD8)" stroke="none">10%</text>
+  <ellipse cx="128" cy="76" rx="12" ry="4" style="fill:var(--ms-amber,#F2A900)"/><path d="M116 76v-5M140 76v-5"/><ellipse cx="128" cy="71" rx="12" ry="4" style="fill:var(--ms-amber,#F2A900)"/>
+</svg>

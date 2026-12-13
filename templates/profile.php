@@ -40,7 +40,7 @@ ob_start();
     <ul class="ms-ach__grid">
       <?php foreach ($achievements as $a): ?>
         <li class="ms-ach__item<?= $a['at'] === null ? ' is-locked' : '' ?>" title="<?= __h($a['desc']) ?>">
-          <span class="ms-ach__icon" aria-hidden="true"><?= htmlspecialchars($a['icon'], ENT_QUOTES, 'UTF-8') ?></span>
+          <span class="ms-ach__icon"><?= \Stain\Util\Icon::svg('ach-' . $a['code']) ?></span>
           <span><b><?= __h($a['title']) ?></b>
             <span class="small muted" style="display:block"><?= __h($a['desc']) ?> · +<?= (int) $a['xp'] ?> <?= __h('опыта') ?><?= $a['at'] !== null ? ' · ' . date('d.m.Y', (int) $a['at']) : '' ?></span></span>
         </li>

@@ -76,10 +76,10 @@ body.is-game .footer, body.is-editor .footer { display: none; }
 .ms-cell:hover .ms-cell__bg { stroke: var(--ms-text-4); }
 .ms-cell__name { font: 600 11.5px Inter, sans-serif; fill: var(--ms-text); }
 .ms-cell__price { font: 500 11px Inter, sans-serif; fill: var(--ms-text-3); }
-.ms-cell__icon { font: 700 18px Inter, sans-serif; fill: var(--ms-teal); }
-.ms-cell--go .ms-cell__icon { fill: var(--ms-amber-text); }
-.ms-cell--go_to_jail .ms-cell__icon { fill: var(--ms-error); }
-.ms-cell--jail .ms-cell__icon, .ms-cell--tax .ms-cell__icon, .ms-cell--railroad .ms-cell__icon, .ms-cell--utility .ms-cell__icon { fill: var(--ms-text-2); }
+.ms-cell__icon { color: var(--ms-teal); --ms-icon-fill: var(--ms-surface); }
+.ms-cell--go .ms-cell__icon { color: var(--ms-amber-text); }
+.ms-cell--go_to_jail .ms-cell__icon { color: var(--ms-error-ink); }
+.ms-cell--jail .ms-cell__icon, .ms-cell--tax .ms-cell__icon, .ms-cell--railroad .ms-cell__icon, .ms-cell--utility .ms-cell__icon { color: var(--ms-text-2); }
 .ms-cell__hl { fill: none; stroke: transparent; stroke-width: 4; pointer-events: none; }
 .ms-cell.is-hl .ms-cell__hl { stroke: var(--ms-indigo); }
 .ms-cell.is-hl-alt .ms-cell__hl { stroke: var(--ms-amber); }
@@ -306,12 +306,16 @@ body.is-game .footer, body.is-editor .footer { display: none; }
   body.is-game main.container { padding: 8px; }
   /* На маленьком поле прячем подписи: остаются полоса группы, иконка и фишки. Подробности — по нажатию. */
   .ms-room .ms-cell__name, .ms-room .ms-cell__price, .ms-room .ms-fork { display: none; }
-  .ms-room .ms-cell__icon { font-size: 34px; transform: translateY(18px); }
+  .ms-room .ms-cell__icon { transform: translate(50px, 36px) scale(1.75) translate(-50px, -20px); }
   .ms-topbar__title { font-size: 14px; }
   .ms-shop__grid { grid-template-columns: repeat(2, 1fr); }
   .ms-lobby { gap: 12px; }
   .ms-boards { grid-template-columns: 1fr 1fr; }
 }
+
+/* Иконки из спрайта (public/assets/icons/sprite.svg, src/Util/Icon.php). Контур — currentColor,
+   заливки — токены; --ms-icon-accent / --ms-icon-fill переопределяют акцент и «бумагу». */
+.ms-icon { display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -0.25em; flex: none; overflow: visible; }
 
 /* Версии правил в форме создания стола */
 .ms-modes { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
@@ -319,6 +323,9 @@ body.is-game .footer, body.is-editor .footer { display: none; }
 .ms-mode { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-lg, 12px); background: var(--ms-surface); cursor: pointer; }
 .ms-mode input { position: absolute; opacity: 0; pointer-events: none; }
 .ms-mode__title { font-weight: 700; }
+.ms-mode__art { display: block; width: 100%; height: auto; aspect-ratio: 5 / 3; border-radius: var(--ms-radius-sm); }
+.ms-mode__head { display: flex; align-items: center; gap: var(--ms-space-2); }
+.ms-mode__head .ms-icon { width: 20px; height: 20px; color: var(--ms-text); }
 .ms-mode:has(input:checked) { border-color: var(--ms-indigo); box-shadow: 0 0 0 2px var(--ms-indigo) inset; }
 .ms-mode:has(input:focus-visible) { outline: 2px solid var(--ms-indigo); outline-offset: 2px; }
 
@@ -493,7 +500,9 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-ach__item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--ms-line); border-radius: 10px; }
 .ms-ach__item.is-locked { opacity: .5; }
 .ms-ach__item.is-locked .ms-ach__icon { filter: grayscale(1); }
-.ms-ach__icon { font-size: 24px; line-height: 1; }
+.ms-ach__icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--ms-radius-pill); background: var(--ms-amber-bg); color: var(--ms-text); }
+.ms-ach__icon .ms-icon { width: 24px; height: 24px; }
+.ms-pill .ms-icon { width: 14px; height: 14px; }
 .ms-ach-new { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
 
 /* Приглашение друзей */

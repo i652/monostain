@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <title>Квартал отелей</title>
+  <path d="M2.5 20.5h19"/><rect x="3" y="9" width="5" height="11.5" rx="1" style="fill:var(--ms-icon-accent,var(--ms-amber,#F2A900))"/><rect x="9.5" y="5" width="5" height="15.5" rx="1" style="fill:var(--ms-icon-accent,var(--ms-amber,#F2A900))"/><rect x="16" y="9" width="5" height="11.5" rx="1" style="fill:var(--ms-icon-accent,var(--ms-amber,#F2A900))"/>
+  <path d="M5.5 12v1M12 8v1M12 12v1M18.5 12v1M5.5 16v1M12 16v1M18.5 16v1"/>
+</svg>

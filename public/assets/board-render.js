@@ -11,8 +11,12 @@
     go: '#FFF1C7', jail: '#EEF0F3', go_to_jail: '#FBE9E9', free: '#E8F6F6',
     chance: '#E8F6F6', chest: '#E8F6F6', tax: '#F7F8FA', railroad: '#FFFFFF', utility: '#FFFFFF', property: '#FFFFFF'
   };
-  var TYPE_ICON = { go: '➜', jail: '▦', go_to_jail: '⚑', free: 'P', chance: '?', chest: '◆', tax: '₽', railroad: '🚉', utility: '⚡' };
-  var TYPE_ICON_SAFE = { railroad: '▤', utility: 'ϟ' };
+  // Иконки клеток — символы cell-* из спрайта (public/assets/icons/sprite.svg).
+  var TYPE_ICON = { go: 1, jail: 1, go_to_jail: 1, free: 1, chance: 1, chest: 1, tax: 1, railroad: 1, utility: 1 };
+  function spriteUrl() {
+    var m = document.querySelector('meta[name="ms-sprite"]');
+    return (m && m.content) || '/assets/icons/sprite.svg';
+  }
 
   function el(name, attrs, parent) {
     var n = document.createElementNS(NS, name);
@@ -181,8 +185,10 @@
       el('path', { d: 'M0,8 a8,8 0 0 1 8,-8 h' + (S - 16) + ' a8,8 0 0 1 8,8 v14 h-' + S + ' z', fill: col }, g);
       top = 24;
     } else {
-      var icon = el('text', { class: 'ms-cell__icon', x: S / 2, y: 30, 'text-anchor': 'middle' }, g);
-      icon.textContent = TYPE_ICON_SAFE[c.type] || TYPE_ICON[c.type] || '';
+      if (TYPE_ICON[c.type]) {
+        var ig = el('g', { class: 'ms-cell__icon' }, g);
+        el('use', { href: spriteUrl() + '#cell-' + c.type, x: S / 2 - 12, y: 8, width: 24, height: 24, 'aria-hidden': 'true' }, ig);
+      }
       top = 36;
     }
     var lines = wrap(c.name || '', 12);

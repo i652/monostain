@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <title>Скорость</title>
+  <rect x="2.5" y="9" width="9" height="9" rx="2" style="fill:var(--ms-icon-fill,var(--ms-surface,#FFFFFF))"/><rect x="10" y="5" width="9" height="9" rx="2" style="fill:var(--ms-icon-fill,var(--ms-surface,#FFFFFF))"/>
+  <rect x="15" y="13" width="7" height="7" rx="1.8" style="fill:var(--ms-icon-accent,var(--ms-amber,#F2A900))"/>
+  <circle cx="7" cy="13.5" r="1" fill="currentColor" stroke="none"/><circle cx="12.5" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="11.5" r="1" fill="currentColor" stroke="none"/>
+  <circle cx="18.5" cy="16.5" r="1" fill="currentColor" stroke="none"/>
+</svg>
