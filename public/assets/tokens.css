@@ -93,6 +93,7 @@
   --ms-die-coral-bg: #FFE3DA;
   --ms-die-coral-ink: #A3402A;
   --ms-harbor: #1F6FA8;
+  --ms-mascot-bg: #FFF1C7;        /* подложка Мишки: «игрушка» одинакова в обеих темах */
   --ms-die-neon-bg: #1B1240;
   --ms-die-neon-ink: #3EF0E0;
   --ms-die-asphalt-bg: #4A4F57;
@@ -188,6 +189,7 @@
 
 /* ---------- Тёмная тема ---------- */
 html[data-theme="night"] {
+  --ms-mascot-bg: #FFE7A8;
   color-scheme: dark;
   --ms-indigo: #5B5FEF;
   --ms-indigo-hover: #7377FF;

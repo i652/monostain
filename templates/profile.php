@@ -52,6 +52,7 @@ ob_start();
     <div class="ms-card">
       <h3 style="margin-bottom:8px"><?= __h('Последние партии') ?></h3>
       <?php if ($gs['recent'] === []): ?>
+        <img class="ms-mascot ms-mascot--empty" src="/assets/mascot/mishka-empty.svg" alt="" width="96" height="105">
         <p class="muted small"><?= __h('Пока пусто —') ?> <a href="/game/new"><?= __h('сыграйте первую') ?></a>.</p>
       <?php endif; ?>
       <div class="ms-tables">
