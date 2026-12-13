@@ -1165,7 +1165,7 @@ final class GameService
                 'author' => $this->truthy($row['is_player_board'] ?? false) ? (string) ($row['author'] ?? '') : '',
                 'cells' => count($board['cells']),
                 'branches' => $branches,
-                'valid' => Board::validate($board) === [],
+                'valid' => Board::publishErrors($board) === [],
                 'preview' => array_map(static fn(array $c): array => [$c['x'], $c['y'], $c['type'], $c['group']], array_values($board['cells'])),
                 'theme' => (string) ($board['theme'] ?? ''),
                 'icon' => isset($board['theme']) ? self::boardArt($board['theme'] . '-icon') : null,
@@ -1256,7 +1256,7 @@ final class GameService
         if (!$approve && $note === '') {
             throw new \InvalidArgumentException('Напишите автору, что исправить');
         }
-        if ($approve && Board::validate($this->loadBoard($templateId)) !== []) {
+        if ($approve && Board::publishErrors($this->loadBoard($templateId)) !== []) {
             throw new \InvalidArgumentException('В поле есть ошибки проверки — его нельзя опубликовать');
         }
         $this->games->setBoardReview($templateId, $approve ? 'approved' : 'rejected', $note !== '' ? $note : null, $approve);
@@ -1291,7 +1291,7 @@ final class GameService
             }
         }
         $board = $this->boardFromInput($data['board'] ?? []);
-        $errors = Board::validate($board);
+        $errors = Board::publishErrors($board);
         if (($published || $submit) && $errors !== []) {
             throw new \InvalidArgumentException(($submit ? 'Отправить на проверку' : 'Опубликовать') . ' нельзя: ' . implode('; ', array_slice($errors, 0, 3)));
         }
