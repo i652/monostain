@@ -29,10 +29,18 @@ final class GameService
     ) {}
 
     private ?PushService $push = null;
+    /** @var (callable(list<int>): array<int,string>)|null */
+    private $clubTags = null;
 
     public function setPush(?PushService $push): void
     {
         $this->push = $push;
+    }
+
+    /** Источник тегов клубов: fn(list<int> $userIds): array<userId, TAG>. */
+    public function setClubTags(?callable $fn): void
+    {
+        $this->clubTags = $fn;
     }
 
     /** Для рассылки: ход в партии всё ещё за этим игроком. */
@@ -244,6 +252,10 @@ final class GameService
         $board = $this->loadBoard((int) $game['board_template_id']);
         $userIds = array_values(array_filter(array_map(static fn(array $p): int => (int) ($p['user_id'] ?? 0), $players)));
         $skins = $this->shop?->skinsFor($userIds) ?? [];
+        // Тег клуба рядом с именем за столом.
+        foreach ($this->clubTags !== null ? ($this->clubTags)($userIds) : [] as $uid => $tag) {
+            $skins[$uid] = ($skins[$uid] ?? []) + ['club' => $tag];
+        }
         $list = array_map(fn(array $p): array => [
             'id' => (int) $p['id'],
             'name' => (string) $p['nickname_snapshot'],

@@ -72,6 +72,15 @@ trait AppRouteRegistration
             }
             $this->respondJson(['ok' => true]);
         });
+        $r->map('GET', '#^/clubs$#', function (): void {
+            $this->renderClubs();
+        });
+        $r->map('GET', '#^/clubs/([0-9]+)$#', function (array $m): void {
+            $this->renderClubs((int) $m[1]);
+        });
+        $r->map('POST', '#^/api/v1/clubs(?:/(leave|[0-9]+/[a-z]+))?$#', function (array $m): void {
+            $this->handleClubApi((string) ($m[1] ?? ''));
+        });
         $r->map('GET', '#^/tournaments$#', function (): void {
             $this->renderTournaments();
         });
@@ -496,7 +505,7 @@ trait AppRouteRegistration
 
         $r->map('GET', '#^/([a-z0-9-]+)$#', function (array $m): ?bool {
             $seg = $m[1];
-            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile', 'shop', 'pay', 'watch', 'friends', 'rating', 'moderation', 'boards', 'trades', 'tournaments'];
+            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile', 'shop', 'pay', 'watch', 'friends', 'rating', 'moderation', 'boards', 'trades', 'tournaments', 'clubs'];
             if (in_array($seg, $reservedSingle, true)) {
                 return false;
             }

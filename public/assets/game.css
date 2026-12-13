@@ -429,3 +429,27 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-tour-new { display: grid; gap: 8px; max-width: 420px; }
 .ms-tour-new label { display: grid; gap: 4px; }
 
+/* Клубы */
+.ms-club-tag { display: inline-block; padding: 0 5px; border-radius: 5px; font-size: 11px; font-weight: 700; letter-spacing: .03em; background: var(--ms-indigo-bg); color: var(--ms-indigo-text); vertical-align: 1px; }
+.ms-clubs { display: grid; gap: 8px; }
+.ms-club-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--ms-line); border-radius: 10px; color: var(--ms-text); text-decoration: none; }
+.ms-club-row:hover { border-color: var(--ms-line-strong); }
+.ms-club-row.is-mine { background: var(--ms-indigo-bg); }
+.ms-club-row__place { color: var(--ms-text-3); text-align: right; font-variant-numeric: tabular-nums; }
+.ms-club-row__about { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-club-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.ms-club-head h1 { margin: 0; }
+.ms-club-cols { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.ms-club-members { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ms-club-members li { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--ms-line); }
+.ms-club-members li:last-child { border-bottom: 0; }
+.ms-club-members__name { flex: 1; min-width: 0; }
+.ms-club-online { width: 8px; height: 8px; border-radius: 50%; background: var(--ms-line-strong); flex: none; }
+.ms-club-online.is-on { background: var(--ms-ok); }
+.ms-club-form { display: grid; gap: 8px; }
+.ms-club-form label { display: grid; gap: 4px; }
+.ms-club-form .ms-check { display: flex; gap: 8px; align-items: center; }
+@media (max-width: 760px) {
+  .ms-club-cols { grid-template-columns: 1fr; }
+}
+

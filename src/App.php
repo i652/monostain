@@ -33,6 +33,7 @@ final class App
     private ?\Stain\Services\FriendService $friendService = null;
     private ?\Stain\Services\MatchService $matchService = null;
     private ?\Stain\Services\TournamentService $tournamentService = null;
+    private ?\Stain\Services\ClubService $clubService = null;
     private ?\Stain\Services\ModerationService $moderationService = null;
     private ?\Stain\Services\ItemTradeService $itemTradeService = null;
     private ?\Stain\Services\PushService $pushService = null;
@@ -72,6 +73,9 @@ final class App
             $friendRepository = new \Stain\Repositories\FriendRepository($pdo);
             $this->friendService = new \Stain\Services\FriendService($friendRepository, $this->userRepository, $this->gameService);
             $this->itemTradeService = new \Stain\Services\ItemTradeService(new \Stain\Repositories\ItemTradeRepository($pdo), $friendRepository);
+            $clubRepository = new \Stain\Repositories\ClubRepository($pdo);
+            $this->clubService = new \Stain\Services\ClubService($clubRepository, $gameRepository, $this->shopService);
+            $this->gameService->setClubTags(static fn(array $ids): array => $clubRepository->tagsFor($ids));
             $this->tournamentService = new \Stain\Services\TournamentService(new \Stain\Repositories\TournamentRepository($pdo), $this->gameService, $this->shopService);
             $this->tournamentService->setModeration($this->moderationService);
             $this->matchService = new \Stain\Services\MatchService(new \Stain\Repositories\MatchRepository($pdo), $gameRepository, $this->userRepository, $this->gameService);
@@ -184,6 +188,7 @@ final class App
             ['POST', '#^/api/v1/shop/streak$#', 10, 60, 'user'],
             ['POST', '#^/api/v1/trades(/|$)#', 20, 60, 'user'],
             ['POST', '#^/api/v1/tournaments(/|$)#', 20, 60, 'user'],
+            ['POST', '#^/api/v1/clubs(/|$)#', 30, 60, 'user'],
             ['POST', '#^/api/v1/push/#', 10, 60, 'user'],
             ['POST', '#^/api/v1/moderation/sanctions/[0-9]+/appeal$#', 5, 3600, 'user'],
         ];
@@ -1294,6 +1299,54 @@ final class App
         $title = 'Рейтинг - Моностейн';
         $description = 'Лиги, лидеры недели и рейтинговый поиск';
         require dirname(__DIR__) . '/templates/rating.php';
+    }
+
+    private function renderClubs(int $id = 0): void
+    {
+        $viewer = $this->requireAuth();
+        try {
+            $clubData = $id > 0 ? $this->clubService->clubPage($viewer, $id) : $this->clubService->listPage($viewer, (string) ($_GET['q'] ?? ''));
+        } catch (\RuntimeException $e) {
+            if ($e->getMessage() !== 'Not found') {
+                throw $e;
+            }
+            http_response_code(404);
+            $title = 'Клуб не найден - Моностейн';
+            $description = 'Такого клуба нет или он распущен';
+            require dirname(__DIR__) . '/templates/404.php';
+            return;
+        }
+        $clubData['view'] = $id > 0 ? 'club' : 'list';
+        $title = ($id > 0 ? $clubData['club']['name'] : 'Клубы') . ' - Моностейн';
+        $description = 'Клубы: общий рейтинг, клубные столы и тег за игровым столом';
+        require dirname(__DIR__) . '/templates/clubs.php';
+    }
+
+    private function handleClubApi(string $path): void
+    {
+        $actor = $this->requireAuth();
+        $in = $this->jsonInput();
+        $c = $this->clubService;
+        $uid = (int) ($in['user_id'] ?? 0);
+        $r = match (true) {
+            $path === '' => $c->create($actor, (string) ($in['name'] ?? ''), (string) ($in['tag'] ?? ''), (string) ($in['about'] ?? ''), ($in['open'] ?? true) !== false),
+            $path === 'leave' => $c->leave($actor),
+            (bool) preg_match('#^(\d+)/(join|cancel|update|kick|role|request|delete)$#', $path, $m) => match ($m[2]) {
+                'join' => $c->join($actor, (int) $m[1]),
+                'cancel' => $c->cancelRequest($actor, (int) $m[1]),
+                'update' => $c->update($actor, (int) $m[1], (string) ($in['about'] ?? ''), ($in['open'] ?? true) !== false),
+                'kick' => $c->kick($actor, (int) $m[1], $uid),
+                'role' => $c->setRole($actor, (int) $m[1], $uid, (string) ($in['role'] ?? '')),
+                'request' => $c->decideRequest($actor, (int) $m[1], $uid, ($in['accept'] ?? false) === true),
+                'delete' => $c->adminDelete($actor, (int) $m[1]),
+            },
+            default => null,
+        };
+        if ($r === null) {
+            $this->respondJson(['error' => 'Not found', 'code' => 'NOT_FOUND'], 404);
+            return;
+        }
+        $this->respondJson($r, $path === '' ? 201 : 200);
     }
 
     private function renderTournaments(): void
