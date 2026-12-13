@@ -42,6 +42,25 @@ trait AppRouteRegistration
         $r->map('GET', '#^/game$#', function (): void {
             $this->renderGames();
         });
+        $r->map('GET', '#^/friends$#', function (): void {
+            $this->renderFriends();
+        });
+        $r->map('GET', '#^/api/v1/friends$#', function (): void {
+            $this->handleFriendsApi('GET', null, null);
+        });
+        $r->map('POST', '#^/api/v1/friends$#', function (): void {
+            $this->handleFriendsApi('POST', null, null);
+        });
+        $r->map('POST', '#^/api/v1/friends/([0-9]+)/(accept|invite)$#', function (array $m): void {
+            $this->handleFriendsApi('POST', (int) $m[1], (string) $m[2]);
+        });
+        $r->map('DELETE', '#^/api/v1/friends/([0-9]+)$#', function (array $m): void {
+            $this->handleFriendsApi('DELETE', (int) $m[1], null);
+        });
+        $r->map('POST', '#^/api/v1/friends/from-game/([a-f0-9-]{36})$#', function (array $m): void {
+            $actor = $this->requireAuth();
+            $this->respondJson(['sent' => $this->friendService->requestFromGame($actor, (string) $m[1])]);
+        });
         $r->map('GET', '#^/watch$#', function (): void {
             $this->renderWatch();
         });
@@ -395,7 +414,7 @@ trait AppRouteRegistration
 
         $r->map('GET', '#^/([a-z0-9-]+)$#', function (array $m): ?bool {
             $seg = $m[1];
-            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile', 'shop', 'pay', 'watch'];
+            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile', 'shop', 'pay', 'watch', 'friends'];
             if (in_array($seg, $reservedSingle, true)) {
                 return false;
             }

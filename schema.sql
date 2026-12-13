@@ -435,3 +435,15 @@ CREATE UNLOGGED TABLE IF NOT EXISTS rate_limits (
 UPDATE game_board_templates SET name = 'Классическое кольцо'
 WHERE name = 'Классическая Монополия'
   AND NOT EXISTS (SELECT 1 FROM game_board_templates WHERE name = 'Классическое кольцо');
+
+-- Друзья: заявка requester → addressee; accepted — взаимная дружба.
+CREATE TABLE IF NOT EXISTS friendships (
+  requester_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  addressee_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status VARCHAR(10) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (requester_id, addressee_id),
+  CHECK (requester_id <> addressee_id)
+);
+CREATE INDEX IF NOT EXISTS idx_friendships_addressee ON friendships (addressee_id, status);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ;

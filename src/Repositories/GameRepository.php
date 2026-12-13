@@ -136,10 +136,12 @@ final class GameRepository
     public function listActiveInvitesForUser(int $userId): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT i.*
+            "SELECT i.*, u.nickname AS from_nickname
              FROM game_invites i
+             JOIN games g ON g.id = i.game_id AND g.status = 'waiting'
+             LEFT JOIN users u ON u.id = i.created_by_user_id
              WHERE i.invited_user_id = :uid AND i.status = :status
-             ORDER BY i.created_at DESC'
+             ORDER BY i.created_at DESC"
         );
         $stmt->execute([
             'uid' => $userId,

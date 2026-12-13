@@ -316,7 +316,8 @@
       out = '<div class="ms-action__title">' + (w ? 'Победил ' + esc(w.name) : 'Партия окончена') + '</div>' +
         '<p class="muted small">Перед партией сервер показал отпечаток секрета, из которого считались все броски. Теперь секрет раскрыт — проверьте, что кубики никто не подкручивал.</p>' +
         '<div class="ms-action__row"><a class="ms-btn ms-btn--primary" href="/game/new">Новая партия</a>' +
-        '<button type="button" class="ms-btn" data-dice-check>Проверить кубики</button></div>' +
+        '<button type="button" class="ms-btn" data-dice-check>Проверить кубики</button>' +
+        (s.me >= 0 && s.players.some(function (q, i) { return i !== s.me && !q.bot; }) ? '<button type="button" class="ms-btn ms-btn--ghost" data-befriend>Соперников в друзья</button>' : '') + '</div>' +
         '<p class="small" id="ms-dice-out" role="status">' + (S.diceOut || '') + '</p>';
     } else if (!p) {
       out = '<div class="ms-action__title">Вы зритель</div><p class="muted">Ходит ' + esc(turnP.name) + '.</p><a class="ms-btn ms-btn--sm" href="/watch">Другие партии</a>';
@@ -731,6 +732,14 @@
   // ------------------------------------------------------------------ события
 
   root.addEventListener('click', function (ev) {
+    var bf = ev.target.closest('[data-befriend]');
+    if (bf) {
+      bf.disabled = true;
+      api('POST', '/api/v1/friends/from-game/' + gameId)
+        .then(function (r) { bf.textContent = r.sent ? 'Заявки отправлены' : 'Некого добавить'; })
+        .catch(function (e) { bf.textContent = e.message; });
+      return;
+    }
     var dc = ev.target.closest('[data-dice-check]');
     if (dc && window.MSDiceCheck) {
       dc.disabled = true;

@@ -583,6 +583,28 @@ final class GameService
         ], $rows), static fn(array $m): bool => $m['to'] === null || $m['to'] === $selfPlayerId || $m['from'] === $selfPlayerId));
     }
 
+    /** Последний ожидающий стол, который создал пользователь (за 6 часов). */
+    public function myWaitingTable(array $actor): ?string
+    {
+        foreach ($this->games->listActiveGamesForUser((int) $actor['sub'], 10) as $g) {
+            if ($g['status'] === 'waiting' && (int) $g['created_by'] === (int) $actor['sub']) {
+                $full = $this->games->findGameById((string) $g['id']);
+                if ($full !== null && count($this->games->listPlayers((string) $g['id'])) < (int) $full['max_players']) {
+                    return (string) $g['id'];
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Активные именные приглашения пользователю: кто зовёт и куда (для плашки на сайте). */
+    public function pendingInvitesFor(array $actor): array
+    {
+        return array_map(static fn(array $r): array => [
+            'token' => (string) $r['token'], 'game_id' => (string) $r['game_id'], 'from' => (string) ($r['from_nickname'] ?? ''),
+        ], $this->games->listActiveInvitesForUser((int) $actor['sub']));
+    }
+
     public function createInvite(array $actor, string $gameId, ?string $nickname): array
     {
         $player = $this->games->findPlayerByGameAndUser($gameId, (int) $actor['sub']);

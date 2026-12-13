@@ -6,13 +6,22 @@
     .then(function (r) { return r.ok ? r.json() : { games: [] }; })
     .then(function (d) {
       var games = (d && d.games) || [];
-      if (!games.length) return;
-      var g = games.filter(function (x) { return x.my_turn; })[0] || games[0];
+      var invites = (d && d.invites) || [];
+      if (!games.length && !invites.length) return;
       var a = document.createElement('a');
-      a.href = '/game/' + encodeURIComponent(g.id);
-      a.className = 'ms-return' + (g.my_turn ? ' is-turn' : '');
-      a.textContent = g.my_turn ? 'Ваш ход — вернуться в партию' : (g.status === 'waiting' ? 'Стол ждёт игроков — вернуться' : 'Партия идёт — вернуться');
-      if (games.length > 1) a.title = 'Активных партий: ' + games.length;
+      var g = games.filter(function (x) { return x.my_turn; })[0] || games[0];
+      if (g && (g.my_turn || !invites.length)) {
+        a.href = '/game/' + encodeURIComponent(g.id);
+        a.className = 'ms-return' + (g.my_turn ? ' is-turn' : '');
+        a.textContent = g.my_turn ? 'Ваш ход — вернуться в партию' : (g.status === 'waiting' ? 'Стол ждёт игроков — вернуться' : 'Партия идёт — вернуться');
+        if (games.length > 1) a.title = 'Активных партий: ' + games.length;
+      } else {
+        // Приглашение от друга: сразу за стол.
+        var inv = invites[0];
+        a.href = '/game/' + encodeURIComponent(inv.game_id) + '?invite=' + encodeURIComponent(inv.token);
+        a.className = 'ms-return is-turn';
+        a.textContent = (inv.from ? inv.from + ' зовёт' : 'Вас зовут') + ' за стол — сесть';
+      }
       var css = document.createElement('style');
       css.textContent = '.ms-return{position:fixed;right:20px;bottom:20px;z-index:900;padding:12px 18px;border-radius:12px;' +
         'background:#3B3FD8;color:#fff;font:600 14px Inter,system-ui,sans-serif;text-decoration:none;box-shadow:0 8px 24px rgba(20,23,31,.25)}' +
