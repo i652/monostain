@@ -60,6 +60,13 @@ ob_start();
     <p class="small muted">Звук и мигающая вкладка, когда наступил ваш ход, пришла сделка или друг зовёт за стол. Настройки хранятся в этом браузере.</p>
     <div class="ms-signal-box" id="ms-signal-settings"></div>
   </div>
+  <div class="ms-card" style="margin-top:14px">
+    <h3 style="margin-bottom:8px">Приложение на телефон</h3>
+    <p class="small muted">Моностейн ставится как приложение: иконка на экране, окно без адресной строки, быстрые ярлыки «Играть», «Рейтинг», «Друзья».</p>
+    <button type="button" class="ms-btn ms-btn--primary" data-pwa-install hidden>Установить приложение</button>
+    <p class="small" data-pwa-ios hidden>На iPhone: кнопка «Поделиться» → «На экран „Домой“».</p>
+    <p class="small" data-pwa-installed hidden>Приложение уже установлено — вы в нём.</p>
+  </div>
 </section>
 <?php endif; ?>
 <section class="panel-grid">
