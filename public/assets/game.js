@@ -82,6 +82,9 @@
   function st() { return S.snap && S.snap.state; }
   function nowSec() { return Date.now() / 1000 + S.offset; }
   function cellOf(pos) { return st().board.cells[pos]; }
+  // Подписи тематического поля (тип клетки, таблица ренты, тюрьма); у обычных полей — пусто.
+  function themeLabels() { var s = st(); return (s && s.board && s.board.labels) || {}; }
+  function typeLabel(t) { var l = themeLabels().types; return l && l[t] ? T(l[t]) : (B.TYPE_LABEL[t] || t || ''); }
   function playerColor(p) { return B.TOKEN_COLORS[p.color % 8]; }
   function propsOf(state, pi) {
     return B.entries(state.props).filter(function (e) { return e[1].owner === pi; }).map(function (e) { return e[0]; });
@@ -290,7 +293,7 @@
       if (p.team != null) meta.push('<span class="ms-pill ' + (p.team ? 'ms-pill--amber' : 'ms-pill--indigo') + T('">команда ') + (p.team ? T('Б') : T('А')) + (s.me >= 0 && i !== s.me && s.players[s.me].team === p.team ? T(' · союзник') : '') + '</span>');
       if (p.bot) meta.push(('<span class="ms-pill">' + T('бот') + '</span>'));
       if (p.loan > 0) meta.push(('<span class="ms-pill ms-pill--red">' + T('займ') + ' ') + money(p.loan) + '</span>');
-      if (p.jail > 0) meta.push(('<span class="ms-pill ms-pill--red">' + T('в тюрьме') + '</span>'));
+      if (p.jail > 0) meta.push(('<span class="ms-pill ms-pill--red">' + esc(T(themeLabels().in_jail || 'в тюрьме')) + '</span>'));
       if (p.jail_cards > 0) meta.push(('<span class="ms-pill">' + T('освобождение ×')) + p.jail_cards + '</span>');
       if (p.afk > 0 && !p.out) meta.push(('<span class="ms-pill ms-pill--red">' + T('пропуск') + ' ') + p.afk + '/3</span>');
       if (s.winner === i || (s.winner_team != null && p.team === s.winner_team)) meta.push(('<span class="ms-pill ms-pill--amber">' + T('победитель') + '</span>'));
@@ -339,9 +342,9 @@
       rows += ('<tr><td>' + T('Дом / отель') + '</td><td>') + money(c.house) + '</td></tr>';
       if (s.rules.double_rent) rows += ('<tr><td colspan="2" class="muted small">' + T('Вся группа без домов — рента ×2') + '</td></tr>');
     } else if (c.type === 'railroad') {
-      rows = c.rent.map(function (r, i) { return '<tr><td>' + (i + 1) + T(' вокзал') + (i ? T('а') : '') + '</td><td>' + money(r) + '</td></tr>'; }).join('');
+      rows = c.rent.map(function (r, i) { return '<tr><td>' + (themeLabels().rail ? esc(T(themeLabels().rail[i] || '')) : (i + 1) + T(' вокзал') + (i ? T('а') : '')) + '</td><td>' + money(r) + '</td></tr>'; }).join('');
     } else if (c.type === 'utility') {
-      rows = ('<tr><td>' + T('Одна компания') + '</td><td>' + T('кубики ×') + ' ') + c.rent[0] + ('</td></tr><tr><td>' + T('Обе') + '</td><td>' + T('кубики ×') + ' ') + c.rent[1] + '</td></tr>';
+      rows = ('<tr><td>' + esc(T(themeLabels().util_one || 'Одна компания')) + '</td><td>' + T('кубики ×') + ' ') + c.rent[0] + ('</td></tr><tr><td>' + T('Обе') + '</td><td>' + T('кубики ×') + ' ') + c.rent[1] + '</td></tr>';
     } else if (c.type === 'tax') {
       rows = ('<tr><td>' + T('Налог') + '</td><td>') + money(c.tax) + '</td></tr>';
     }
@@ -351,7 +354,7 @@
     var owner = pr ? s.players[pr.owner] : null;
     return '<div class="ms-deed"><div class="ms-deed__head" style="background:' + color + '">' + esc(c.name) +
       (c.price ? ' · ' + money(c.price) : '') + '</div><div class="ms-deed__body">' +
-      '<div class="small muted">' + esc(B.TYPE_LABEL[c.type] || c.type) + (owner ? (' ' + T('· владелец:') + ' <b>') + esc(owner.name) + '</b>' : (c.price ? T(' · свободна') : '')) +
+      '<div class="small muted">' + esc(typeLabel(c.type)) + (owner ? (' ' + T('· владелец:') + ' <b>') + esc(owner.name) + '</b>' : (c.price ? T(' · свободна') : '')) +
       (pr && pr.mortgaged ? (' · <span class="ms-pill ms-pill--red">' + T('заложена') + '</span>') : '') + '</div>' +
       (rows ? '<table>' + rows + '</table>' : '') + '</div></div>';
   }
@@ -481,7 +484,7 @@
       }
     } else if (s.turn === me) {
       if (s.phase === 'roll') {
-        out = '<div class="ms-action__title">' + (p.jail > 0 ? T('Вы в тюрьме') : T('Ваш ход')) + '</div>' +
+        out = '<div class="ms-action__title">' + (p.jail > 0 ? esc(T(themeLabels().you_jail || 'Вы в тюрьме')) : T('Ваш ход')) + '</div>' +
           (p.jail > 0 ? ('<p class="small">' + T('Выбросьте дубль, заплатите залог или используйте карту. Попытка') + ' ') + p.jail + (' ' + T('из 3.') + '</p>') : '') +
           btn(p.jail > 0 ? T('Бросить на дубль') : T('Бросить кубики'), 'roll', null, 'ms-btn--amber ms-btn--big') +
           '<div class="ms-action__row">' +
@@ -496,7 +499,7 @@
             var land = cellOf(o.land);
             var pr = s.props[o.land];
             var info = land.price ? (pr ? (pr.owner === me ? T('ваша') : T('владелец ') + esc(s.players[pr.owner].name)) : T('свободна, ') + money(land.price))
-              : (land.type === 'tax' ? T('налог ') + money(land.tax) : esc(B.TYPE_LABEL[land.type] || ''));
+              : (land.type === 'tax' ? T('налог ') + money(land.tax) : esc(typeLabel(land.type)));
             return '<button type="button" class="ms-route' + (i === 0 ? ' is-default' : '') + '" data-cmd="choose_path" data-extra=\'{"to":' + o.to + '}\' data-route="' + i + '">' +
               '<span class="ms-route__dir">' + (DIR[o.dir] || '↑') + '</span><span><span class="small muted">' + (DIR_TEXT[o.dir] || '') + T(' · через «') + esc(cellOf(o.to).name) + '»</span><br>' +
               '<span class="ms-route__land">→ ' + esc(land.name) + '</span> <span class="small muted">' + info + '</span></span></button>';
