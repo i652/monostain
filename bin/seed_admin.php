@@ -18,17 +18,19 @@ if ($row = $stmt->fetch()) {
         'id' => (int) $row['id'],
     ]);
     echo "Admin updated: {$email}\n";
-    exit(0);
+} else {
+    $hash = password_hash($password, PASSWORD_ARGON2ID);
+    $nick = 'admin_' . bin2hex(random_bytes(3));
+    $insert = $pdo->prepare('INSERT INTO users (email, password_hash, role, nickname) VALUES (:email, :password_hash, :role, :nickname)');
+    $insert->execute([
+        'email' => strtolower($email),
+        'password_hash' => $hash,
+        'role' => 'admin',
+        'nickname' => $nick,
+    ]);
+
+    echo "Admin created: {$email}\n";
 }
 
-$hash = password_hash($password, PASSWORD_ARGON2ID);
-$nick = 'admin_' . bin2hex(random_bytes(3));
-$insert = $pdo->prepare('INSERT INTO users (email, password_hash, role, nickname) VALUES (:email, :password_hash, :role, :nickname)');
-$insert->execute([
-    'email' => strtolower($email),
-    'password_hash' => $hash,
-    'role' => 'admin',
-    'nickname' => $nick,
-]);
-
-echo "Admin created: {$email}\n";
+// Классическая доска нужна для создания игр по умолчанию.
+require __DIR__ . "/seed_classic_board.php";

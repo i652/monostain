@@ -27,6 +27,9 @@ ob_start();
     <?php if ($notice !== ''): ?>
       <p class="form-ok"><?= htmlspecialchars($notice, ENT_QUOTES, 'UTF-8') ?></p>
     <?php endif; ?>
+    <?php if (($formError ?? '') !== ''): ?>
+      <p class="form-error" role="alert">Карта не сохранена: <?= htmlspecialchars((string) $formError, ENT_QUOTES, 'UTF-8') ?></p>
+    <?php endif; ?>
     <form method="post" action="<?= $isNew ? '/panel/game-boards/new' : ('/panel/game-boards/' . $tplId . '/edit') ?>" id="board-editor-form" class="quick-form panel-form">
       <label for="board_name">Название карты</label>
       <input id="board_name" type="text" name="name" maxlength="120" required value="<?= htmlspecialchars((string) ($boardTemplate['name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
@@ -140,6 +143,7 @@ ob_start();
 
   const colorByGroup = {0:"#955436",1:"#aae0fa",2:"#d93a96",3:"#f7941d",4:"#ed1b24",5:"#fef200",6:"#1fb25a",7:"#0072bb"};
   const unlimitedTypes = new Set(["chance","chest","free","tax"]);
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (ch) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));
   const nextPosition = () => {
     if (reusablePositions.length > 0) return Number(reusablePositions.shift() || 0);
     let maxPos = -1;
@@ -187,7 +191,7 @@ ob_start();
       el.type = "button";
       el.className = "picker-card" + (limitReached ? " picker-card--disabled" : "");
       const barColor = card.group === null || card.group === undefined ? "#fff" : (colorByGroup[Number(card.group)] || "#fff");
-      el.innerHTML = `<span class="picker-card__bar" style="background:${barColor}"></span><span class="picker-card__name">${String(card.title || "")}</span>`;
+      el.innerHTML = `<span class="picker-card__bar" style="background:${barColor}"></span><span class="picker-card__name">${esc(card.title)}</span>`;
       if (!limitReached) {
         el.addEventListener("click", () => {
           if (activePos < 0) return;
@@ -267,7 +271,7 @@ ob_start();
         const barColor = group === null || group === undefined ? "#fff" : (colorByGroup[Number(group)] || "#fff");
         const card = document.createElement("div");
         card.className = "board-grid-card";
-        card.innerHTML = `<span class="board-grid-card__bar" style="background:${barColor}"></span><span class="board-grid-card__name">${String(item.title || "")}</span><button type="button" class="board-grid-card__remove">Удалить</button>`;
+        card.innerHTML = `<span class="board-grid-card__bar" style="background:${barColor}"></span><span class="board-grid-card__name">${esc(item.title)}</span><button type="button" class="board-grid-card__remove">Удалить</button>`;
         const rm = card.querySelector(".board-grid-card__remove");
         if (rm) rm.addEventListener("click", () => {
           const removed = byPos.get(pos);

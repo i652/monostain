@@ -13,3 +13,26 @@ spl_autoload_register(static function (string $class): void {
         require_once $path;
     }
 });
+
+// Загрузка .env из корня проекта (на shared-хостинге нет docker env_file).
+// Уже заданные переменные окружения не перезаписываются.
+(static function (string $file): void {
+    if (!is_file($file) || !is_readable($file)) {
+        return;
+    }
+    foreach (file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+        $line = trim($line);
+        if ($line === '' || $line[0] === '#' || !str_contains($line, '=')) {
+            continue;
+        }
+        [$key, $value] = array_map('trim', explode('=', $line, 2));
+        if ($key === '' || getenv($key) !== false || isset($_ENV[$key])) {
+            continue;
+        }
+        if (strlen($value) >= 2 && ($value[0] === '"' || $value[0] === "'") && $value[-1] === $value[0]) {
+            $value = substr($value, 1, -1);
+        }
+        $_ENV[$key] = $value;
+        putenv($key . '=' . $value);
+    }
+})(dirname(__DIR__) . '/.env');

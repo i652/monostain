@@ -369,6 +369,23 @@ final class GameRepository
         return $stmt->fetchAll() ?: [];
     }
 
+    public function listPublishedBoardTemplates(): array
+    {
+        $stmt = $this->pdo->query('SELECT * FROM game_board_templates WHERE is_published = TRUE ORDER BY created_at DESC');
+        return $stmt->fetchAll() ?: [];
+    }
+
+    public function updateBoardTemplateMeta(int $templateId, string $name, bool $published): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE game_board_templates SET name = :name, is_published = :is_published, updated_at = NOW() WHERE id = :id'
+        );
+        $stmt->bindValue(':name', $name);
+        $stmt->bindValue(':is_published', $published, PDO::PARAM_BOOL);
+        $stmt->bindValue(':id', $templateId, PDO::PARAM_INT);
+        $stmt->execute();
+    }
+
     public function findBoardTemplateByName(string $name): ?array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM game_board_templates WHERE LOWER(name) = LOWER(:name) LIMIT 1');
@@ -478,11 +495,10 @@ final class GameRepository
              VALUES (:created_by, :name, :is_published)
              RETURNING *'
         );
-        $stmt->execute([
-            'created_by' => $createdBy,
-            'name' => $name,
-            'is_published' => $published,
-        ]);
+        $stmt->bindValue(':created_by', $createdBy, PDO::PARAM_INT);
+        $stmt->bindValue(':name', $name);
+        $stmt->bindValue(':is_published', $published, PDO::PARAM_BOOL);
+        $stmt->execute();
         return (array) $stmt->fetch();
     }
 
