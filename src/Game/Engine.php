@@ -47,6 +47,9 @@ final class Engine
             throw new GameError('Для игры нужно минимум два участника (можно с ботами)');
         }
         $rules = self::normalizeRules($rules);
+        if (!empty($rules['teams']) && count($players) !== 4) {
+            throw new GameError('В командной игре ровно четыре участника (можно с ботами)');
+        }
         $start = Board::findType($board, 'go');
         $list = [];
         foreach (array_values($players) as $i => $p) {
@@ -55,6 +58,8 @@ final class Engine
                 'name' => (string) $p['name'],
                 'bot' => (bool) ($p['bot'] ?? false),
                 'color' => $i,
+                // Команды 2×2: места через одного — 0 и 2 против 1 и 3.
+                'team' => !empty($rules['teams']) ? $i % 2 : null,
                 'cash' => $rules['start_cash'],
                 'pos' => $start,
                 'from' => null,
@@ -124,6 +129,12 @@ final class Engine
             'preset' => [],
             'fixed' => ['build' => false, 'buy_direct' => true, 'deal_props' => 0, 'max_rounds' => 0, 'rent_scale' => 'group'],
         ],
+        'teams' => [
+            'title' => 'Команды 2×2',
+            'desc' => 'Четыре игрока, две команды через одного. Союзнику аренду не платят, группы собираются на двоих, деньги можно передать. Побеждает команда.',
+            'preset' => [],
+            'fixed' => ['build' => true, 'buy_direct' => true, 'deal_props' => 0, 'max_rounds' => 0, 'rent_scale' => 'classic', 'teams' => true],
+        ],
         'auction' => [
             'title' => 'Торги',
             'desc' => 'Ничего не продаётся по цене с карточки: каждая свободная клетка сразу уходит с аукциона. Капитал на старте 2000.',
@@ -147,6 +158,37 @@ final class Engine
             'double_rent' => (bool) ($r['double_rent'] ?? true),
         ];
         return self::MODES[$mode]['fixed'] + $rules;
+    }
+
+    /** Один и тот же игрок или союзник по команде. */
+    public function allies(int $a, int $b): bool
+    {
+        if ($a === $b) {
+            return true;
+        }
+        $ta = $this->s['players'][$a]['team'] ?? null;
+        return $ta !== null && $ta === ($this->s['players'][$b]['team'] ?? null);
+    }
+
+    /** Подарок союзнику в командной игре. */
+    private function gift(int $pi, int $to, int $amount): void
+    {
+        if (empty($this->s['rules']['teams'])) {
+            throw new GameError('Передавать деньги можно только в командной игре');
+        }
+        if (!isset($this->s['players'][$to]) || $to === $pi || !$this->allies($pi, $to) || $this->s['players'][$to]['out']) {
+            throw new GameError('Деньги можно передать только союзнику в игре');
+        }
+        if ($this->s['phase'] === 'debt' && (int) $this->s['pending']['debtor'] === $pi) {
+            throw new GameError('Сначала рассчитайтесь с долгом');
+        }
+        if ($amount < 1 || $amount > $this->s['players'][$pi]['cash']) {
+            throw new GameError('Столько денег нет');
+        }
+        $this->s['players'][$pi]['cash'] -= $amount;
+        $this->s['players'][$to]['cash'] += $amount;
+        $this->event('pay', ['from' => $pi, 'to' => $to, 'amount' => $amount]);
+        $this->log('gift', $this->s['players'][$pi]['name'] . ' передаёт ' . $amount . ' союзнику ' . $this->s['players'][$to]['name'] . '.');
     }
 
     /** Значение правила с запасным для партий, начатых до появления версий. */
@@ -249,6 +291,9 @@ final class Engine
                 break;
             case 'trade_offer':
                 $this->tradeOffer($pi, $cmd);
+                break;
+            case 'gift':
+                $this->gift($pi, $this->playerIndex((int) ($cmd['to'] ?? 0)), (int) ($cmd['amount'] ?? 0));
                 break;
             case 'trade_accept':
                 $this->tradeRespond($pi, (int) ($cmd['id'] ?? 0), true);
@@ -557,6 +602,11 @@ final class Engine
                         $this->log('auction', "«{$cell['name']}» выставляется на торги.");
                         $this->declineBuy($pi, true);
                     }
+                    return;
+                }
+                if ($prop['owner'] !== $pi && $this->allies($pi, (int) $prop['owner'])) {
+                    $this->log('land', 'Клетка союзника — аренды нет.');
+                    $this->toPhase('act');
                     return;
                 }
                 if ($prop['owner'] !== $pi && !$prop['mortgaged'] && !$this->s['players'][$prop['owner']]['out']) {
@@ -908,6 +958,13 @@ final class Engine
         $this->event('out', ['player' => $pi]);
         $this->log('out', "{$name} выбывает" . ($to !== null ? ', имущество переходит игроку ' . $this->s['players'][$to]['name'] : '') . '.');
         $alive = array_keys(array_filter($this->s['players'], static fn($x) => !$x['out']));
+        if (!empty($this->s['rules']['teams'])) {
+            $teams = array_unique(array_map(fn(int $i) => $this->s['players'][$i]['team'], $alive));
+            if (count($teams) <= 1) {
+                $this->finish($alive[0] ?? null);
+            }
+            return;
+        }
         if (count($alive) <= 1) {
             $this->finish($alive[0] ?? null);
         }
@@ -955,6 +1012,24 @@ final class Engine
                 $best = $i;
             }
         }
+        if (!empty($this->s['rules']['teams'])) {
+            $sum = [0 => 0, 1 => 0];
+            foreach ($this->s['players'] as $i => $p) {
+                if (!$p['out']) {
+                    $sum[$p['team']] += $this->netWorth($i);
+                }
+            }
+            $team = $sum[1] > $sum[0] ? 1 : 0;
+            foreach ($this->s['players'] as $i => $p) {
+                if (!$p['out'] && $p['team'] === $team) {
+                    $best = $i;
+                    break;
+                }
+            }
+            $this->log('finish', "Партия окончена по времени. Капитал команд: {$sum[0]} и {$sum[1]}.");
+            $this->finish($best);
+            return;
+        }
         $this->log('finish', 'Партия окончена по времени. Побеждает самый богатый.');
         $this->finish($best);
     }
@@ -966,6 +1041,13 @@ final class Engine
         $this->s['pending'] = null;
         $this->s['deadline'] = PHP_INT_MAX;
         $this->event('finish', ['winner' => $winner]);
+        if ($winner !== null && !empty($this->s['rules']['teams'])) {
+            $team = $this->s['players'][$winner]['team'];
+            $this->s['winner_team'] = $team;
+            $names = array_column(array_filter($this->s['players'], static fn($p) => $p['team'] === $team), 'name');
+            $this->log('finish', 'Побеждает команда: ' . implode(' и ', $names) . '!');
+            return;
+        }
         $this->log('finish', $winner !== null ? 'Победитель: ' . $this->s['players'][$winner]['name'] . '!' : 'Партия окончена.');
     }
 
@@ -1045,7 +1127,9 @@ final class Engine
             return false;
         }
         foreach ($cells as $pos) {
-            if (($this->s['props'][$pos]['owner'] ?? null) !== $owner) {
+            $o = $this->s['props'][$pos]['owner'] ?? null;
+            // В командной игре группа считается собранной, если все улицы у команды.
+            if ($o === null || !$this->allies($owner, (int) $o)) {
                 return false;
             }
         }

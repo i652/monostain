@@ -105,7 +105,7 @@ roll → (branch)* → buy | auction | debt | act → act → следующий
 
 ## Версии правил
 
-`Engine::MODES[mode] = {title, desc, preset, fixed}`. `normalizeRules()` накладывает preset под значения создателя и fixed поверх: `build` (можно ли строить), `buy_direct` (false — сразу аукцион при попадании на свободную клетку), `deal_props` (раздача улиц на старте через `dealProperties()` с детерминированным ГСЧ партии), `max_rounds` (проверка в `endTurn` после смены хода → `finishByCapital`), `rent_scale` (`classic` | `group`). Читать через `rule()`, чтобы старые состояния без ключей работали как классика. Клиент прячет кнопки стройки при `rules.build === false` и показывает таблицу аренды «Рантье».
+`Engine::MODES[mode] = {title, desc, preset, fixed}`. `normalizeRules()` накладывает preset под значения создателя и fixed поверх: `build` (можно ли строить), `buy_direct` (false — сразу аукцион при попадании на свободную клетку), `deal_props` (раздача улиц на старте через `dealProperties()` с детерминированным ГСЧ партии), `max_rounds` (проверка в `endTurn` после смены хода → `finishByCapital`), `rent_scale` (`classic` | `group`). Командная версия (`teams`): `players[i].team = i % 2`, `allies()`, `ownsGroup()` считает улицы союзника, `land()` не берёт аренду с союзника, команда `gift {to: id игрока, amount}`, конец — когда в игре остаётся одна команда (`winner_team`), `GameService::isWinner()` для рейтинга и опыта. Читать через `rule()`, чтобы старые состояния без ключей работали как классика. Клиент прячет кнопки стройки при `rules.build === false` и показывает таблицу аренды «Рантье».
 
 ## Задания сезона
 
