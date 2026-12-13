@@ -577,7 +577,7 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-react-pop .ms-sticker { filter: drop-shadow(var(--ms-shadow-2)); }
 .ms-mascot { display: block; height: auto; flex: none; }
 .ms-mascot--end { width: 120px; margin: 0 auto var(--ms-space-2); }
-.ms-mascot--hero { width: clamp(120px, 18vw, 190px); margin-block: calc(-1 * var(--ms-space-2)); }
+.ms-mascot--hero { width: clamp(120px, 18vw, 190px); aspect-ratio: 1; object-fit: contain; padding: var(--ms-space-3); border-radius: var(--ms-radius-pill); background: var(--ms-mascot-bg); }
 .ms-mascot--empty { width: 96px; margin: var(--ms-space-2) auto; }
 .ms-mascot--404 { width: min(220px, 60vw); margin: 0 auto var(--ms-space-3); }
 @media (max-width: 900px) { .ms-mascot--hero { align-self: center; width: 140px; } }
