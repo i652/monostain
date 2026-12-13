@@ -107,6 +107,7 @@ body {
   min-height: 100vh;
   display: grid;
   grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
 
   background: var(--body-bg);
@@ -1186,7 +1187,7 @@ select {
 .nav__item {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
 }
 
 .nav__ul a {

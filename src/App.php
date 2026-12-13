@@ -343,15 +343,13 @@ final class App
 
     private function renderHome(): void
     {
-        PublicDocumentHeaders::maybeSend304AndExit($this->postService->maxPublicContentLastTouch());
+        // Без 304: кнопка «Играть» зависит от того, вошёл ли игрок.
         $batch = $this->postService->listPublished(7, 0);
         $hasMore = count($batch) > 6;
         $posts = array_slice($batch, 0, 6);
         $viewer = $this->getCurrentUser();
-        $title = 'Главная страница';
-        $description = PostService::clipMetaDescription(
-            'Лента публикаций stain — блог, материалы и заметки. Быстрая лента с превью постов.'
-        );
+        $title = 'Моностейн — экономическая игра онлайн с перекрёстками';
+        $description = 'Покупайте улицы, стройте дома и отели, договаривайтесь с соперниками и выбирайте путь на перекрёстках. От 1 до 8 игроков, боты, рейтинг и турниры.';
         $canonical = rtrim(Config::get('APP_URL', 'http://localhost:8080'), '/') . '/';
         $ogType = 'website';
         $ogTitle = $title;
