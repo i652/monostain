@@ -1034,7 +1034,8 @@ final class App
         $actor = $this->requireAuth();
         $viewer = $actor;
         $user = $this->userRepository->findById((int) $actor['sub']);
-        $title = 'Профиль - Monostain';
+        $gameStats = $this->gameService->profileStats($actor);
+        $title = 'Профиль - Моностейн';
         $description = 'Управление профилем';
         require dirname(__DIR__) . '/templates/profile.php';
     }
@@ -1093,7 +1094,7 @@ final class App
     {
         $viewer = $this->requireAuth();
         $boardTemplates = $this->gameService->listBoardTemplatesForNewGame($viewer);
-        $openGames = $this->gameService->listOpenGames();
+        $openGames = $this->gameService->listOpenGames((int) $viewer['sub']);
         $title = 'Лобби - Моностейн';
         $description = 'Быстрая игра, открытые столы и создание своей игры';
         require dirname(__DIR__) . '/templates/game_lobby.php';
@@ -1141,6 +1142,13 @@ final class App
         $this->respondJson($this->gameService->createGame($actor, $this->jsonInput()), 201);
     }
 
+    private function handleMyActiveGamesApi(): void
+    {
+        $actor = $this->requireAuth();
+        header('Cache-Control: no-store');
+        $this->respondJson(['games' => $this->gameService->activeGamesFor($actor)]);
+    }
+
     private function handleQuickPlayApi(): void
     {
         $actor = $this->requireAuth();
@@ -1149,8 +1157,8 @@ final class App
 
     private function handleOpenGamesApi(): void
     {
-        $this->requireAuth();
-        $this->respondJson(['games' => $this->gameService->listOpenGames()]);
+        $actor = $this->requireAuth();
+        $this->respondJson(['games' => $this->gameService->listOpenGames((int) $actor['sub'])]);
     }
 
     private function handleGameJoinApi(string $gameId): void

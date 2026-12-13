@@ -3,10 +3,61 @@ declare(strict_types=1);
 $canonical = rtrim(\Stain\Config::get('APP_URL', 'http://localhost:8080'), '/') . '/profile';
 $error = isset($_GET['error']) ? (string) $_GET['error'] : '';
 $notice = isset($_GET['notice']) ? (string) $_GET['notice'] : '';
+$pageStyles = ['/assets/game.css'];
+$gs = $gameStats ?? null;
+$statusRu = ['waiting' => 'ждёт игроков', 'active' => 'идёт', 'finished' => 'завершена', 'cancelled' => 'отменена'];
 ob_start();
 ?>
+<?php if ($gs !== null): ?>
+<section class="ms" style="max-width:960px;margin:0 auto 24px">
+  <div class="ms-topbar" style="margin-bottom:12px">
+    <h1 class="ms-topbar__title"><?= htmlspecialchars((string) ($user['nickname'] ?? ''), ENT_QUOTES, 'UTF-8') ?></h1>
+    <a class="ms-btn ms-btn--amber" href="/game/new">Играть</a>
+  </div>
+  <div class="ms-stats">
+    <div class="ms-card ms-stat"><span class="ms-stat__v"><?= (int) $gs['rating'] ?></span><span class="muted small">рейтинг</span></div>
+    <div class="ms-card ms-stat"><span class="ms-stat__v"><?= (int) $gs['played'] ?></span><span class="muted small">партий сыграно</span></div>
+    <div class="ms-card ms-stat"><span class="ms-stat__v"><?= (int) $gs['wins'] ?></span><span class="muted small">побед (<?= (int) $gs['win_rate'] ?>%)</span></div>
+    <div class="ms-card ms-stat"><span class="ms-stat__v"><?= number_format((int) $gs['best_cash'], 0, '', ' ') ?></span><span class="muted small">лучший банк победы</span></div>
+  </div>
+  <p class="muted small">Рейтинг меняется только в партиях, где играли хотя бы двое людей (с ботами — тренировка). Онлайн-партий: <?= (int) $gs['played_online'] ?>.</p>
+  <div class="ms-form__row" style="align-items:start">
+    <div class="ms-card">
+      <h3 style="margin-bottom:8px">Последние партии</h3>
+      <?php if ($gs['recent'] === []): ?>
+        <p class="muted small">Пока пусто — <a href="/game/new">сыграйте первую</a>.</p>
+      <?php endif; ?>
+      <div class="ms-tables">
+      <?php foreach ($gs['recent'] as $g): ?>
+        <a class="ms-table-row" style="text-decoration:none;color:inherit;grid-template-columns:1fr auto" href="/game/<?= htmlspecialchars((string) $g['id'], ENT_QUOTES, 'UTF-8') ?>">
+          <span><b><?= htmlspecialchars((string) ($g['board_template_name'] ?? 'Партия'), ENT_QUOTES, 'UTF-8') ?></b>
+            <span class="small muted"> · <?= htmlspecialchars($statusRu[(string) $g['status']] ?? (string) $g['status'], ENT_QUOTES, 'UTF-8') ?></span></span>
+          <?php if ((string) $g['status'] === 'finished'): ?>
+            <?php $won = (int) ($g['winner_player_id'] ?? 0) === (int) ($g['my_player_id'] ?? -1); ?>
+            <span class="ms-pill<?= $won ? ' ms-pill--amber' : '' ?>"><?= $won ? 'победа · ' : '' ?>банк <?= number_format((int) ($g['final_cash'] ?? 0), 0, '', ' ') ?></span>
+          <?php else: ?>
+            <span class="ms-pill ms-pill--indigo">открыть</span>
+          <?php endif; ?>
+        </a>
+      <?php endforeach; ?>
+      </div>
+    </div>
+    <div class="ms-card">
+      <h3 style="margin-bottom:8px">Лучшие игроки</h3>
+      <?php if ($gs['top'] === []): ?>
+        <p class="muted small">Таблица появится после первых онлайн-партий.</p>
+      <?php endif; ?>
+      <ol class="small" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px">
+      <?php foreach ($gs['top'] as $t): ?>
+        <li<?= (int) $t['id'] === (int) ($user['id'] ?? 0) ? ' style="font-weight:700"' : '' ?>><?= htmlspecialchars((string) $t['nickname'], ENT_QUOTES, 'UTF-8') ?> — <?= (int) $t['rating'] ?></li>
+      <?php endforeach; ?>
+      </ol>
+    </div>
+  </div>
+</section>
+<?php endif; ?>
 <section class="panel-grid">
-  <h1>Профиль</h1>
+  <h1>Настройки профиля</h1>
   <div class="panel-block">
     <?php if ($error !== ''): ?>
       <p class="form-error"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></p>

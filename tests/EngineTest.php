@@ -26,7 +26,42 @@ final class EngineTest
         self::testThreeDoublesSendToJail();
         self::testDurationLimitFinishes();
         self::testFairDiceDeterministic();
+        self::testBotProposesGroupTrade();
+        self::testEloRating();
         self::testBotSimulation();
+    }
+
+    private static function testEloRating(): void
+    {
+        [$w, $l] = \Stain\Services\GameService::eloPair(1000, 1000);
+        self::assertTrue($w === 16 && $l === -16, 'равные рейтинги: ±16');
+        [$w2] = \Stain\Services\GameService::eloPair(1400, 1000);
+        [$w3] = \Stain\Services\GameService::eloPair(1000, 1400);
+        self::assertTrue($w2 < 16 && $w3 > 16, 'фаворит получает меньше, андердог больше');
+    }
+
+    /** Боту не хватает одной улицы группы — он предлагает обмен с доплатой, и другой бот соглашается. */
+    private static function testBotProposesGroupTrade(): void
+    {
+        $board = Board::classic();
+        $players = [['id' => 1, 'name' => 'Бот1', 'bot' => true], ['id' => 2, 'name' => 'Бот2', 'bot' => true]];
+        $s = Engine::create($board, $players, [], 'trade-seed', self::T0);
+        // Коричневая группа: 1 и 3. У бота 1 — клетка 1, у бота 2 — клетка 3.
+        $s['props'][1] = ['owner' => 0, 'houses' => 0, 'mortgaged' => false];
+        $s['props'][3] = ['owner' => 1, 'houses' => 0, 'mortgaged' => false];
+        $s['phase'] = 'act';
+        $s['pending'] = ['type' => 'turn', 'double' => false];
+        $cmd = Bot::decide($s, 0);
+        self::assertTrue(($cmd['action'] ?? '') === 'trade_offer' && $cmd['get'] === [3] && $cmd['to'] === 2, 'бот предлагает обмен для сбора группы');
+        $e = new Engine($s, self::T0 + 5);
+        $e->apply(1, $cmd);
+        $e = new Engine($e->state(), self::T0 + 7);
+        $e->tick();
+        $st = $e->state();
+        self::assertTrue($st['props'][3]['owner'] === 0, 'второй бот принимает выгодную сделку');
+        // Повторно сразу не предлагает.
+        $st['phase'] = 'act';
+        self::assertTrue(Bot::tradeMove($st, 0) === null, 'бот не спамит предложениями');
     }
 
     private static function assertTrue(bool $cond, string $msg): void
@@ -260,13 +295,16 @@ final class EngineTest
                             throw new \RuntimeException('EngineTest: отрицательный баланс у ' . $p['name']);
                         }
                     }
+                    if (in_array($state['phase'], ['paying', 'moving'], true)) {
+                        throw new \RuntimeException("EngineTest: партия застряла в промежуточной фазе {$state['phase']}");
+                    }
                 }
                 if ($state['phase'] === 'finished') {
                     $finished++;
                 }
             }
         }
-        self::assertTrue($finished >= 10, "партии ботов доходят до конца (закончено {$finished} из 30)");
+        self::assertTrue($finished >= 25, "партии ботов доходят до конца (закончено {$finished} из 30)");
         unset($finished);
         // Бот на развилке выбирает существующий путь.
         $e = self::newGame(Board::crossroads());

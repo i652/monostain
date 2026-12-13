@@ -709,7 +709,7 @@ final class Engine
             $this->event('pay', ['from' => $pi, 'to' => $to, 'amount' => $amount]);
             $this->log('pay', "{$p['name']} платит {$amount}" . ($to !== null ? ' игроку ' . $this->s['players'][$to]['name'] : '') . " ({$reason}).");
             unset($p);
-            if ($then === null && in_array($this->s['phase'], ['roll', 'moving', 'branch', 'buy', 'debt'], true)) {
+            if ($then === null && in_array($this->s['phase'], ['roll', 'moving', 'branch', 'buy', 'debt', 'paying'], true)) {
                 $this->toPhase('act');
             }
             return;
@@ -1073,6 +1073,7 @@ final class Engine
             'get_cash' => max(0, (int) ($cmd['get_cash'] ?? 0)),
             'status' => 'open',
             'at' => $this->now,
+            'round' => $this->s['round'],
         ];
         if ($t['give'] === [] && $t['get'] === [] ) {
             throw new GameError('В сделке должна быть хотя бы одна клетка');
