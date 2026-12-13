@@ -296,6 +296,19 @@ final class GameService
         return $this->snapshot((array) $game, $self, (int) $actor['sub']);
     }
 
+    /**
+     * Для cron: двигает партии без открытых вкладок. Один шаг каждой «созревшей» партии.
+     * @return int сколько партий обработано
+     */
+    public function tickDueGames(int $limit = 50): int
+    {
+        $ids = $this->games->listDueGameIds($limit);
+        foreach ($ids as $id) {
+            $this->tick($id);
+        }
+        return count($ids);
+    }
+
     /** Один шаг сервера: боты и истёкшие таймеры. */
     private function tick(string $gameId): void
     {

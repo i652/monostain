@@ -704,6 +704,17 @@ final class GameRepository
         $stmt->execute();
     }
 
+    /** Идущие партии, которым пора «походить» (боты, истёкшие таймеры). */
+    public function listDueGameIds(int $limit = 50): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT id FROM games WHERE status = 'active' AND tick_at IS NOT NULL AND tick_at <= NOW() ORDER BY tick_at ASC LIMIT :limit"
+        );
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN) ?: []);
+    }
+
     public function updatePlayerFinalCash(int $playerId, int $cash, bool $bankrupt): void
     {
         $stmt = $this->pdo->prepare('UPDATE game_players SET cash = :cash, bankrupt = :b WHERE id = :id');

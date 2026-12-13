@@ -1,0 +1,38 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Доигрывает партии, у которых никто не держит вкладку открытой: ходы ботов, истёкшие таймеры, конец по времени.
+ *
+ * Cron на хостинге (раз в минуту):
+ *   * * * * * php /path/to/bin/tick.php >/dev/null 2>&1
+ * Скрипт работает ~55 секунд и сам повторяет шаги раз в секунду, поэтому боты ходят без задержек.
+ * Параллельный запуск безопасен: партия блокируется через SELECT … FOR UPDATE, второй экземпляр выходит сразу.
+ */
+require_once dirname(__DIR__) . '/src/bootstrap.php';
+
+$lockFile = sys_get_temp_dir() . '/monostain-tick.lock';
+$lock = fopen($lockFile, 'c');
+if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+    exit(0); // предыдущий запуск ещё работает
+}
+
+$pdo = \Stain\Database::pdo();
+$service = new \Stain\Services\GameService(
+    new \Stain\Repositories\GameRepository($pdo),
+    new \Stain\Repositories\UserRepository($pdo)
+);
+
+$seconds = max(1, min(300, (int) ($argv[1] ?? 55)));
+$deadline = microtime(true) + $seconds;
+$total = 0;
+while (microtime(true) < $deadline) {
+    $started = microtime(true);
+    $total += $service->tickDueGames(100);
+    $sleep = 1.0 - (microtime(true) - $started);
+    if ($sleep > 0) {
+        usleep((int) ($sleep * 1_000_000));
+    }
+}
+flock($lock, LOCK_UN);
+echo "tick: шагов {$total}\n";

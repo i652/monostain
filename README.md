@@ -55,6 +55,7 @@ docker compose exec app php bin/seed_admin.php admin@example.com StrongPass123!
 2. Укажите `Document Root` на каталог `public/` (или эквивалент: только публичная папка должна отдаваться напрямую).
 3. Скопируйте `.env.example` в `.env`, заполните `DB_*`, `JWT_SECRET`, `APP_URL`, при необходимости `MAIL_*` и `AUTH_COOKIE_*` (при HTTPS — `AUTH_COOKIE_SECURE=1`).
 4. Выполните миграции: `php bin/migrate.php` (через SSH, cron-хостинга или одноразовый скрипт).
+5a. Добавьте cron раз в минуту: `* * * * * php /path/to/bin/tick.php >/dev/null 2>&1` — партии с ботами и таймерами идут, даже когда все закрыли вкладки.
 5. Создайте администратора: `php bin/seed_admin.php email@example.com YourPassword`. Скрипт также создаст поля «Классическая Монополия» и «Город с развилками».
 
 `.env` читается из корня проекта самим приложением (`src/bootstrap.php`), Docker для этого не нужен. Вне `APP_ENV=dev` приложение не запустится без `JWT_SECRET` длиной от 32 символов.
