@@ -801,6 +801,10 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-mascot--404 { width: min(220px, 60vw); margin: 0 auto var(--ms-space-3); }
 @media (max-width: 900px) { .ms-mascot--hero { align-self: center; width: 140px; } }
 .ms-board-art { opacity: .35; pointer-events: none; }
+/* Рисунки темы в пустых местах поля (board-render.js: artSpots) */
+.ms-board-art-spots { pointer-events: none; }
+.ms-board-spot__bg { opacity: .7; }
+.ms-board-spot__art { opacity: .95; }
 .ms-board-pick { position: relative; }
 .ms-board-pick__icon { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; }
 
