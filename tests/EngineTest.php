@@ -31,6 +31,7 @@ final class EngineTest
         self::testAfkAutopilotIsConservative();
         self::testRuleModes();
         self::testTeams();
+        self::testCreditNoJailSpeed();
         self::testQuestSelection();
         self::testBotSimulation();
     }
@@ -188,6 +189,48 @@ final class EngineTest
             $done += $st['phase'] === 'finished' ? 1 : 0;
         }
         self::assertTrue($done >= 5, "командные партии ботов доходят до конца ({$done} из 6)");
+    }
+
+    private static function testCreditNoJailSpeed(): void
+    {
+        $mk = static fn(string $mode) => new Engine(
+            Engine::create(Board::classic(), [['id' => 101, 'name' => 'И1'], ['id' => 102, 'name' => 'И2']], ['mode' => $mode], 'm3-seed', self::T0),
+            self::T0 + 1
+        );
+        // Кредит: займы до 1500, капитал уменьшается, проценты на «Старте», погашение.
+        $e = $mk('credit');
+        self::expectError(fn() => $mk('classic')->apply(101, ['action' => 'loan']), 'займ только в «Кредите»');
+        $e->apply(101, ['action' => 'loan']);
+        $e->apply(101, ['action' => 'loan']);
+        $e->apply(101, ['action' => 'loan']);
+        self::expectError(fn() => $e->apply(101, ['action' => 'loan']), 'предел займов');
+        $s = $e->state();
+        self::assertTrue($s['players'][0]['cash'] === 3000 && $s['players'][0]['loan'] === 1500 && $e->netWorth(0) === 1500, 'займ: деньги есть, капитал прежний');
+        $e->apply(101, ['action' => 'repay', 'amount' => 1000]);
+        self::assertTrue($e->state()['players'][0]['loan'] === 500 && $e->state()['players'][0]['cash'] === 2000, 'частичное погашение');
+        $s = $e->state();
+        $s['players'][0]['pos'] = 38;
+        $e = new Engine($s, self::T0 + 2);
+        $e->forceDice(1, 2); // 38 → 1 через «Старт»
+        $e->apply(101, ['action' => 'roll']);
+        self::assertTrue($e->state()['players'][0]['cash'] === 2000 + 200 - 50, 'проценты 10% на «Старте»');
+
+        // Без тюрьмы: «В тюрьму» — штраф 100, фишка на месте, ход закончен.
+        $e = $mk('nojail');
+        $s = $e->state();
+        $s['players'][0]['pos'] = 27;
+        $e = new Engine($s, self::T0 + 2);
+        $e->forceDice(1, 2); // 27 → 30 «В тюрьму»
+        $e->apply(101, ['action' => 'roll']);
+        $s = $e->state();
+        self::assertTrue($s['players'][0]['jail'] === 0 && $s['players'][0]['pos'] === 30 && $s['players'][0]['cash'] === 1400, 'без тюрьмы: штраф 100');
+
+        // Скорость: третий кубик 1–3 добавляется к ходу.
+        $e = $mk('speed');
+        $e->forceDice(1, 2, 5); // третий кубик: (5-1)%3+1 = 2
+        $e->apply(101, ['action' => 'roll']);
+        $s = $e->state();
+        self::assertTrue($s['dice'] === [1, 2, 2] && $s['players'][0]['pos'] === 5, 'скорость: 1+2+2 = 5 клеток');
     }
 
     private static function testQuestSelection(): void

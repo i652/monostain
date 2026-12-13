@@ -37,8 +37,14 @@ final class Bot
                 }
                 return ['action' => 'decline'];
             case 'debt':
+                if (!empty($s['rules']['loans']) && (int) ($p['loan'] ?? 0) + Engine::LOAN_STEP <= Engine::LOAN_MAX && $p['cash'] < (int) $s['pending']['amount']) {
+                    return ['action' => 'loan'];
+                }
                 return self::raiseCash($s, $pi);
             case 'act':
+                if ((int) ($p['loan'] ?? 0) > 0 && $p['cash'] - (int) $p['loan'] > self::RESERVE * 3) {
+                    return ['action' => 'repay', 'amount' => (int) $p['loan']];
+                }
                 // Командная игра: поддержать союзника, у которого кончаются деньги.
                 if (!empty($s['rules']['teams']) && $p['cash'] > 800) {
                     foreach ($s['players'] as $ai => $ally) {
@@ -314,7 +320,7 @@ final class Bot
                 $g = (int) $s['board']['cells'][$pos]['group'];
                 $max = 0;
                 foreach ($e->groupCells($g) as $q) {
-                    $max = max($max, $s['props'][$q]['houses']);
+                    $max = max($max, $s['props'][$q]['houses'] ?? 0);
                 }
                 if ($prop['houses'] === $max) {
                     return ['action' => 'sell_house', 'pos' => (int) $pos];
