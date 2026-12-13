@@ -57,6 +57,8 @@ roll → (branch)* → buy | auction | debt | act → act → следующий
 
 Отдельного демона нет (shared-хостинг): `GameService::poll()` при опросе видит `tick_at <= now()` и выполняет `tick` в транзакции с `SELECT … FOR UPDATE`. На VPS это можно заменить воркером или WebSocket-сервером без смены движка.
 
+Чтобы партии шли и без открытых вкладок, cron раз в минуту запускает `bin/tick.php`: скрипт ~55 секунд раз в секунду делает шаг всем партиям с `tick_at <= now()` (`GameService::tickDueGames()`). Параллельные запуски безопасны: файловая блокировка плюс блокировка строки партии.
+
 ## API
 
 Все ответы JSON. Авторизация — JWT в HttpOnly-cookie `stain_auth` (или `Authorization: Bearer`).
