@@ -146,6 +146,7 @@ body.is-game .site-footer, body.is-editor .site-footer { display: none; }
 .ms-log__item--buy, .ms-log__item--auction { color: var(--ms-ok-ink); }
 
 .ms-action { display: flex; flex-direction: column; gap: 10px; }
+.ms-action > * { flex-shrink: 0; } /* при прокрутке колонки блоки не сплющиваются */
 .ms-action__title { font: 700 15px Unbounded, Inter, sans-serif; }
 .ms-action__row { display: flex; gap: 8px; flex-wrap: wrap; }
 .ms-action__row > .ms-btn { flex: 1; }
@@ -465,10 +466,13 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-trade-item__glyph { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--ms-surface-2); color: var(--ms-indigo-text); font-size: 16px; }
 
 /* ---- подсказки новичку */
-.ms-coach { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--ms-teal-bg); border: 1px solid var(--ms-teal); display: grid; gap: 6px; }
+.ms-coach { position: relative; margin-top: 10px; padding: 10px 40px 10px 12px; border-radius: 10px; background: var(--ms-teal-bg); border: 1px solid var(--ms-teal); display: grid; gap: 6px; }
 .ms-coach p { margin: 0; color: var(--ms-text); }
 .ms-linkbtn { border: 0; background: none; padding: 0; color: var(--ms-indigo-text); text-decoration: underline; cursor: pointer; font: inherit; justify-self: start; }
-.ms-btn.is-advised { box-shadow: 0 0 0 3px var(--ms-teal); }
+/* Совет подсказки: кольцо в цвет самой кнопки через зазор, у светлой кнопки — индиго-рамка и фон */
+.ms-btn.is-advised { border-color: var(--ms-indigo); background: var(--ms-indigo-bg); }
+.ms-btn--primary.is-advised { background: var(--ms-indigo); box-shadow: 0 0 0 2px var(--ms-surface), 0 0 0 4px var(--ms-indigo); }
+.ms-btn--amber.is-advised { background: var(--ms-amber); border-color: var(--ms-amber); box-shadow: 0 0 0 2px var(--ms-surface), 0 0 0 4px var(--ms-amber); }
 
 /* Турниры */
 .ms-tour { display: grid; gap: 10px; }
@@ -1414,3 +1418,13 @@ button.ms-player:focus-visible { outline: none; box-shadow: var(--ms-focus); }
 .ms-action__stack > .ms-btn { width: 100%; justify-content: center; }
 /* События не сжимаются и не обрезаются — прокручивается блок хода. */
 @media (min-width: 901px) { .ms-feed--inline { flex: none; } }
+
+/* Подсказка закрывается крестиком */
+.ms-coach__close { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; font-size: 20px; }
+/* Ставка на аукционе: «−» поле «+», одна кнопка ставки, подсказка */
+.ms-bid { display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; margin-top: 8px; }
+.ms-bid__step { padding: 0; font-size: var(--ms-fs-18); }
+.ms .ms-bid input { text-align: center; font-weight: var(--ms-fw-semibold); -moz-appearance: textfield; }
+.ms-bid input::-webkit-outer-spin-button, .ms-bid input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.ms-bid__go { width: 100%; margin-top: 8px; justify-content: center; }
+.ms-bid__hint { margin: 6px 0 8px; }
