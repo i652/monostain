@@ -412,3 +412,11 @@ CREATE TABLE IF NOT EXISTS season_progress (
   has_pass BOOLEAN NOT NULL DEFAULT FALSE,
   PRIMARY KEY (user_id, season)
 );
+
+-- ---------------------------------------------------------------------------
+-- Ограничение частоты запросов (фиксированное окно на ключ).
+CREATE UNLOGGED TABLE IF NOT EXISTS rate_limits (
+  bucket VARCHAR(120) PRIMARY KEY,
+  window_start TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  hits INT NOT NULL DEFAULT 0
+);

@@ -30,6 +30,7 @@ final class App
     private ?MediaService $mediaService = null;
     private ?GameService $gameService = null;
     private ?ShopService $shopService = null;
+    private ?\Stain\Http\RateLimiter $rateLimiter = null;
     private ?CategoryRepository $categoryRepository = null;
     private ?UserRepository $userRepository = null;
     private Jwt $jwt;
@@ -57,6 +58,7 @@ final class App
             $this->postService = new PostService($postRepository, $this->categoryRepository, $mediaRepository);
             $this->mediaService = new MediaService($mediaRepository, $postRepository);
             $this->shopService = new ShopService(new ShopRepository($pdo));
+            $this->rateLimiter = new \Stain\Http\RateLimiter($pdo);
             $this->gameService = new GameService($gameRepository, $this->userRepository, $this->shopService);
             // No background worker/cron: promote scheduled posts on requests.
             $this->postService->promoteScheduled();
@@ -83,6 +85,7 @@ final class App
         }
 
         try {
+            $this->guardRequest($method, $path);
             $router = new Router();
             $this->registerHttpRoutes($router);
             if ($router->dispatch($method, $path)) {
@@ -109,7 +112,10 @@ final class App
                 return;
             }
             if ($method === 'POST') {
-                $back = $_SERVER['HTTP_REFERER'] ?? '/';
+                // Возвращаем только на свой сайт: чужой Referer не превращаем в открытый редирект.
+                $ref = (string) ($_SERVER['HTTP_REFERER'] ?? '');
+                $refHost = strtolower((string) (parse_url($ref, PHP_URL_HOST) ?? '') . (parse_url($ref, PHP_URL_PORT) ? ':' . parse_url($ref, PHP_URL_PORT) : ''));
+                $back = $ref !== '' && $refHost === strtolower((string) ($_SERVER['HTTP_HOST'] ?? '')) ? $ref : '/';
                 $sep = str_contains($back, '?') ? '&' : '?';
                 header('Location: ' . $back . $sep . 'error=' . rawurlencode($this->translateErrorMessage($e->getMessage())));
                 exit();
@@ -120,6 +126,81 @@ final class App
             $viewer = $this->getCurrentUser();
             require dirname(__DIR__) . '/templates/404.php';
         }
+    }
+
+    /**
+     * Защита до маршрутизации: CSRF для запросов с cookie и ограничение частоты.
+     */
+    private function guardRequest(string $method, string $path): void
+    {
+        $unsafe = !in_array($method, ['GET', 'HEAD', 'OPTIONS'], true);
+        $isWebhook = str_starts_with($path, '/api/v1/payments/webhook/');
+        $bearer = preg_match('/^Bearer\s+\S+/i', (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? '')) === 1;
+        if ($unsafe && !$isWebhook && !$bearer && !$this->isSameOrigin()) {
+            throw new \Stain\Exceptions\CsrfException();
+        }
+        if ($this->rateLimiter === null) {
+            return;
+        }
+        // [метод, путь, лимит, окно в секундах, ключ: user | ip]
+        $rules = [
+            ['POST', '#^(/auth/login|/api/v1/auth/login)$#', 10, 300, 'ip'],
+            ['POST', '#^(/auth/register|/api/v1/auth/register)$#', 5, 3600, 'ip'],
+            ['POST', '#^/feedback$#', 5, 600, 'ip'],
+            ['POST', '#^/api/v1/game/[a-f0-9-]{36}/commands$#', 40, 10, 'user'],
+            ['POST', '#^/api/v1/game/[a-f0-9-]{36}/chat$#', 8, 15, 'user'],
+            ['GET', '#^/api/v1/game/[a-f0-9-]{36}/state$#', 40, 10, 'user'],
+            ['POST', '#^/api/v1/game(/quick|/join|/[a-f0-9-]{36}/(join|start|leave|invites))?$#', 20, 60, 'user'],
+            ['POST', '#^/api/v1/shop/orders$#', 10, 60, 'user'],
+            ['POST', '#^/api/v1/pay/emulator/#', 10, 60, 'user'],
+            ['POST', '#^/api/v1/boards/simulate$#', 6, 60, 'user'],
+            ['POST', '#^/api/v1/payments/webhook/#', 300, 60, 'ip'],
+        ];
+        foreach ($rules as $i => [$m, $re, $limit, $window, $scope]) {
+            if ($m === $method && preg_match($re, $path) === 1) {
+                $who = $scope === 'user' ? ($this->currentUserIdQuiet() ?? 'ip:' . $this->clientIp()) : 'ip:' . $this->clientIp();
+                $this->rateLimiter->hit("r{$i}:{$who}", $limit, $window);
+            }
+        }
+    }
+
+    /** Origin/Referer должны совпадать с нашим хостом. Без обоих заголовков — не браузер, CSRF невозможен. */
+    private function isSameOrigin(): bool
+    {
+        $allowed = [strtolower((string) ($_SERVER['HTTP_HOST'] ?? ''))];
+        $appUrl = (string) Config::get('APP_URL', '');
+        if ($appUrl !== '') {
+            $p = parse_url($appUrl);
+            if (isset($p['host'])) {
+                $allowed[] = strtolower($p['host'] . (isset($p['port']) ? ':' . $p['port'] : ''));
+            }
+        }
+        foreach (['HTTP_ORIGIN', 'HTTP_REFERER'] as $h) {
+            $v = (string) ($_SERVER[$h] ?? '');
+            if ($v === '' || $v === 'null' && $h === 'HTTP_REFERER') {
+                continue;
+            }
+            $p = parse_url($v);
+            if (!isset($p['host'])) {
+                return false;
+            }
+            return in_array(strtolower($p['host'] . (isset($p['port']) ? ':' . $p['port'] : '')), $allowed, true);
+        }
+        return true;
+    }
+
+    private function currentUserIdQuiet(): ?string
+    {
+        try {
+            return 'u:' . (int) $this->requireAuth()['sub'];
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function clientIp(): string
+    {
+        return (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
     }
 
     private function requireAuth(): array

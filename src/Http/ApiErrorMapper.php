@@ -28,6 +28,15 @@ final class ApiErrorMapper
             ];
         }
 
+        if ($e instanceof \Stain\Exceptions\TooManyRequestsException) {
+            header('Retry-After: ' . $e->retryAfter);
+            return [429, ['error' => $e->getMessage(), 'code' => 'TOO_MANY_REQUESTS', 'retry_after' => $e->retryAfter]];
+        }
+
+        if ($e instanceof \Stain\Exceptions\CsrfException) {
+            return [403, ['error' => $e->getMessage(), 'code' => 'CSRF']];
+        }
+
         if ($e instanceof \PDOException || $e instanceof \Error) {
             // Не раскрываем клиенту текст SQL-ошибок и внутренних сбоев.
             error_log('[api] ' . $e::class . ': ' . $e->getMessage());
