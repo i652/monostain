@@ -5,7 +5,7 @@
 #
 # Что делает: ставит PHP (последний), PostgreSQL, nginx; создаёт пользователя, базу, пароли и настройки;
 # выкладывает текущую версию из GitHub; создаёт администратора; включает:
-#   - автообновление: раз в минуту сервер сверяется с веткой main на GitHub и сам выкладывает новые коммиты
+#   - автообновление: раз в 10 минут сервер сверяется с веткой main на GitHub и сам выкладывает новые коммиты
 #     (тесты → миграции → переключение; если сайт не отвечает — возврат прошлой версии);
 #   - HTTPS: каждые 5 минут проверяет DNS домена и, как только он указывает на сервер, сам выпускает сертификат;
 #   - cron партий, ночные копии базы, WebSocket, файрвол.
@@ -80,7 +80,8 @@ apt-get install -yq "php$PHP_VERSION-fpm" "php$PHP_VERSION-cli" "php$PHP_VERSION
   "php$PHP_VERSION-mbstring" "php$PHP_VERSION-curl"
 # В новых версиях opcache встроен и отдельного пакета нет.
 apt-get install -yq "php$PHP_VERSION-opcache" 2>/dev/null || true
-update-alternatives --set php "/usr/bin/php$PHP_VERSION" >/dev/null 2>&1 || true
+# Системный `php` не переключаем: на сервере может жить второй проект со своей версией.
+PHP_BIN="/usr/bin/php$PHP_VERSION"
 for ext in pdo_pgsql mbstring curl openssl; do
   "php$PHP_VERSION" -m | grep -qi "^$ext$" || { echo "Нет расширения PHP $ext" >&2; exit 1; }
 done
@@ -175,6 +176,7 @@ chown "$APP:$APP" "$ENV_FILE"; chmod 600 "$ENV_FILE"
 # Что знает скрипт выкладки (deploy/release.sh).
 cat > "$APP_DIR/shared/deploy.env" <<EOF
 FPM_SERVICE=$FPM_SERVICE
+PHP_BIN=/usr/bin/php$PHP_VERSION
 SERVER_NAME=$SERVER_NAME
 REPO=$REPO
 BRANCH=$BRANCH
@@ -327,14 +329,25 @@ cat > "/etc/cron.d/$APP" <<EOF
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 * * * * * $APP [ -f $APP_DIR/current/deploy/tick-cron.sh ] && bash $APP_DIR/current/deploy/tick-cron.sh 2>>$APP_DIR/shared/storage/logs/cron.log
-15 4 * * * $APP [ -f $APP_DIR/current/bin/backup.php ] && php $APP_DIR/current/bin/backup.php >/dev/null 2>>$APP_DIR/shared/storage/logs/cron.log
+15 4 * * * $APP [ -f $APP_DIR/current/bin/backup.php ] && $PHP_BIN $APP_DIR/current/bin/backup.php >/dev/null 2>>$APP_DIR/shared/storage/logs/cron.log
 EOF
 chmod 644 "/etc/cron.d/$APP"
 
 say "Файрвол: SSH, HTTP, HTTPS"
 ufw allow OpenSSH >/dev/null
 ufw allow 'Nginx Full' >/dev/null
-ufw --force enable >/dev/null
+if ufw status | grep -q "Status: active"; then
+  echo "ufw уже включён — добавлены только правила для SSH, 80 и 443."
+else
+  # Не включаем файрвол, если на сервере слушают другие внешние порты: их мог открыть второй проект.
+  OTHER_PORTS=$(ss -tlnH | awk '{print $4}' | grep -vE '^(127\.|\[::1\]|\[::ffff:127\.)' \
+    | sed -E 's/.*:([0-9]+)$/\1/' | grep -vxE '22|80|443' | sort -un | tr '\n' ' ' || true)
+  if [[ -n "$OTHER_PORTS" ]]; then
+    warn "ufw не включён: открыты другие порты ($OTHER_PORTS), возможно, это второй проект. Включите вручную, разрешив их: ufw allow <порт>; ufw enable"
+  else
+    ufw --force enable >/dev/null
+  fi
+fi
 ufw status | head -8
 
 say "Код из GitHub ($REPO, ветка $BRANCH)"
@@ -343,7 +356,7 @@ trap 'rm -rf -- "$SRC"' EXIT
 curl -fsSL --retry 3 "https://codeload.github.com/$REPO/tar.gz/refs/heads/$BRANCH" | tar -xz --strip-components=1 -C "$SRC"
 chmod 755 "$SRC"
 
-say "Автообновление из GitHub раз в минуту"
+say "Автообновление из GitHub раз в 10 минут"
 cat > "/etc/systemd/system/$APP-update.service" <<EOF
 [Unit]
 Description=Моностейн: выкладка новых коммитов из GitHub
@@ -360,11 +373,11 @@ TimeoutStartSec=15min
 EOF
 cat > "/etc/systemd/system/$APP-update.timer" <<EOF
 [Unit]
-Description=Моностейн: проверка обновлений раз в минуту
+Description=Моностейн: проверка обновлений раз в 10 минут
 
 [Timer]
 OnBootSec=1min
-OnUnitInactiveSec=1min
+OnUnitInactiveSec=10min
 
 [Install]
 WantedBy=timers.target
@@ -409,7 +422,7 @@ ADMIN_PASS=""
 if [[ -L "$APP_DIR/current" && ! -f "$ADMIN_FILE" ]]; then
   say "Администратор $EMAIL"
   ADMIN_PASS=$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-16)
-  sudo -u "$APP" php "$APP_DIR/current/bin/seed_admin.php" "$EMAIL" "$ADMIN_PASS"
+  sudo -u "$APP" "$PHP_BIN" "$APP_DIR/current/bin/seed_admin.php" "$EMAIL" "$ADMIN_PASS"
   umask 077; printf 'Вход на сайт: %s\nПароль: %s\n' "$EMAIL" "$ADMIN_PASS" > "$ADMIN_FILE"
 fi
 
@@ -429,7 +442,7 @@ if [[ -n "$ADMIN_PASS" ]]; then
 elif [[ -f "$ADMIN_FILE" ]]; then
   echo "Данные администратора: cat $ADMIN_FILE"
 fi
-echo "Автообновление включено: новые коммиты в $BRANCH появятся на сайте в течение пары минут."
+echo "Автообновление включено: новые коммиты в $BRANCH появятся на сайте в течение 10 минут."
 echo "Журнал выкладок: $APP_DIR/shared/storage/logs/deploy.log"
 if [[ -n "$DOMAIN" && "$SITE" != https://* ]]; then
   echo
