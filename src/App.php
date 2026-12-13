@@ -279,9 +279,13 @@ final class App
         $pdo->query('SELECT 1')->fetchColumn();
         $dbMs = (int) round((microtime(true) - $t) * 1000);
         $overdue = (int) $pdo->query("SELECT COUNT(*) FROM games WHERE status = 'active' AND tick_at < NOW() - INTERVAL '2 minutes'")->fetchColumn();
-        $ok = $overdue === 0;
+        // Фоновые процессы: tick обязателен, ws — только если включён.
+        $beats = (new \Stain\Services\StatusService($pdo))->heartbeats();
+        $tickOk = !isset($beats['tick']) || !$beats['tick']['stale'];
+        $wsOk = !$this->envFlag('WS_ENABLED', false) || !isset($beats['ws']) || !$beats['ws']['stale'];
+        $ok = $overdue === 0 && $tickOk && $wsOk;
         header('Cache-Control: no-store');
-        $this->respondJson(['ok' => $ok, 'db_ms' => $dbMs, 'overdue_games' => $overdue, 'time' => gmdate('c')], $ok ? 200 : 503);
+        $this->respondJson(['ok' => $ok, 'db_ms' => $dbMs, 'overdue_games' => $overdue, 'tick' => $tickOk, 'ws' => $wsOk, 'time' => gmdate('c')], $ok ? 200 : 503);
     }
 
     private function respondJson(array $payload, int $status = 200): void
@@ -1379,6 +1383,18 @@ final class App
             return;
         }
         $this->respondJson($r, $path === '' ? 201 : 200);
+    }
+
+    private function renderStatus(): void
+    {
+        $viewer = $this->requireAuth();
+        if (($viewer['role'] ?? '') !== 'admin') {
+            throw new \RuntimeException('Forbidden');
+        }
+        $statusData = (new \Stain\Services\StatusService(Database::pdo()))->snapshot();
+        $title = 'Состояние сервиса - Моностейн';
+        $description = 'Игроки, партии, фоновые процессы и ошибки';
+        require dirname(__DIR__) . '/templates/status.php';
     }
 
     private function renderTournaments(): void

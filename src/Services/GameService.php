@@ -453,9 +453,9 @@ final class GameService
      * Для cron: двигает партии без открытых вкладок. Один шаг каждой «созревшей» партии.
      * @return int сколько партий обработано
      */
-    public function tickDueGames(int $limit = 50): int
+    public function tickDueGames(int $limit = 50, int $shard = 0, int $shards = 1): int
     {
-        $ids = $this->games->listDueGameIds($limit);
+        $ids = $this->games->listDueGameIds($limit, $shard, $shards);
         foreach ($ids as $id) {
             try {
                 $this->tick($id);

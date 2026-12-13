@@ -287,6 +287,14 @@ while ($running) {
     $now = time();
     if ($now - $lastPing >= PING_EVERY) {
         $lastPing = $now;
+        // Пульс для страницы состояния: сколько соединений и подписок на партии.
+        try {
+            if ($pdo !== null) {
+                \Stain\Services\StatusService::beat($pdo, 'ws', ['clients' => count($clients), 'games' => count($bySub)]);
+            }
+        } catch (Throwable $e) {
+            Log::exception($e, 'ws: пульс');
+        }
         foreach ($clients as $cid => $c) {
             if (!$c['open'] && $now - $c['since'] > HANDSHAKE_TIMEOUT) {
                 $drop($cid);

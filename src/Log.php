@@ -57,6 +57,46 @@ final class Log
         error_log(rtrim($line));
     }
 
+    /**
+     * Ошибки за последние $seconds секунд (для страницы состояния): читает хвост сегодняшнего файла.
+     * @return array{count:int,last:list<array>}
+     */
+    public static function recentErrors(int $seconds = 3600, int $limit = 10): array
+    {
+        $dir = self::dir();
+        $out = ['count' => 0, 'last' => []];
+        if ($dir === null) {
+            return $out;
+        }
+        $border = gmdate('Y-m-d\TH:i:s\Z', time() - $seconds);
+        foreach ([gmdate('Y-m-d', time() - 86400), gmdate('Y-m-d')] as $day) {
+            $f = $dir . '/app-' . $day . '.log';
+            if (!is_file($f)) {
+                continue;
+            }
+            $size = (int) filesize($f);
+            $h = @fopen($f, 'rb');
+            if ($h === false) {
+                continue;
+            }
+            if ($size > 1_000_000) {
+                fseek($h, $size - 1_000_000);
+                fgets($h); // неполная строка
+            }
+            while (($line = fgets($h)) !== false) {
+                $row = json_decode($line, true);
+                if (!is_array($row) || ($row['level'] ?? '') !== 'error' || (string) ($row['ts'] ?? '') < $border) {
+                    continue;
+                }
+                $out['count']++;
+                $out['last'][] = ['ts' => (string) $row['ts'], 'msg' => (string) ($row['msg'] ?? ''), 'path' => (string) ($row['path'] ?? '')];
+            }
+            fclose($h);
+        }
+        $out['last'] = array_slice(array_reverse($out['last']), 0, $limit);
+        return $out;
+    }
+
     /** Удаляет файлы журнала старше $days дней. Возвращает число удалённых. */
     public static function rotate(int $days): int
     {
