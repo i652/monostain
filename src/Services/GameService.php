@@ -55,7 +55,7 @@ final class GameService
         $settings = [
             'bots' => $bots,
             // Чего нет в запросе — берётся из версии правил (mode), затем из умолчаний движка.
-            'rules' => Engine::normalizeRules(array_intersect_key($data, array_flip(['mode', 'turn_seconds', 'duration_minutes', 'start_cash', 'auction']))),
+            'rules' => Engine::normalizeRules(array_intersect_key($data, array_flip(['mode', 'turn_seconds', 'duration_minutes', 'start_cash', 'auction', 'bot_level']))),
         ];
         $gameId = $this->newUuidV4();
         $isPublic = $this->truthy($data['is_public'] ?? true);

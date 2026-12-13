@@ -614,6 +614,7 @@
     els.panel.innerHTML = '<div class="ms-card small">' +
       '<div><b>' + esc(MODE_DESC[r.mode || 'classic'] || '') + '</b></div>' +
       '<div>Стартовый капитал: <b>' + money(r.start_cash) + '</b></div>' +
+      '<div>Боты: <b>' + ({ easy: 'лёгкие', normal: 'обычные', hard: 'сильные' }[r.bot_level || 'normal']) + '</b></div>' +
       '<div>За проход «Старта»: <b>' + money(r.salary) + '</b></div>' +
       '<div>Время на ход: <b>' + r.turn_seconds + ' с</b>, на развилку: <b>' + r.branch_seconds + ' с</b></div>' +
       '<div>Длительность: <b>' + (r.duration_minutes ? r.duration_minutes + ' мин, потом победа по капиталу' : 'до последнего игрока') + '</b></div>' +
