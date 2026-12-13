@@ -20,18 +20,19 @@ ob_start();
     </aside>
 
     <section class="ms-col ms-col--center">
-      <div class="ms-topbar">
-        <span class="ms-topbar__title" id="ms-title"><?= $e((string) $room['board_name']) ?></span>
-        <span id="ms-phase"></span>
+      <div class="ms-topbar" id="ms-topbar">
+        <div class="ms-topbar__head">
+          <span class="ms-topbar__title" id="ms-title"><?= $e((string) $room['board_name']) ?></span>
+          <span class="ms-timer" id="ms-timer" aria-live="off"></span>
+        </div>
+        <span class="ms-topbar__phase" id="ms-phase"></span>
         <span class="ms-dice" id="ms-dice" aria-label="<?= __h('Кубики') ?>"></span>
-        <span class="ms-timer" id="ms-timer" aria-live="off"></span>
-        <details class="ms-signal">
-          <summary class="ms-btn ms-btn--sm ms-btn--ghost" title="<?= __h('Сигналы хода') ?>" aria-label="<?= __h('Сигналы хода') ?>">🔔</summary>
-          <div class="ms-card ms-signal__panel" id="ms-signal-panel"></div>
-        </details>
+        <button type="button" class="ms-hudlink" data-tab="log"><?= __h('Журнал ходов') ?></button>
       </div>
-      <div class="ms-boardwrap">
+      <div class="ms-boardwrap" id="ms-boardwrap">
         <svg id="ms-svg" role="img" aria-label="<?= __h('Игровое поле') ?>"></svg>
+        <div class="ms-hud" id="ms-hud" hidden></div>
+        <div class="ms-tip" id="ms-tip" role="tooltip" hidden></div>
         <div class="ms-overlay hidden" id="ms-overlay"></div>
       </div>
     </section>
@@ -39,21 +40,23 @@ ob_start();
     <aside class="ms-col ms-col--right">
       <div class="ms-card ms-action" id="ms-action"></div>
       <div class="ms-card hidden" id="ms-cellinfo"></div>
-      <div class="ms-card ms-side">
-        <nav class="ms-tabs" id="ms-tabs">
-          <button type="button" data-tab="props"><?= __h('Имущество') ?></button>
-          <button type="button" data-tab="trades"><?= __h('Сделки') ?></button>
-          <button type="button" data-tab="chat"><?= __h('Чат') ?></button>
-          <button type="button" data-tab="rules"><?= __h('Правила') ?></button>
-        </nav>
-        <div class="ms-tabpanel" id="ms-tabpanel"></div>
-      </div>
-      <?php if ($isPlayer): ?>
-        <div class="ms-action__row">
-          <span class="muted small ms-kbdhint"><?= __h('Пробел — главное действие, 1/2 — маршрут') ?></span>
+      <nav class="ms-dock" id="ms-tabs" aria-label="<?= __h('Панели партии') ?>">
+        <?php if ($isPlayer): ?>
+          <button type="button" class="ms-dock__btn" data-tab="props"><span class="ms-dock__ic" aria-hidden="true">🏠</span><?= __h('Имущество') ?></button>
+        <?php endif; ?>
+        <button type="button" class="ms-dock__btn" data-tab="trades"><span class="ms-dock__ic" aria-hidden="true">🤝</span><?= __h('Сделки') ?></button>
+        <button type="button" class="ms-dock__btn" data-tab="chat"><span class="ms-dock__ic" aria-hidden="true">💬</span><?= __h('Чат') ?></button>
+        <button type="button" class="ms-dock__btn" data-tab="rules"><span class="ms-dock__ic" aria-hidden="true">📖</span><?= __h('Правила') ?></button>
+      </nav>
+      <div class="ms-dock__extra">
+        <details class="ms-signal">
+          <summary class="ms-btn ms-btn--sm ms-btn--ghost" title="<?= __h('Сигналы хода') ?>" aria-label="<?= __h('Сигналы хода') ?>">🔔</summary>
+          <div class="ms-card ms-signal__panel" id="ms-signal-panel"></div>
+        </details>
+        <?php if ($isPlayer): ?>
           <button type="button" class="ms-btn ms-btn--sm ms-btn--ghost ms-btn--danger" id="ms-resign"><?= __h('Сдаться') ?></button>
-        </div>
-      <?php endif; ?>
+        <?php endif; ?>
+      </div>
     </aside>
   </div>
   <script type="application/json" id="ms-initial"><?= $initialJson ?></script>
