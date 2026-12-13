@@ -293,7 +293,7 @@ final class App
         http_response_code($status);
         header('Content-Type: application/json; charset=utf-8');
         header('X-Content-Type-Options: nosniff');
-        echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        echo json_encode(\Stain\I18n::tree($payload), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     private function respondText(string $text): void
@@ -1114,6 +1114,27 @@ final class App
             setcookie(\Stain\Services\ReferralService::COOKIE, $code, array_merge($this->webAuthCookieOptions(), ['expires' => time() + 30 * 86400]));
         }
         header('Location: ' . ($this->getCurrentUser() !== null ? '/game/new' : '/#auth-popup'), true, 302);
+        exit();
+    }
+
+    /** Переключение языка: cookie на год, у вошедшего — ещё и в профиль (для уведомлений). */
+    private function handleLanguage(string $lang): void
+    {
+        \Stain\I18n::set($lang);
+        setcookie(\Stain\I18n::COOKIE, $lang, array_merge($this->webAuthCookieOptions(), ['expires' => time() + 365 * 86400, 'httponly' => false]));
+        $user = $this->getCurrentUser();
+        if ($user !== null) {
+            try {
+                $this->userRepository?->setLang((int) $user['id'], $lang);
+            } catch (\Throwable $e) {
+                Log::exception($e, 'язык: сохранение');
+            }
+        }
+        $back = (string) ($_GET['back'] ?? '/');
+        if (!str_starts_with($back, '/') || str_starts_with($back, '//') || str_contains($back, "\\")) {
+            $back = '/';
+        }
+        header('Location: ' . $back, true, 302);
         exit();
     }
 

@@ -80,7 +80,8 @@ final class PushRepository
             'DELETE FROM push_queue WHERE (user_id, kind, ref) IN (
                 SELECT user_id, kind, ref FROM push_queue WHERE due_at <= NOW() ORDER BY due_at LIMIT :l FOR UPDATE SKIP LOCKED
              ) RETURNING user_id, kind, ref, payload,
-               (SELECT last_seen_at > NOW() - INTERVAL \'60 seconds\' FROM users WHERE id = push_queue.user_id) AS online'
+               (SELECT last_seen_at > NOW() - INTERVAL \'60 seconds\' FROM users WHERE id = push_queue.user_id) AS online,
+               (SELECT lang FROM users WHERE id = push_queue.user_id) AS lang'
         );
         $stmt->bindValue(':l', $limit, PDO::PARAM_INT);
         $stmt->execute();

@@ -10,11 +10,11 @@
     root.innerHTML = `
       <div class="ui-dialog__backdrop" role="presentation"></div>
       <div class="ui-dialog__box" role="dialog" aria-modal="true" aria-labelledby="ui-dialog-msg">
-        <button type="button" class="ui-dialog__close" id="ui-dialog-close" aria-label="Закрыть">×</button>
+        <button type="button" class="ui-dialog__close" id="ui-dialog-close" aria-label="${T('Закрыть')}">×</button>
         <p id="ui-dialog-msg" class="ui-dialog__msg"></p>
         <input type="url" id="ui-dialog-input" class="ui-dialog__input" autocomplete="off" hidden />
         <div class="ui-dialog__actions">
-          <button type="button" class="btn btn-outline" id="ui-dialog-ok">Подтвердить</button>
+          <button type="button" class="btn btn-outline" id="ui-dialog-ok">${T('Подтвердить')}</button>
         </div>
       </div>
     `;
@@ -100,7 +100,7 @@
       mode = 'alert';
       msgEl.textContent = String(message ?? '');
       inputEl.hidden = true;
-      okBtn.textContent = 'Закрыть';
+      okBtn.textContent = T('Закрыть');
       resolvePromise = resolve;
       show();
       okBtn.focus();
@@ -116,7 +116,7 @@
       mode = 'confirm';
       msgEl.textContent = String(message ?? '');
       inputEl.hidden = true;
-      okBtn.textContent = 'Подтвердить';
+      okBtn.textContent = T('Подтвердить');
       resolvePromise = resolve;
       show();
       okBtn.focus();
@@ -134,7 +134,7 @@
       inputEl.type = inputType === 'url' ? 'url' : 'text';
       inputEl.hidden = false;
       inputEl.value = defaultValue;
-      okBtn.textContent = 'Применить';
+      okBtn.textContent = T('Применить');
       resolvePromise = resolve;
       show();
       inputEl.focus();

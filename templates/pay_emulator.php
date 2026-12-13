@@ -6,16 +6,16 @@ ob_start();
 ?>
 <div class="ms" style="max-width:460px;margin:40px auto">
   <div class="ms-card ms-form" id="ms-pay" data-order="<?= $e($order['id']) ?>">
-    <div class="ms-banner">Эмулятор платёжного провайдера. Настоящие деньги не списываются.</div>
-    <h2>Оплата заказа</h2>
+    <div class="ms-banner"><?= __h('Эмулятор платёжного провайдера. Настоящие деньги не списываются.') ?></div>
+    <h2><?= __h('Оплата заказа') ?></h2>
     <div><?= $e($order['title']) ?></div>
     <div class="ms-stat__v"><?= $e($order['amount_text']) ?></div>
     <?php if ($order['status'] !== 'pending'): ?>
-      <p class="muted">Заказ уже обработан: <?= $e($order['status']) ?>.</p>
-      <a class="ms-btn ms-btn--primary" href="/shop">Вернуться в магазин</a>
+      <p class="muted"><?= __h('Заказ уже обработан:') ?> <?= $e($order['status']) ?>.</p>
+      <a class="ms-btn ms-btn--primary" href="/shop"><?= __h('Вернуться в магазин') ?></a>
     <?php else: ?>
-      <button type="button" class="ms-btn ms-btn--primary ms-btn--big" data-pay="1">Оплатить</button>
-      <button type="button" class="ms-btn" data-pay="0">Отменить</button>
+      <button type="button" class="ms-btn ms-btn--primary ms-btn--big" data-pay="1"><?= __h('Оплатить') ?></button>
+      <button type="button" class="ms-btn" data-pay="0"><?= __h('Отменить') ?></button>
       <p class="ms-error hidden" id="ms-pay-error" role="alert"></p>
     <?php endif; ?>
   </div>
@@ -32,7 +32,7 @@ ob_start();
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify({ success: b.getAttribute('data-pay') === '1' })
-    }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Ошибка'); return d; }); })
+    }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || T('Ошибка')); return d; }); })
       .then(function () { location.href = '/shop?order=' + id; })
       .catch(function (e) {
         var err = document.getElementById('ms-pay-error');

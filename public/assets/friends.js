@@ -14,14 +14,14 @@
       method: method, credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: body ? JSON.stringify(body) : undefined
-    }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Ошибка'); return d; }); });
+    }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || T('Ошибка')); return d; }); });
   }
   function row(f, actions) {
-    var status = f.online ? '<span class="ms-pill ms-pill--amber">на сайте</span>' : '<span class="ms-pill">не в сети</span>';
+    var status = f.online ? ('<span class="ms-pill ms-pill--amber">' + T('на сайте') + '</span>') : ('<span class="ms-pill">' + T('не в сети') + '</span>');
     if (f.game) {
-      status += ' <a class="small" href="/game/' + esc(f.game.id) + '">' + (f.game.status === 'waiting' ? 'ждёт игроков за столом' : 'в партии — смотреть') + '</a>';
+      status += ' <a class="small" href="/game/' + esc(f.game.id) + '">' + (f.game.status === 'waiting' ? T('ждёт игроков за столом') : T('в партии — смотреть')) + '</a>';
     }
-    return '<div class="ms-table-row"><div><b>' + esc(f.nickname) + '</b> <span class="small muted">рейтинг ' + f.rating + '</span>' +
+    return '<div class="ms-table-row"><div><b>' + esc(f.nickname) + ('</b> <span class="small muted">' + T('рейтинг') + ' ') + f.rating + '</span>' +
       '<div class="small">' + status + '</div></div><div class="ms-action__row">' + actions + '</div></div>';
   }
   function btn(label, act, id, cls) {
@@ -30,22 +30,22 @@
   function render() {
     var html = '';
     if (data.invites && data.invites.length) {
-      html += '<section class="ms-card"><h2>Зовут за стол</h2><div class="ms-tables">' + data.invites.map(function (i) {
-        return '<div class="ms-table-row"><div><b>' + esc(i.from || 'Игрок') + '</b> приглашает вас в партию</div>' +
-          '<a class="ms-btn ms-btn--sm ms-btn--amber" href="/game/' + esc(i.game_id) + '?invite=' + esc(i.token) + '">Сесть за стол</a></div>';
+      html += ('<section class="ms-card"><h2>' + T('Зовут за стол') + '</h2><div class="ms-tables">') + data.invites.map(function (i) {
+        return '<div class="ms-table-row"><div><b>' + esc(i.from || T('Игрок')) + ('</b> ' + T('приглашает вас в партию') + '</div>') +
+          '<a class="ms-btn ms-btn--sm ms-btn--amber" href="/game/' + esc(i.game_id) + '?invite=' + esc(i.token) + (T('">Сесть за стол') + '</a></div>');
       }).join('') + '</div></section>';
     }
     if (data.incoming.length) {
-      html += '<section class="ms-card"><h2>Заявки в друзья</h2><div class="ms-tables">' + data.incoming.map(function (f) {
-        return row(f, btn('Принять', 'accept', f.id, 'ms-btn--primary') + btn('Отклонить', 'remove', f.id));
+      html += ('<section class="ms-card"><h2>' + T('Заявки в друзья') + '</h2><div class="ms-tables">') + data.incoming.map(function (f) {
+        return row(f, btn(T('Принять'), 'accept', f.id, 'ms-btn--primary') + btn(T('Отклонить'), 'remove', f.id));
       }).join('') + '</div></section>';
     }
-    html += '<section class="ms-card"><h2>Друзья</h2>' + (data.friends.length ? '<div class="ms-tables">' + data.friends.map(function (f) {
-      return row(f, btn('Позвать за стол', 'invite', f.id, 'ms-btn--amber') + btn('Удалить', 'remove', f.id, 'ms-btn--ghost'));
-    }).join('') + '</div>' : '<p class="muted">Пока никого. Добавьте по нику или после партии кнопкой «В друзья».</p>') + '</section>';
+    html += ('<section class="ms-card"><h2>' + T('Друзья') + '</h2>') + (data.friends.length ? '<div class="ms-tables">' + data.friends.map(function (f) {
+      return row(f, btn(T('Позвать за стол'), 'invite', f.id, 'ms-btn--amber') + btn(T('Удалить'), 'remove', f.id, 'ms-btn--ghost'));
+    }).join('') + '</div>' : ('<p class="muted">' + T('Пока никого. Добавьте по нику или после партии кнопкой «В друзья».') + '</p>')) + '</section>';
     if (data.outgoing.length) {
-      html += '<section class="ms-card"><h2>Ждут ответа</h2><div class="ms-tables">' + data.outgoing.map(function (f) {
-        return row(f, btn('Отменить', 'remove', f.id, 'ms-btn--ghost'));
+      html += ('<section class="ms-card"><h2>' + T('Ждут ответа') + '</h2><div class="ms-tables">') + data.outgoing.map(function (f) {
+        return row(f, btn(T('Отменить'), 'remove', f.id, 'ms-btn--ghost'));
       }).join('') + '</div></section>';
     }
     app.innerHTML = html;
@@ -56,7 +56,7 @@
     ev.preventDefault();
     var input = ev.target.elements.nickname;
     api('POST', '/api/v1/friends', { nickname: input.value.trim() })
-      .then(function (r) { msg.textContent = r.status === 'accepted' ? 'Теперь вы друзья.' : 'Заявка отправлена.'; input.value = ''; return reload(); })
+      .then(function (r) { msg.textContent = r.status === 'accepted' ? T('Теперь вы друзья.') : T('Заявка отправлена.'); input.value = ''; return reload(); })
       .catch(function (e) { msg.textContent = e.message; });
   });
   app.addEventListener('click', function (ev) {

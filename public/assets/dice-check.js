@@ -10,7 +10,7 @@
    * Ответ: { hashOk, total, bad } — совпал ли отпечаток и сколько значений не совпало.
    */
   function verify(data) {
-    if (!window.crypto || !crypto.subtle) return Promise.reject(new Error('Браузер не поддерживает проверку (нужен HTTPS)'));
+    if (!window.crypto || !crypto.subtle) return Promise.reject(new Error(T('Браузер не поддерживает проверку (нужен HTTPS)')));
     var limit = Math.floor(0xFFFFFFFF / 6) * 6;
     return crypto.subtle.digest('SHA-256', enc.encode(data.seed)).then(function (h) {
       if (hex(h) !== data.seed_hash) return { hashOk: false, total: 0, bad: 0 };

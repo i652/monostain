@@ -88,6 +88,12 @@ final class UserRepository
         return $stmt->fetchAll() ?: [];
     }
 
+    public function setLang(int $id, string $lang): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE users SET lang = :lang WHERE id = :id');
+        $stmt->execute(['lang' => $lang, 'id' => $id]);
+    }
+
     public function updateRole(int $id, string $role): void
     {
         $stmt = $this->pdo->prepare('UPDATE users SET role = :role WHERE id = :id');

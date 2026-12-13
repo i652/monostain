@@ -36,3 +36,19 @@ spl_autoload_register(static function (string $class): void {
         putenv($key . '=' . $value);
     }
 })(dirname(__DIR__) . '/.env');
+
+if (!function_exists('__')) {
+    /** Перевод строки интерфейса: __('Ход {n}', ['n' => 3]). */
+    function __(string $text, array $params = []): string
+    {
+        return \Stain\I18n::t($text, $params);
+    }
+}
+
+if (!function_exists('__h')) {
+    /** Перевод с экранированием для HTML-шаблонов. */
+    function __h(string $text, array $params = []): string
+    {
+        return htmlspecialchars(\Stain\I18n::t($text, $params), ENT_QUOTES, 'UTF-8');
+    }
+}

@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Stain\Services;
 
+use Stain\I18n;
+
 use Stain\Config;
 use Stain\Log;
 use Stain\Push\WebPush;
@@ -108,6 +110,7 @@ final class PushService
         foreach ($this->repo->takeDue($limit) as $row) {
             $uid = (int) $row['user_id'];
             $ref = (string) $row['ref'];
+            $lang = in_array($row['lang'] ?? 'ru', I18n::LANGS, true) ? (string) $row['lang'] : 'ru';
             $payload = is_string($row['payload']) ? (json_decode($row['payload'], true) ?: []) : (array) $row['payload'];
             if (in_array($row['online'], [true, 't', '1', 1], true) && $row['kind'] === 'turn') {
                 continue; // игрок на сайте — ему хватит звука и вкладки
@@ -116,12 +119,12 @@ final class PushService
                 if (!$stillMyTurn($uid, $ref) || !$this->repo->markSent($uid, 'turn', $ref, self::TURN_COOLDOWN)) {
                     continue;
                 }
-                $msg = ['title' => 'Ваш ход', 'body' => 'Соперники ждут — вернитесь в партию.', 'url' => '/game/' . $ref, 'tag' => 'turn-' . $ref];
+                $msg = ['title' => I18n::t('Ваш ход', [], $lang), 'body' => I18n::t('Соперники ждут — вернитесь в партию.', [], $lang), 'url' => '/game/' . $ref, 'tag' => 'turn-' . $ref];
             } elseif ($row['kind'] === 'invite') {
                 if (!$this->repo->markSent($uid, 'invite', $ref, 3600)) {
                     continue;
                 }
-                $msg = ['title' => 'Зовут за стол', 'body' => ($payload['from'] ?? 'Друг') . ' приглашает сыграть.', 'url' => (string) ($payload['url'] ?? '/game/' . $ref), 'tag' => 'invite-' . $ref];
+                $msg = ['title' => I18n::t('Зовут за стол', [], $lang), 'body' => I18n::t('{from} приглашает сыграть.', ['from' => (string) ($payload['from'] ?? I18n::t('Друг', [], $lang))], $lang), 'url' => (string) ($payload['url'] ?? '/game/' . $ref), 'tag' => 'invite-' . $ref];
             } else {
                 continue;
             }
