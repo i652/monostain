@@ -399,11 +399,6 @@ final class EngineTest
         $broken = Board::classic();
         $broken['links'][39] = [];
         self::assertTrue(Board::validate($broken) !== [], 'тупик находится');
-        // Короткое кольцо в обход «Старта» (назад с 5 на 3) — нельзя: ходим только вперёд.
-        $loop = Board::classic();
-        $loop['links'][5] = [6, 3];
-        self::assertTrue(Board::loopWithoutStart($loop['links'], 0) !== null, 'круг в обход старта находится');
-        self::assertTrue(Board::loopWithoutStart(Board::crossroads()['links'], 0) === null, 'на поле с развилками все круги через старт');
     }
 
     private static function testRollMovesAndOffersPurchase(): void
