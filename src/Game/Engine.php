@@ -112,7 +112,7 @@ final class Engine
         ];
         $e = new self($state, $now);
         $e->s['decks'] = ['chance' => $e->shuffledDeck('chance'), 'chest' => $e->shuffledDeck('chest')];
-        $e->log('start', 'Партия началась (' . self::MODES[$rules['mode']]['title'] . '). Первым ходит ' . $list[0]['name'] . '.');
+        $e->log('start', 'Партия началась ({mode}). Первым ходит {p}.', ['mode' => self::MODES[$rules['mode']]['title'], 'p' => $list[0]['name']]);
         if ($rules['deal_props'] > 0) {
             $e->dealProperties((int) $rules['deal_props']);
         }
@@ -227,7 +227,7 @@ final class Engine
         $this->s['players'][$pi]['cash'] -= $amount;
         $this->s['players'][$to]['cash'] += $amount;
         $this->event('pay', ['from' => $pi, 'to' => $to, 'amount' => $amount]);
-        $this->log('gift', $this->s['players'][$pi]['name'] . ' передаёт ' . $amount . ' союзнику ' . $this->s['players'][$to]['name'] . '.');
+        $this->log('gift', '{p} передаёт {n} союзнику {to}.', ['p' => $this->s['players'][$pi]['name'], 'n' => $amount, 'to' => $this->s['players'][$to]['name']]);
     }
 
     public const LOAN_STEP = 500;
@@ -249,7 +249,7 @@ final class Engine
         }
         $this->s['players'][$pi]['loan'] = $loan + self::LOAN_STEP;
         $this->s['players'][$pi]['cash'] += self::LOAN_STEP;
-        $this->log('loan', $this->s['players'][$pi]['name'] . ' берёт займ ' . self::LOAN_STEP . ' (долг банку ' . ($loan + self::LOAN_STEP) . ').');
+        $this->log('loan', '{p} берёт займ {n} (долг банку {debt}).', ['p' => $this->s['players'][$pi]['name'], 'n' => self::LOAN_STEP, 'debt' => $loan + self::LOAN_STEP]);
     }
 
     private function repayLoan(int $pi, int $amount, bool $isTurn): void
@@ -267,7 +267,7 @@ final class Engine
         }
         $this->s['players'][$pi]['cash'] -= $amount;
         $this->s['players'][$pi]['loan'] = $loan - $amount;
-        $this->log('loan', $this->s['players'][$pi]['name'] . " гасит займ на {$amount}" . ($loan - $amount > 0 ? ', осталось ' . ($loan - $amount) : '') . '.');
+        $this->log('loan', $loan - $amount > 0 ? '{p} гасит займ на {n}, осталось {left}.' : '{p} гасит займ на {n}.', ['p' => $this->s['players'][$pi]['name'], 'n' => $amount, 'left' => $loan - $amount]);
     }
 
     /** Значение правила с запасным для партий, начатых до появления версий. */
@@ -446,9 +446,9 @@ final class Engine
                 if ($this->s['phase'] === 'roll') {
                     $this->s['players'][$actor]['afk']++;
                 }
-                $this->log('afk', $p['name'] . ' не успел походить — действие выполнено автоматически.');
+                $this->log('afk', '{p} не успел походить — действие выполнено автоматически.', ['p' => $p['name']]);
                 if ($this->s['players'][$actor]['afk'] >= 3) {
-                    $this->log('afk', $p['name'] . ' пропустил три хода подряд и выбывает.');
+                    $this->log('afk', '{p} пропустил три хода подряд и выбывает.', ['p' => $p['name']]);
                     $this->resign($actor);
                     $this->s['last_action'] = $this->now;
                     return true;
@@ -500,7 +500,7 @@ final class Engine
             if ($double) {
                 $p['jail'] = 0;
                 $p['doubles'] = 0;
-                $this->log('jail', "{$p['name']} выбросил дубль {$d1}+{$d2} и выходит из тюрьмы.");
+                $this->log('jail', '{p} выбросил дубль {d1}+{d2} и выходит из тюрьмы.', ['p' => $p['name'], 'd1' => $d1, 'd2' => $d2]);
                 unset($p);
                 $this->startMove($pi, $d1 + $d2, false);
                 return;
@@ -510,14 +510,14 @@ final class Engine
                 $p['jail'] = 0;
                 $name = $p['name'];
                 unset($p);
-                $this->log('jail', "{$name} отсидел три хода, платит залог " . self::BAIL . ' и ходит.');
+                $this->log('jail', '{p} отсидел три хода, платит залог {n} и ходит.', ['p' => $name, 'n' => self::BAIL]);
                 $this->charge($pi, null, self::BAIL, 'залог', ['type' => 'move', 'steps' => $d1 + $d2]);
                 if ($this->s['phase'] !== 'debt') {
                     $this->startMove($pi, $d1 + $d2, false);
                 }
                 return;
             }
-            $this->log('jail', "{$p['name']}: {$d1}+{$d2}, не дубль. Остаётся в тюрьме (попытка " . ($p['jail'] - 1) . ' из 3).');
+            $this->log('jail', '{p}: {d1}+{d2}, не дубль. Остаётся в тюрьме (попытка {try} из 3).', ['p' => $p['name'], 'd1' => $d1, 'd2' => $d2, 'try' => $p['jail'] - 1]);
             unset($p);
             $this->toPhase('act');
             return;
@@ -534,7 +534,7 @@ final class Engine
                 $p['doubles'] = 0;
                 $name = $p['name'];
                 unset($p);
-                $this->log('jail', "{$name} выбросил три дубля подряд и отправляется в тюрьму.");
+                $this->log('jail', '{p} выбросил три дубля подряд и отправляется в тюрьму.', ['p' => $name]);
                 $this->sendToJail($pi);
                 $this->toPhase('act');
                 return;
@@ -542,7 +542,7 @@ final class Engine
         } else {
             $p['doubles'] = 0;
         }
-        $this->log('dice', "{$p['name']} бросает {$d1}+{$d2}" . ($extra ? "+{$extra}" : '') . ($double ? ' — дубль!' : '') . '.');
+        $this->log('dice', $double ? '{p} бросает {dice} — дубль!' : '{p} бросает {dice}.', ['p' => $p['name'], 'dice' => "{$d1}+{$d2}" . ($extra ? "+{$extra}" : '')]);
         unset($p);
         $this->startMove($pi, $d1 + $d2 + $extra, $double);
     }
@@ -558,7 +558,7 @@ final class Engine
         }
         $p['cash'] -= self::BAIL;
         $p['jail'] = 0;
-        $this->log('jail', "{$p['name']} платит залог " . self::BAIL . ' и выходит из тюрьмы.');
+        $this->log('jail', '{p} платит залог {n} и выходит из тюрьмы.', ['p' => $p['name'], 'n' => self::BAIL]);
         $this->event('cash', ['player' => $pi, 'delta' => -self::BAIL]);
     }
 
@@ -570,7 +570,7 @@ final class Engine
         }
         $p['jail_cards']--;
         $p['jail'] = 0;
-        $this->log('jail', "{$p['name']} использует карточку «Выйти из тюрьмы».");
+        $this->log('jail', '{p} использует карточку «Выйти из тюрьмы».', ['p' => $p['name']]);
     }
 
     private function startMove(int $pi, int $steps, bool $double): void
@@ -602,7 +602,7 @@ final class Engine
                 unset($pending, $p);
                 $this->s['phase'] = 'branch';
                 $this->s['deadline'] = $this->now + $this->s['rules']['branch_seconds'];
-                $this->log('branch', $this->s['players'][$pi]['name'] . ' на развилке «' . $board['cells'][$this->s['players'][$pi]['pos']]['name'] . '», осталось шагов: ' . $this->s['pending']['steps'] . '.');
+                $this->log('branch', '{p} на развилке «{cell}», осталось шагов: {n}.', ['p' => $this->s['players'][$pi]['name'], 'cell' => $board['cells'][$this->s['players'][$pi]['pos']]['name'], 'n' => $this->s['pending']['steps']]);
                 return;
             }
             $this->stepTo($pi, (int) $outs[0]);
@@ -623,11 +623,11 @@ final class Engine
         $this->s['pending']['path'][] = $to;
         if ($this->s['board']['cells'][$to]['type'] === 'go' && $this->s['rules']['salary'] > 0) {
             $p['cash'] += $this->s['rules']['salary'];
-            $this->log('salary', "{$p['name']} проходит «Старт» и получает {$this->s['rules']['salary']}.");
+            $this->log('salary', '{p} проходит «Старт» и получает {n}.', ['p' => $p['name'], 'n' => $this->s['rules']['salary']]);
             if (($p['loan'] ?? 0) > 0) {
                 $interest = min(max(0, $p['cash']), (int) ceil($p['loan'] / 10));
                 $p['cash'] -= $interest;
-                $this->log('loan', "{$p['name']} платит банку {$interest} процентов по займу.");
+                $this->log('loan', '{p} платит банку {n} процентов по займу.', ['p' => $p['name'], 'n' => $interest]);
             }
         }
     }
@@ -683,7 +683,7 @@ final class Engine
         $p = $this->s['players'][$pi];
         $pos = $p['pos'];
         $cell = $this->s['board']['cells'][$pos];
-        $this->log('land', "{$p['name']} на клетке «{$cell['name']}».");
+        $this->log('land', '{p} на клетке «{cell}».', ['p' => $p['name'], 'cell' => $cell['name']]);
         switch ($cell['type']) {
             case 'property':
             case 'railroad':
@@ -694,7 +694,7 @@ final class Engine
                     $this->s['pending']['pos'] = $pos;
                     $this->s['deadline'] = $this->now + $this->s['rules']['turn_seconds'];
                     if (!$this->rule('buy_direct')) {
-                        $this->log('auction', "«{$cell['name']}» выставляется на торги.");
+                        $this->log('auction', '«{cell}» выставляется на торги.', ['cell' => $cell['name']]);
                         $this->declineBuy($pi, true);
                     }
                     return;
@@ -742,7 +742,7 @@ final class Engine
             $p['cash'] -= $fine;
             $p['doubles'] = 0;
             $this->s['pending'] = ['type' => 'turn', 'double' => false];
-            $this->log('jail', "{$p['name']} вместо тюрьмы платит штраф {$fine}.");
+            $this->log('jail', '{p} вместо тюрьмы платит штраф {n}.', ['p' => $p['name'], 'n' => $fine]);
             return;
         }
         if ($jail < 0) {
@@ -754,7 +754,7 @@ final class Engine
         $p['doubles'] = 0;
         $this->s['pending'] = ['type' => 'turn', 'double' => false];
         $this->event('teleport', ['player' => $pi, 'to' => $jail]);
-        $this->log('jail', "{$p['name']} отправляется в тюрьму.");
+        $this->log('jail', '{p} отправляется в тюрьму.', ['p' => $p['name']]);
     }
 
     /** Переход в фазу $phase для текущего игрока (с таймером хода). */
@@ -772,7 +772,7 @@ final class Engine
         if ($double && $p['jail'] === 0 && !$p['out']) {
             $this->s['pending'] = null;
             $this->toPhase('roll');
-            $this->log('turn', "{$p['name']} бросает ещё раз за дубль.");
+            $this->log('turn', '{p} бросает ещё раз за дубль.', ['p' => $p['name']]);
             return;
         }
         if ($this->s['ends_at'] !== null && $this->now >= $this->s['ends_at']) {
@@ -782,7 +782,7 @@ final class Engine
         $this->advanceTurn();
         $maxRounds = (int) $this->rule('max_rounds');
         if ($maxRounds > 0 && $this->s['round'] > $maxRounds && $this->s['phase'] !== 'finished') {
-            $this->log('finish', "Сыграно {$maxRounds} кругов.");
+            $this->log('finish', 'Сыграно {n} кругов.', ['n' => $maxRounds]);
             $this->finishByCapital();
         }
     }
@@ -807,7 +807,7 @@ final class Engine
         $this->s['players'][$this->s['turn']]['doubles'] = 0;
         $this->toPhase('roll');
         $this->event('turn', ['player' => $this->s['turn']]);
-        $this->log('turn', 'Ход игрока ' . $this->s['players'][$this->s['turn']]['name'] . '.');
+        $this->log('turn', 'Ход игрока {p}.', ['p' => $this->s['players'][$this->s['turn']]['name']]);
     }
 
     // ------------------------------------------------------------------ покупка и аукцион
@@ -824,7 +824,7 @@ final class Engine
         $this->s['props'][$pos] = ['owner' => $pi, 'houses' => 0, 'mortgaged' => false];
         $this->event('buy', ['player' => $pi, 'pos' => $pos, 'price' => $cell['price']]);
         $this->stat($pi, 'buys');
-        $this->log('buy', "{$p['name']} покупает «{$cell['name']}» за {$cell['price']}.");
+        $this->log('buy', '{p} покупает «{cell}» за {n}.', ['p' => $p['name'], 'cell' => $cell['name'], 'n' => $cell['price']]);
         unset($p);
         $this->toPhase('act');
     }
@@ -837,7 +837,7 @@ final class Engine
             throw new GameError('В этой версии всё продаётся с аукциона');
         }
         if (!$this->s['rules']['auction']) {
-            $this->log('buy', $this->s['players'][$pi]['name'] . " отказывается от «{$cell['name']}».");
+            $this->log('buy', '{p} отказывается от «{cell}».', ['p' => $this->s['players'][$pi]['name'], 'cell' => $cell['name']]);
             $this->toPhase('act');
             return;
         }
@@ -850,7 +850,7 @@ final class Engine
         $this->s['pending'] = array_merge($this->s['pending'], ['pos' => $pos, 'bid' => 0, 'bidder' => null, 'active' => $active]);
         $this->s['phase'] = 'auction';
         $this->s['deadline'] = $this->now + 15;
-        $this->log('auction', "«{$cell['name']}» уходит на аукцион. Стартовая цена 10.");
+        $this->log('auction', '«{cell}» уходит на аукцион. Стартовая цена 10.', ['cell' => $cell['name']]);
         if (count($active) === 0) {
             $this->finishAuction();
         }
@@ -876,7 +876,7 @@ final class Engine
         $a['bidder'] = $pi;
         unset($a);
         $this->s['deadline'] = $this->now + 10;
-        $this->log('auction', $this->s['players'][$pi]['name'] . " ставит {$amount}.");
+        $this->log('auction', '{p} ставит {n}.', ['p' => $this->s['players'][$pi]['name'], 'n' => $amount]);
         $this->maybeCloseAuction();
     }
 
@@ -894,7 +894,7 @@ final class Engine
         }
         $a['active'] = array_values(array_diff($a['active'], [$pi]));
         unset($a);
-        $this->log('auction', $this->s['players'][$pi]['name'] . ' пасует.');
+        $this->log('auction', '{p} пасует.', ['p' => $this->s['players'][$pi]['name']]);
         $this->maybeCloseAuction();
     }
 
@@ -919,9 +919,9 @@ final class Engine
             $this->event('buy', ['player' => $w, 'pos' => $pos, 'price' => $a['bid']]);
             $this->stat($w, 'buys');
             $this->stat($w, 'auctions');
-            $this->log('auction', $this->s['players'][$w]['name'] . " выигрывает аукцион: «{$cell['name']}» за {$a['bid']}.");
+            $this->log('auction', '{p} выигрывает аукцион: «{cell}» за {n}.', ['p' => $this->s['players'][$w]['name'], 'cell' => $cell['name'], 'n' => $a['bid']]);
         } else {
-            $this->log('auction', "Никто не купил «{$cell['name']}».");
+            $this->log('auction', 'Никто не купил «{cell}».', ['cell' => $cell['name']]);
         }
         $this->s['pending'] = ['type' => 'turn', 'double' => (bool) ($a['double'] ?? false)];
         $this->toPhase('act');
@@ -943,14 +943,18 @@ final class Engine
                 $this->stat($to, 'earned', $amount);
             }
             $this->event('pay', ['from' => $pi, 'to' => $to, 'amount' => $amount]);
-            $this->log('pay', "{$p['name']} платит {$amount}" . ($to !== null ? ' игроку ' . $this->s['players'][$to]['name'] : '') . " ({$reason}).");
+            if ($to !== null && preg_match('/^аренда «(.*)»$/u', $reason, $rm) === 1) {
+                $this->log('pay', '{p} платит {n} игроку {to} (аренда «{cell}»).', ['p' => $p['name'], 'n' => $amount, 'to' => $this->s['players'][$to]['name'], 'cell' => $rm[1]]);
+            } else {
+                $this->log('pay', $to !== null ? '{p} платит {n} игроку {to} ({reason}).' : '{p} платит {n} ({reason}).', ['p' => $p['name'], 'n' => $amount, 'to' => $to !== null ? $this->s['players'][$to]['name'] : '', 'reason' => $reason]);
+            }
             unset($p);
             if ($then === null && in_array($this->s['phase'], ['roll', 'moving', 'branch', 'buy', 'debt', 'paying'], true)) {
                 $this->toPhase('act');
             }
             return;
         }
-        $this->log('debt', "{$p['name']} должен {$amount} ({$reason}), а на руках {$p['cash']}. Нужно заложить имущество или продать дома.");
+        $this->log('debt', '{p} должен {n} ({reason}), а на руках {cash}. Нужно заложить имущество или продать дома.', ['p' => $p['name'], 'n' => $amount, 'reason' => preg_replace('/^аренда «(.*)»$/u', 'аренда', $reason) ?? $reason, 'cash' => $p['cash']]);
         unset($p);
         $this->s['phase'] = 'debt';
         $this->s['pending'] = [
@@ -1007,7 +1011,7 @@ final class Engine
     {
         $wasTurn = $this->s['turn'] === $pi;
         $phase = $this->s['phase'];
-        $this->log('out', $this->s['players'][$pi]['name'] . ' сдаётся.');
+        $this->log('out', '{p} сдаётся.', ['p' => $this->s['players'][$pi]['name']]);
         $this->eliminate($pi, null);
         if ($this->s['phase'] === 'finished') {
             return;
@@ -1066,7 +1070,7 @@ final class Engine
             }
         }
         $this->event('out', ['player' => $pi]);
-        $this->log('out', "{$name} выбывает" . ($to !== null ? ', имущество переходит игроку ' . $this->s['players'][$to]['name'] : '') . '.');
+        $this->log('out', $to !== null ? '{p} выбывает, имущество переходит игроку {to}.' : '{p} выбывает.', ['p' => $name, 'to' => $to !== null ? $this->s['players'][$to]['name'] : '']);
         $alive = array_keys(array_filter($this->s['players'], static fn($x) => !$x['out']));
         if (!empty($this->s['rules']['teams'])) {
             $teams = array_unique(array_map(fn(int $i) => $this->s['players'][$i]['team'], $alive));
@@ -1104,7 +1108,7 @@ final class Engine
                 array_splice($free, $idx, 1);
                 $got[] = $this->s['board']['cells'][$pos]['name'];
             }
-            $this->log('deal', $this->s['players'][$pi]['name'] . ' получает: ' . implode(', ', $got) . '.');
+            $this->log('deal', '{p} получает: {list}.', ['p' => $this->s['players'][$pi]['name'], 'list' => implode(', ', $got)]);
         }
     }
 
@@ -1136,7 +1140,7 @@ final class Engine
                     break;
                 }
             }
-            $this->log('finish', "Партия окончена по времени. Капитал команд: {$sum[0]} и {$sum[1]}.");
+            $this->log('finish', 'Партия окончена по времени. Капитал команд: {a} и {b}.', ['a' => $sum[0], 'b' => $sum[1]]);
             $this->finish($best);
             return;
         }
@@ -1176,10 +1180,10 @@ final class Engine
             $team = $this->s['players'][$winner]['team'];
             $this->s['winner_team'] = $team;
             $names = array_column(array_filter($this->s['players'], static fn($p) => $p['team'] === $team), 'name');
-            $this->log('finish', 'Побеждает команда: ' . implode(' и ', $names) . '!');
+            $this->log('finish', 'Побеждает команда: {names}!', ['names' => implode(' & ', $names)]);
             return;
         }
-        $this->log('finish', $winner !== null ? 'Победитель: ' . $this->s['players'][$winner]['name'] . '!' : 'Партия окончена.');
+        $this->log('finish', $winner !== null ? 'Победитель: {p}!' : 'Партия окончена.', $winner !== null ? ['p' => $this->s['players'][$winner]['name']] : []);
     }
 
     /**
@@ -1341,7 +1345,7 @@ final class Engine
         $h = $this->s['props'][$pos]['houses'];
         $this->event('build', ['player' => $pi, 'pos' => $pos, 'houses' => $h]);
         $this->stat($pi, 'builds');
-        $this->log('build', $this->s['players'][$pi]['name'] . ' строит ' . ($h === 5 ? 'отель' : 'дом') . " на «{$cell['name']}» за {$cell['house']}.");
+        $this->log('build', $h === 5 ? '{p} строит отель на «{cell}» за {n}.' : '{p} строит дом на «{cell}» за {n}.', ['p' => $this->s['players'][$pi]['name'], 'cell' => $cell['name'], 'n' => $cell['house']]);
     }
 
     private function sellHouse(int $pi, int $pos): void
@@ -1362,7 +1366,7 @@ final class Engine
         $this->s['props'][$pos]['houses']--;
         $this->s['players'][$pi]['cash'] += $refund;
         $this->event('build', ['player' => $pi, 'pos' => $pos, 'houses' => $this->s['props'][$pos]['houses']]);
-        $this->log('build', $this->s['players'][$pi]['name'] . " продаёт постройку на «{$cell['name']}» за {$refund}.");
+        $this->log('build', '{p} продаёт постройку на «{cell}» за {n}.', ['p' => $this->s['players'][$pi]['name'], 'cell' => $cell['name'], 'n' => $refund]);
     }
 
     private function mortgage(int $pi, int $pos): void
@@ -1383,7 +1387,7 @@ final class Engine
         $this->s['props'][$pos]['mortgaged'] = true;
         $this->s['players'][$pi]['cash'] += $credit;
         $this->event('mortgage', ['player' => $pi, 'pos' => $pos, 'on' => true]);
-        $this->log('mortgage', $this->s['players'][$pi]['name'] . " закладывает «{$cell['name']}» и получает {$credit}.");
+        $this->log('mortgage', '{p} закладывает «{cell}» и получает {n}.', ['p' => $this->s['players'][$pi]['name'], 'cell' => $cell['name'], 'n' => $credit]);
     }
 
     public static function unmortgageCost(int $price): int
@@ -1408,7 +1412,7 @@ final class Engine
         $this->s['players'][$pi]['cash'] -= $cost;
         $this->s['props'][$pos]['mortgaged'] = false;
         $this->event('mortgage', ['player' => $pi, 'pos' => $pos, 'on' => false]);
-        $this->log('mortgage', $this->s['players'][$pi]['name'] . " выкупает «{$cell['name']}» из залога за {$cost}.");
+        $this->log('mortgage', '{p} выкупает «{cell}» из залога за {n}.', ['p' => $this->s['players'][$pi]['name'], 'cell' => $cell['name'], 'n' => $cost]);
     }
 
     // ------------------------------------------------------------------ обмены
@@ -1445,7 +1449,7 @@ final class Engine
             $this->s['trades'] = array_slice($this->s['trades'], -20, null, true);
         }
         $this->event('trade', ['id' => $id, 'status' => 'open']);
-        $this->log('trade', $this->s['players'][$pi]['name'] . ' предлагает сделку игроку ' . $this->s['players'][$to]['name'] . '.');
+        $this->log('trade', '{p} предлагает сделку игроку {to}.', ['p' => $this->s['players'][$pi]['name'], 'to' => $this->s['players'][$to]['name']]);
     }
 
     private function validateTrade(array $t): void
@@ -1485,7 +1489,7 @@ final class Engine
         if (!$accept) {
             $this->s['trades'][$id]['status'] = 'declined';
             $this->event('trade', ['id' => $id, 'status' => 'declined']);
-            $this->log('trade', $this->s['players'][$pi]['name'] . ' отклоняет сделку.');
+            $this->log('trade', '{p} отклоняет сделку.', ['p' => $this->s['players'][$pi]['name']]);
             return;
         }
         $this->validateTrade($t);
@@ -1501,7 +1505,7 @@ final class Engine
         $this->stat($t['from'], 'trades');
         $this->stat($t['to'], 'trades');
         $this->event('trade', ['id' => $id, 'status' => 'accepted']);
-        $this->log('trade', $this->s['players'][$pi]['name'] . ' принимает сделку от ' . $this->s['players'][$t['from']]['name'] . '.');
+        $this->log('trade', '{p} принимает сделку от {from}.', ['p' => $this->s['players'][$pi]['name'], 'from' => $this->s['players'][$t['from']]['name']]);
     }
 
     private function tradeCancel(int $pi, int $id): void
@@ -1570,7 +1574,7 @@ final class Engine
         $card = self::deck($type)[$idx];
         $p = &$this->s['players'][$pi];
         $this->event('card', ['player' => $pi, 'deck' => $type, 'text' => $card['text']]);
-        $this->log('card', ($type === 'chance' ? 'Шанс' : 'Казна') . " для {$p['name']}: {$card['text']}");
+        $this->log('card', $type === 'chance' ? 'Шанс для {p}: {text}' : 'Казна для {p}: {text}', ['p' => $p['name'], 'text' => $card['text']]);
         switch ($card['kind']) {
             case 'money':
                 if ($card['amount'] >= 0) {
@@ -1761,9 +1765,23 @@ final class Engine
         return ['rn' => (int) $s['roll_no'], 'dice' => $s['dice']];
     }
 
-    private function log(string $kind, string $text): void
+    /**
+     * Запись журнала: m — готовый русский текст, f/a — шаблон и параметры для перевода на клиенте.
+     * @param array<string, scalar> $params
+     */
+    private function log(string $kind, string $text, array $params = []): void
     {
-        $this->s['log'][] = ['t' => $this->now, 'k' => $kind, 'm' => $text];
+        $entry = ['t' => $this->now, 'k' => $kind, 'm' => $text];
+        if ($params !== []) {
+            $repl = [];
+            foreach ($params as $k => $v) {
+                $repl['{' . $k . '}'] = (string) $v;
+            }
+            $entry['m'] = strtr($text, $repl);
+            $entry['f'] = $text;
+            $entry['a'] = $params;
+        }
+        $this->s['log'][] = $entry;
         if (count($this->s['log']) > self::LOG_SIZE) {
             $this->s['log'] = array_slice($this->s['log'], -self::LOG_SIZE);
         }

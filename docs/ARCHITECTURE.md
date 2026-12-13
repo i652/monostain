@@ -165,6 +165,10 @@ roll → (branch)* → buy | auction | debt | act → act → следующий
 
 `Catalog::season()` — текущий сезон по дате; `Catalog::SEASONS[code]` — даты, уровни, пропуск и награды. `ShopService::ownedSet` берёт награды всех сезонов из `season_progress` (`ShopRepository::seasonsOf`), `seasonView` отдаёт текущий сезон и `archive`. Новый сезон — новая запись в `SEASONS` и предметы в `items()`; миграции не нужны.
 
+## Языки
+
+Исходный язык — русский. `src/I18n.php` выбирает язык (cookie `ms_lang` → Accept-Language → ru) и переводит по словарю `lang/en.php`, где ключ — русская строка-шаблон с метками `{x}`. PHP: `__('Ход {n}', ['n' => 3])`, в шаблонах `__h()` (с экранированием). Клиент: `layout.php` встраивает словарь в `<script id="ms-i18n">` (только для en), `public/assets/i18n.js` даёт `T(s, params)` и `TP(n, one, few, many)`; строковые параметры тоже ищутся в словаре (названия клеток). Ответы API и JSON в шаблонах проходят через `I18n::tree()`: строка длиной от 3 символов, целиком совпавшая с ключом, заменяется (кроме ключей `f`, `a`, `m`, `text`, `nickname`, `about`). Журнал движка: `log($kind, $template, $params)` хранит `m` (готовый русский текст), `f` и `a` — клиент показывает `T(f, a)`. Новая строка интерфейса = обёртка в `__()`/`T()` + перевод в `lang/en.php`; `tests/I18nTest.php` проверяет шаблоны журнала и метки.
+
 ## Аналитика
 
 `src/Services/AnalyticsService.php` считает отчёт прямо из `users`, `game_players`/`games` и оплаченных `shop_orders` (без отдельных таблиц событий): ряды по дням через `generate_series` в часовом поясе Europe/Moscow, когорты по дню регистрации, воронку и денежные метрики. Страница `/panel/analytics?days=7|30|90` (`templates/analytics.php` + `public/assets/analytics.js`) рисует данные, встроенные в JSON на странице; доступ — роль admin.

@@ -9,6 +9,9 @@ $formatRuDate = static function (string $raw): string {
     return $raw;
   }
   $now = new DateTimeImmutable('now');
+  if (\Stain\I18n::lang() === 'en') {
+    return $d->format($d->format('Y') === $now->format('Y') ? 'M j \\a\\t H:i' : 'M j, Y \\a\\t H:i');
+  }
   $months = [1 => 'января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
   $day = (int) $d->format('j');
   $month = $months[(int) $d->format('n')] ?? $d->format('m');
@@ -20,24 +23,22 @@ $formatRuDate = static function (string $raw): string {
 };
 ?>
 <section class="panel-grid">
-  <h1>Игры</h1>
+  <h1><?= __h('Игры') ?></h1>
   <div class="panel-block">
     <?php if ($games === []): ?>
-      <p>Пока нет игр. <a href="/game/new">Создать первую</a>.</p>
+      <p><?= __h('Пока нет игр.') ?> <a href="/game/new"><?= __h('Создать первую') ?></a>.</p>
     <?php else: ?>
       <div class="panel-list">
       <?php foreach ($games as $game): ?>
         <div class="panel-list-item panel-list-item--row">
           <div class="panel-list-item__text">
-            <strong><?= htmlspecialchars((string) (($game['board_template_name'] ?? '') ?: 'Без шаблона'), ENT_QUOTES, 'UTF-8') ?></strong>
+            <strong><?= __h((string) (($game['board_template_name'] ?? '') ?: 'Без шаблона')) ?></strong>
             <div class="meta">
-              Статус: <?= htmlspecialchars(['waiting' => 'ждёт игроков', 'active' => 'идёт', 'finished' => 'завершена', 'cancelled' => 'отменена'][(string) ($game['status'] ?? '')] ?? (string) ($game['status'] ?? ''), ENT_QUOTES, 'UTF-8') ?> ·
-              Игроков: <?= (int) ($game['players_count'] ?? 0) ?> ·
-              Финальные монеты: <?= (int) ($game['final_cash'] ?? 0) ?> ·
+              <?= __h('Статус:') ?> <?= __h(['waiting' => 'ждёт игроков', 'active' => 'идёт', 'finished' => 'завершена', 'cancelled' => 'отменена'][(string) ($game['status'] ?? '')] ?? (string) ($game['status'] ?? '')) ?> <?= __h('· Игроков:') ?> <?= (int) ($game['players_count'] ?? 0) ?> <?= __h('· Финальные монеты:') ?> <?= (int) ($game['final_cash'] ?? 0) ?> ·
               <?= htmlspecialchars($formatRuDate((string) ($game['created_at'] ?? '')), ENT_QUOTES, 'UTF-8') ?>
             </div>
           </div>
-          <a class="btn btn-outline" href="/game/<?= htmlspecialchars((string) ($game['id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">Открыть</a>
+          <a class="btn btn-outline" href="/game/<?= htmlspecialchars((string) ($game['id'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"><?= __h('Открыть') ?></a>
         </div>
       <?php endforeach; ?>
       </div>

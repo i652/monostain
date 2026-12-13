@@ -72,6 +72,9 @@ trait AppRouteRegistration
             }
             $this->respondJson(['ok' => true]);
         });
+        $r->map('GET', '#^/lang/(ru|en)$#', function (array $m): void {
+            $this->handleLanguage((string) $m[1]);
+        });
         $r->map('GET', '#^/r/([a-z2-9]{6,12})$#', function (array $m): void {
             $this->handleReferralLink((string) $m[1]);
         });

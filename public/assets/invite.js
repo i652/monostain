@@ -4,7 +4,7 @@
   if (!b || !i) return;
   b.addEventListener('click', function () {
     var url = i.value;
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) { navigator.share({ title: 'Моностейн', text: 'Сыграем в Моностейн?', url: url }).catch(function () {}); return; }
-    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { b.textContent = 'Скопировано'; }, function () { i.select(); });
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) { navigator.share({ title: T('Моностейн'), text: T('Сыграем в Моностейн?'), url: url }).catch(function () {}); return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { b.textContent = T('Скопировано'); }, function () { i.select(); });
   });
 })();

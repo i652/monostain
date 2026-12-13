@@ -20,7 +20,7 @@
     }
     return fetch(url, opts).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
-        if (!r.ok) throw new Error(d.error || ('Ошибка ' + r.status));
+        if (!r.ok) throw new Error(d.error || (T('Ошибка ') + r.status));
         return d;
       });
     });
@@ -42,7 +42,7 @@
   }
 
   function preview(it) {
-    if (it.kind === 'token') return '<span class="ms-token-prev">' + esc(it.glyph || 'И') + '</span>';
+    if (it.kind === 'token') return '<span class="ms-token-prev">' + esc(it.glyph || T('И')) + '</span>';
     if (it.kind === 'dice') return '<span class="ms-dice"><span class="ms-die ms-die--' + esc(it.style) + '">5</span><span class="ms-die ms-die--' + esc(it.style) + '">2</span></span>';
     if (it.kind === 'theme') return '<span class="ms-theme-prev ms-theme-' + esc(it.style) + '"><span></span><span></span><span></span><span></span><span></span><span></span></span>';
     if (it.kind === 'frame') return '<span class="ms-frame-prev ms-frame--' + esc(it.style) + '"></span>';
@@ -50,37 +50,37 @@
   }
 
   function action(it) {
-    if (it.equipped) return '<button type="button" class="ms-btn" disabled>Надето</button>';
-    if (it.owned) return '<button type="button" class="ms-btn ms-btn--primary" data-equip="' + esc(it.code) + '">Надеть</button>';
-    if (it.price) return '<button type="button" class="ms-btn ms-btn--amber" data-buy="' + esc(it.code) + '">Купить за ' + esc(it.price_text) + '</button>';
-    if (it.plus) return '<button type="button" class="ms-btn" disabled>С подпиской «Моностейн+»</button>';
-    return '<button type="button" class="ms-btn" disabled>Награда сезона</button>';
+    if (it.equipped) return ('<button type="button" class="ms-btn" disabled>' + T('Надето') + '</button>');
+    if (it.owned) return '<button type="button" class="ms-btn ms-btn--primary" data-equip="' + esc(it.code) + (T('">Надеть') + '</button>');
+    if (it.price) return '<button type="button" class="ms-btn ms-btn--amber" data-buy="' + esc(it.code) + T('">Купить за ') + esc(it.price_text) + '</button>';
+    if (it.plus) return ('<button type="button" class="ms-btn" disabled>' + T('С подпиской «Моностейн+»') + '</button>');
+    return ('<button type="button" class="ms-btn" disabled>' + T('Награда сезона') + '</button>');
   }
 
-  var SECTIONS = [['token', 'Фишки'], ['dice', 'Кубики'], ['theme', 'Темы поля (видите только вы)'], ['frame', 'Рамки профиля']];
+  var SECTIONS = [['token', T('Фишки')], ['dice', T('Кубики')], ['theme', T('Темы поля (видите только вы)')], ['frame', T('Рамки профиля')]];
 
   function resetText(iso) {
     var ms = new Date(iso) - Date.now();
-    if (!(ms > 0)) return 'скоро';
+    if (!(ms > 0)) return T('скоро');
     var h = Math.floor(ms / 3600000);
-    return h >= 24 ? Math.floor(h / 24) + ' д ' + (h % 24) + ' ч' : h + ' ч ' + Math.floor(ms % 3600000 / 60000) + ' мин';
+    return h >= 24 ? Math.floor(h / 24) + T(' д ') + (h % 24) + T(' ч') : h + T(' ч ') + Math.floor(ms % 3600000 / 60000) + T(' мин');
   }
 
   function questList(title, block) {
     if (!block) return '';
-    return '<div class="ms-card ms-form"><h3>' + esc(title) + '</h3><div class="small muted">обновятся через ' + esc(resetText(block.resets_at)) + '</div>' +
+    return '<div class="ms-card ms-form"><h3>' + esc(title) + ('</h3><div class="small muted">' + T('обновятся через') + ' ') + esc(resetText(block.resets_at)) + '</div>' +
       '<div class="ms-quests">' + block.items.map(function (q) {
         var pct = Math.round(Math.min(q.progress, q.goal) * 100 / q.goal);
         return '<div class="ms-quest' + (q.done ? ' is-done' : '') + '"><div class="ms-quest__head"><span>' + esc(q.title) + '</span>' +
-          '<span class="ms-pill' + (q.done ? ' ms-pill--amber' : '') + '">' + (q.done ? 'выполнено' : '+' + q.xp + ' опыта') + '</span></div>' +
+          '<span class="ms-pill' + (q.done ? ' ms-pill--amber' : '') + '">' + (q.done ? T('выполнено') : '+' + q.xp + T(' опыта')) + '</span></div>' +
           '<div class="ms-progress" aria-label="' + esc(q.title) + '"><span style="width:' + pct + '%"></span></div>' +
-          '<div class="small muted">' + Math.min(q.progress, q.goal) + ' из ' + q.goal + '</div></div>';
+          '<div class="small muted">' + Math.min(q.progress, q.goal) + T(' из ') + q.goal + '</div></div>';
       }).join('') + '</div></div>';
   }
 
   function questsHtml(q) {
-    return '<section><h3 style="margin:8px 0">Задания сезона</h3><div class="ms-form__row" style="align-items:stretch">' +
-      questList('Ежедневные', q.daily) + questList('Еженедельные', q.weekly) + '</div></section>';
+    return ('<section><h3 style="margin:8px 0">' + T('Задания сезона') + '</h3><div class="ms-form__row" style="align-items:stretch">') +
+      questList(T('Ежедневные'), q.daily) + questList(T('Еженедельные'), q.weekly) + '</div></section>';
   }
 
   function render() {
@@ -90,30 +90,30 @@
     var plus = data.items.filter(function (i) { return i.kind === 'subscription'; })[0];
     var html = '<div class="ms-form__row" style="align-items:stretch">' +
       '<div class="ms-card ms-form"><h2>' + esc(s.title) + '</h2>' +
-      '<div class="small muted">до ' + esc(s.ends) + ' · уровень <b>' + s.level + '</b> из ' + s.levels + ' · ' + s.xp + ' опыта</div>' +
-      '<div class="ms-progress" aria-label="Прогресс уровня"><span style="width:' + pct + '%"></span></div>' +
-      '<div class="small muted">Опыт за партии: 40 за участие, +60 за победу, +20 за игру с людьми, плюс задания ниже. С подпиской — вдвое больше.</div>' +
+      ('<div class="small muted">' + T('до') + ' ') + esc(s.ends) + (' ' + T('· уровень') + ' <b>') + s.level + ('</b> ' + T('из') + ' ') + s.levels + ' · ' + s.xp + (' ' + T('опыта') + '</div>') +
+      ('<div class="ms-progress" aria-label="' + T('Прогресс уровня') + '"><span style="width:') + pct + '%"></span></div>' +
+      ('<div class="small muted">' + T('Опыт за партии: 40 за участие, +60 за победу, +20 за игру с людьми, плюс задания ниже. С подпиской — вдвое больше.') + '</div>') +
       '<div class="ms-track">' + s.rewards.map(function (r) {
         return '<div class="ms-reward' + (r.track === 'pass' ? ' is-pass' : '') + (r.unlocked ? '' : ' is-locked') + '">' +
-          '<span class="small muted">ур. ' + r.level + ' · ' + (r.track === 'pass' ? 'пропуск' : 'бесплатно') + '</span>' +
-          preview(r) + '<span>' + esc(r.title) + '</span>' + (r.unlocked ? '<span class="ms-pill ms-pill--amber">получено</span>' : '') + '</div>';
+          ('<span class="small muted">' + T('ур.') + ' ') + r.level + ' · ' + (r.track === 'pass' ? T('пропуск') : T('бесплатно')) + '</span>' +
+          preview(r) + '<span>' + esc(r.title) + '</span>' + (r.unlocked ? ('<span class="ms-pill ms-pill--amber">' + T('получено') + '</span>') : '') + '</div>';
       }).join('') + '</div>' +
-      (s.has_pass ? '<span class="ms-pill ms-pill--amber">Пропуск активен</span>'
-        : (pass ? '<button type="button" class="ms-btn ms-btn--amber" data-buy="' + esc(pass.code) + '">Купить пропуск за ' + esc(pass.price_text) + '</button>' : '')) +
+      (s.has_pass ? ('<span class="ms-pill ms-pill--amber">' + T('Пропуск активен') + '</span>')
+        : (pass ? '<button type="button" class="ms-btn ms-btn--amber" data-buy="' + esc(pass.code) + T('">Купить пропуск за ') + esc(pass.price_text) + '</button>' : '')) +
       '</div>' +
-      '<div class="ms-card ms-form"><h2>Моностейн+</h2>' +
+      ('<div class="ms-card ms-form"><h2>' + T('Моностейн+') + '</h2>') +
       '<div class="small">' + esc(plus ? plus.desc : '') + '</div>' +
-      (data.has_plus ? '<span class="ms-pill ms-pill--indigo">Активна до ' + esc(String(data.plus_until).slice(0, 10)) + '</span>' : '') +
-      (plus ? '<button type="button" class="ms-btn ms-btn--primary" data-buy="' + esc(plus.code) + '">' + (data.has_plus ? 'Продлить' : 'Оформить') + ' за ' + esc(plus.price_text) + ' / 30 дней</button>' : '') +
+      (data.has_plus ? ('<span class="ms-pill ms-pill--indigo">' + T('Активна до') + ' ') + esc(String(data.plus_until).slice(0, 10)) + '</span>' : '') +
+      (plus ? '<button type="button" class="ms-btn ms-btn--primary" data-buy="' + esc(plus.code) + '">' + (data.has_plus ? T('Продлить') : T('Оформить')) + T(' за ') + esc(plus.price_text) + (' ' + T('/ 30 дней') + '</button>') : '') +
       '</div></div>';
     if (s.quests) html += questsHtml(s.quests);
     if (s.archive && s.archive.length) {
-      html += '<div class="ms-card"><h2>Прошлые сезоны</h2><p class="small muted">Награды прошлых сезонов остаются у вас навсегда.</p>' +
+      html += ('<div class="ms-card"><h2>' + T('Прошлые сезоны') + '</h2><p class="small muted">' + T('Награды прошлых сезонов остаются у вас навсегда.') + '</p>') +
         s.archive.map(function (a) {
-          return '<div class="ms-archive"><b>' + esc(a.title) + '</b> <span class="small muted">уровень ' + a.level + ' из ' + a.levels + (a.has_pass ? ' · с пропуском' : '') + '</span>' +
+          return '<div class="ms-archive"><b>' + esc(a.title) + ('</b> <span class="small muted">' + T('уровень') + ' ') + a.level + T(' из ') + a.levels + (a.has_pass ? T(' · с пропуском') : '') + '</span>' +
             '<div class="ms-track">' + (a.rewards.length ? a.rewards.map(function (r) {
               return '<div class="ms-reward' + (r.track === 'pass' ? ' is-pass' : '') + '">' + preview(r) + '<span>' + esc(r.title) + '</span></div>';
-            }).join('') : '<span class="small muted">Наград не получено.</span>') + '</div></div>';
+            }).join('') : ('<span class="small muted">' + T('Наград не получено.') + '</span>')) + '</div></div>';
         }).join('') + '</div>';
     }
     SECTIONS.forEach(function (sec) {
@@ -124,8 +124,8 @@
       }).join('') + '</div></section>';
     });
     if (data.orders && data.orders.length) {
-      var ST = { pending: 'ожидает оплаты', paid: 'оплачен', failed: 'ошибка', cancelled: 'отменён', refunded: 'возврат' };
-      html += '<section class="ms-card"><h3 style="margin-bottom:6px">Мои заказы</h3><div class="ms-tables">' + data.orders.map(function (o) {
+      var ST = { pending: T('ожидает оплаты'), paid: T('оплачен'), failed: T('ошибка'), cancelled: T('отменён'), refunded: T('возврат') };
+      html += ('<section class="ms-card"><h3 style="margin-bottom:6px">' + T('Мои заказы') + '</h3><div class="ms-tables">') + data.orders.map(function (o) {
         return '<div class="ms-table-row" style="grid-template-columns:1fr auto auto"><span>' + esc(o.title) + '</span><span>' + esc(o.amount_text) + '</span>' +
           '<span class="ms-pill' + (o.status === 'paid' ? ' ms-pill--amber' : '') + '">' + esc(ST[o.status] || o.status) + '</span></div>';
       }).join('') + '</div></section>';
@@ -143,7 +143,7 @@
     b.disabled = true;
     if (b.hasAttribute('data-equip')) {
       api('POST', '/api/v1/shop/equip', { code: b.getAttribute('data-equip') })
-        .then(function () { toast('Готово: появится в следующей партии'); return reload(); })
+        .then(function () { toast(T('Готово: появится в следующей партии')); return reload(); })
         .catch(function (e) { toast(e.message, true); b.disabled = false; });
       return;
     }
@@ -158,9 +158,9 @@
     var tries = 0;
     var check = function () {
       api('GET', '/api/v1/shop/orders/' + orderId).then(function (o) {
-        if (o.status === 'paid') { toast('Покупка прошла: ' + o.title); reload(); }
+        if (o.status === 'paid') { toast(T('Покупка прошла: ') + o.title); reload(); }
         else if (o.status === 'pending' && tries++ < 10) setTimeout(check, 1000);
-        else if (o.status !== 'pending') toast('Оплата не прошла: ' + o.title, true);
+        else if (o.status !== 'pending') toast(T('Оплата не прошла: ') + o.title, true);
         history.replaceState(null, '', '/shop');
       }).catch(function () {});
     };

@@ -13,11 +13,11 @@
     if (!box || !ev) return;
     var left = Math.max(0, ev.ends_at - Math.floor(Date.now() / 1000));
     var d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600);
-    box.innerHTML = '<div class="ms-event__head"><span class="ms-pill ms-pill--amber">событие недели</span><span class="small muted">ещё ' + (d > 0 ? d + ' дн ' : '') + h + ' ч</span></div>' +
+    box.innerHTML = ('<div class="ms-event__head"><span class="ms-pill ms-pill--amber">' + T('событие недели') + '</span><span class="small muted">' + T('ещё') + ' ') + (d > 0 ? d + T(' дн ') : '') + h + (' ' + T('ч') + '</span></div>') +
       '<h2 class="ms-event__title"></h2><p class="small"></p>' +
-      '<p class="small muted">За доигранную партию события (от ' + ev.min_rounds + ' кругов) — +' + ev.bonus + ' опыта сезона.</p>' +
-      '<div class="ms-action__row"><button type="button" class="ms-btn ms-btn--amber" data-event-play="bots">Сыграть с ботами</button>' +
-      '<button type="button" class="ms-btn ms-btn--ghost" data-event-play="open">Открыть стол</button></div>';
+      ('<p class="small muted">' + T('За доигранную партию события (от') + ' ') + ev.min_rounds + T(' кругов) — +') + ev.bonus + (' ' + T('опыта сезона.') + '</p>') +
+      ('<div class="ms-action__row"><button type="button" class="ms-btn ms-btn--amber" data-event-play="bots">' + T('Сыграть с ботами') + '</button>') +
+      ('<button type="button" class="ms-btn ms-btn--ghost" data-event-play="open">' + T('Открыть стол') + '</button></div>');
     box.querySelector('.ms-event__title').textContent = ev.title;
     box.querySelector('p').textContent = ev.desc;
     box.hidden = false;
@@ -28,7 +28,7 @@
       var bots = b.getAttribute('data-event-play') === 'bots';
       fetch('/api/v1/game', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify({ event: true, max_players: 4, bots: bots ? 3 : 0, is_public: true }) })
-        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Ошибка'); return j; }); })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || T('Ошибка')); return j; }); })
         .then(function (j) { location.href = j.url; })
         .catch(function (err) { b.disabled = false; b.insertAdjacentHTML('afterend', '<span class="ms-error small"></span>'); b.nextSibling.textContent = ' ' + err.message; });
     });
@@ -51,13 +51,14 @@
     }
     return fetch(url, opts).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
-        if (!r.ok) throw new Error(d.error || ('Ошибка ' + r.status));
+        if (!r.ok) throw new Error(d.error || (T('Ошибка ') + r.status));
         return d;
       });
     });
   }
 
   function plural(n, one, few, many) {
+    if (window.TP) return TP(n, one, few, many);
     var m10 = n % 10;
     var m100 = n % 100;
     if (m10 === 1 && m100 !== 11) return one;
@@ -75,17 +76,17 @@
     btn.setAttribute('data-id', b.id);
     btn.appendChild(window.MSBoard.mini(b.preview || []));
     var meta = document.createElement('div');
-    meta.innerHTML = '<div class="ms-board-pick__name">' + esc(b.name) + '</div><div class="small muted">' + b.cells + ' ' + plural(b.cells, 'клетка', 'клетки', 'клеток') +
-      (b.branches ? ' · ' + b.branches + ' ' + plural(b.branches, 'развилка', 'развилки', 'развилок') : ' · по кругу') +
-      (b.author ? ' · автор ' + esc(b.author) : '') +
-      (!b.published ? ' · <span class="ms-pill ms-pill--red">черновик</span>' : '') + '</div>';
+    meta.innerHTML = '<div class="ms-board-pick__name">' + esc(b.name) + '</div><div class="small muted">' + b.cells + ' ' + plural(b.cells, T('клетка'), T('клетки'), T('клеток')) +
+      (b.branches ? ' · ' + b.branches + ' ' + plural(b.branches, T('развилка'), T('развилки'), T('развилок')) : T(' · по кругу')) +
+      (b.author ? T(' · автор ') + esc(b.author) : '') +
+      (!b.published ? (' · <span class="ms-pill ms-pill--red">' + T('черновик') + '</span>') : '') + '</div>';
     btn.appendChild(meta);
     btn.addEventListener('click', function () { pick(b.id); });
     boardsBox.appendChild(btn);
     if (i === 0) selectedBoard = b.id;
   });
   if (!boards.length) {
-    boardsBox.innerHTML = '<p class="muted small">Нет опубликованных полей.' + (data.isAdmin ? ' <a href="/panel/game-boards">Создайте поле</a>.' : '') + '</p>';
+    boardsBox.innerHTML = ('<p class="muted small">' + T('Нет опубликованных полей.')) + (data.isAdmin ? (' <a href="/panel/game-boards">' + T('Создайте поле') + '</a>.') : '') + '</p>';
   }
   function pick(id) {
     selectedBoard = id;
@@ -106,7 +107,7 @@
     for (var i = 0; i < max; i++) {
       var o = document.createElement('option');
       o.value = String(i);
-      o.textContent = i === 0 ? 'Без ботов' : String(i);
+      o.textContent = i === 0 ? T('Без ботов') : String(i);
       botSel.appendChild(o);
     }
     botSel.value = String(Math.min(cur, max - 1));
@@ -117,8 +118,8 @@
     var bots = Number(botSel.value);
     var humans = max - bots;
     hint.textContent = humans === 1
-      ? 'Партия начнётся сразу: вы и ' + bots + ' ' + plural(bots, 'бот', 'бота', 'ботов') + '.'
-      : 'Ждём ещё ' + (humans - 1) + ' ' + plural(humans - 1, 'игрока', 'игроков', 'игроков') + '. Можно начать раньше — свободные места займут боты.';
+      ? T('Партия начнётся сразу: вы и ') + bots + ' ' + plural(bots, T('бот'), T('бота'), T('ботов')) + '.'
+      : T('Ждём ещё ') + (humans - 1) + ' ' + plural(humans - 1, T('игрока'), T('игроков'), T('игроков')) + T('. Можно начать раньше — свободные места займут боты.');
   }
   maxSel.addEventListener('change', fillBots);
   botSel.addEventListener('change', updateHint);
@@ -181,12 +182,12 @@
   document.getElementById('ms-quick').addEventListener('click', function (ev) {
     var btn = ev.currentTarget;
     btn.disabled = true;
-    btn.textContent = 'Ищем стол…';
+    btn.textContent = T('Ищем стол…');
     api('POST', '/api/v1/game/quick', {})
       .then(function (r) { location.href = r.url; })
       .catch(function (e) {
         btn.disabled = false;
-        btn.textContent = 'Быстрая игра';
+        btn.textContent = T('Быстрая игра');
         errBox.textContent = e.message;
         errBox.classList.remove('hidden');
       });
@@ -196,9 +197,9 @@
   var openBox = document.getElementById('ms-open');
   var openCount = document.getElementById('ms-open-count');
   function renderOpen(list) {
-    openCount.textContent = list.length ? list.length + ' ' + plural(list.length, 'стол', 'стола', 'столов') : '';
+    openCount.textContent = list.length ? list.length + ' ' + plural(list.length, T('стол'), T('стола'), T('столов')) : '';
     if (!list.length) {
-      openBox.innerHTML = '<p class="muted">Свободных столов нет. Создайте свой или нажмите «Быстрая игра».</p>';
+      openBox.innerHTML = ('<p class="muted">' + T('Свободных столов нет. Создайте свой или нажмите «Быстрая игра».') + '</p>');
       return;
     }
     openBox.innerHTML = list.map(function (g) {
@@ -207,11 +208,11 @@
         seats += '<span class="ms-seat' + (i < g.players ? ' is-taken' : (i >= g.max - g.bots ? ' is-bot' : '')) + '"></span>';
       }
       var full = g.players >= g.max;
-      return '<div class="ms-table-row"><div><b>' + esc(g.board) + '</b><div class="small muted">' + esc(g.mode || 'Классика') + ' · создатель ' + esc(g.creator) + ' · ход ' + g.turn_seconds + ' с' +
-        (g.duration_minutes ? ' · ' + g.duration_minutes + ' мин' : '') + '</div></div>' +
-        '<span class="ms-seats" title="' + g.players + ' из ' + g.max + '">' + seats + '</span>' +
-        (g.mine ? '<a class="ms-btn ms-btn--sm" href="/game/' + esc(g.id) + '">Мой стол</a></div>'
-          : '<button type="button" class="ms-btn ms-btn--primary ms-btn--sm" data-join="' + esc(g.id) + '"' + (full ? ' disabled' : '') + '>Сесть</button></div>');
+      return '<div class="ms-table-row"><div><b>' + esc(g.board) + '</b><div class="small muted">' + esc(g.mode || T('Классика')) + T(' · создатель ') + esc(g.creator) + T(' · ход ') + g.turn_seconds + T(' с') +
+        (g.duration_minutes ? ' · ' + g.duration_minutes + T(' мин') : '') + '</div></div>' +
+        '<span class="ms-seats" title="' + g.players + T(' из ') + g.max + '">' + seats + '</span>' +
+        (g.mine ? '<a class="ms-btn ms-btn--sm" href="/game/' + esc(g.id) + (T('">Мой стол') + '</a></div>')
+          : '<button type="button" class="ms-btn ms-btn--primary ms-btn--sm" data-join="' + esc(g.id) + '"' + (full ? ' disabled' : '') + (T('>Сесть') + '</button></div>'));
     }).join('');
   }
   openBox.addEventListener('click', function (ev) {

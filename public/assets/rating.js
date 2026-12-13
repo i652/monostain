@@ -17,7 +17,7 @@
     }
     return fetch('/api/v1/match', opts).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
-        if (!r.ok) throw new Error(d.error || ('Ошибка ' + r.status));
+        if (!r.ok) throw new Error(d.error || (T('Ошибка ') + r.status));
         return d;
       });
     });
@@ -31,7 +31,7 @@
 
   function setSearching(on) {
     searching = on;
-    btn.textContent = on ? 'Отменить поиск' : 'Найти соперников';
+    btn.textContent = on ? T('Отменить поиск') : T('Найти соперников');
     btn.className = on ? 'ms-btn ms-btn--big' : 'ms-btn ms-btn--amber ms-btn--big';
     Array.prototype.forEach.call(form.querySelectorAll('input[name="mode"]'), function (i) { i.disabled = on; });
     if (!on) {
@@ -43,7 +43,7 @@
   function show(d) {
     if (d.state === 'matched') {
       box.hidden = false;
-      box.textContent = 'Соперники найдены! Открываем партию…';
+      box.textContent = T('Соперники найдены! Открываем партию…');
       window.location.href = d.url;
       return;
     }
@@ -53,8 +53,8 @@
     }
     setSearching(true);
     box.hidden = false;
-    box.innerHTML = '<span><b>Ищем соперников · ' + clock(d.waited) + '</b></span>' +
-      '<span class="small">' + (d.mode_title || '') + ' · в очереди: ' + d.in_queue + ' · разброс ±' + d.window + '</span>';
+    box.innerHTML = ('<span><b>' + T('Ищем соперников ·') + ' ') + clock(d.waited) + '</b></span>' +
+      '<span class="small">' + (d.mode_title || '') + T(' · в очереди: ') + d.in_queue + T(' · разброс ±') + d.window + '</span>';
     var counter = form.querySelector('[data-count="' + d.mode + '"]');
     if (counter) counter.textContent = d.in_queue;
     clearTimeout(timer);

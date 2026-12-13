@@ -90,7 +90,7 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) stopBlink(); });
   window.addEventListener('focus', stopBlink);
 
-  var TEXT = { turn: 'Ваш ход!', trade: 'Предложение сделки', invite: 'Вас зовут за стол', start: 'Партия началась' };
+  var TEXT = { turn: T('Ваш ход!'), trade: T('Предложение сделки'), invite: T('Вас зовут за стол'), start: T('Партия началась') };
 
   /** kind: turn | trade | invite | start */
   function notify(kind) {
@@ -107,11 +107,11 @@
     if (!el) return;
     var s = settings();
     el.innerHTML =
-      '<label class="ms-check"><input type="checkbox" data-k="sound"' + (s.sound ? ' checked' : '') + '> Звук, когда мой ход</label>' +
-      '<label class="ms-field ms-signal__vol">Громкость <input type="range" min="0" max="1" step="0.1" data-k="volume" value="' + s.volume + '"></label>' +
-      '<label class="ms-check"><input type="checkbox" data-k="title"' + (s.title ? ' checked' : '') + '> Мигать вкладкой, если она в фоне</label>' +
-      '<label class="ms-check"><input type="checkbox" data-k="vibrate"' + (s.vibrate ? ' checked' : '') + '> Вибрация на телефоне</label>' +
-      '<button type="button" class="ms-btn ms-btn--sm" data-test>Проверить звук</button>';
+      '<label class="ms-check"><input type="checkbox" data-k="sound"' + (s.sound ? ' checked' : '') + (T('> Звук, когда мой ход') + '</label>') +
+      ('<label class="ms-field ms-signal__vol">' + T('Громкость <input type="range" min="0" max="1" step="0.1" data-k="volume" value="')) + s.volume + '"></label>' +
+      '<label class="ms-check"><input type="checkbox" data-k="title"' + (s.title ? ' checked' : '') + (T('> Мигать вкладкой, если она в фоне') + '</label>') +
+      '<label class="ms-check"><input type="checkbox" data-k="vibrate"' + (s.vibrate ? ' checked' : '') + (T('> Вибрация на телефоне') + '</label>') +
+      ('<button type="button" class="ms-btn ms-btn--sm" data-test>' + T('Проверить звук') + '</button>');
     el.addEventListener('change', function (ev) {
       var k = ev.target.getAttribute('data-k');
       if (!k) return;

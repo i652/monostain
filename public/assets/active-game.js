@@ -40,14 +40,14 @@
     if (g && (g.my_turn || !invites.length)) {
       link.href = '/game/' + encodeURIComponent(g.id);
       link.className = 'ms-return' + (g.my_turn ? ' is-turn' : '');
-      link.textContent = g.my_turn ? 'Ваш ход — вернуться в партию' : (g.status === 'waiting' ? 'Стол ждёт игроков — вернуться' : 'Партия идёт — вернуться');
-      if (games.length > 1) link.title = 'Активных партий: ' + games.length;
+      link.textContent = g.my_turn ? T('Ваш ход — вернуться в партию') : (g.status === 'waiting' ? T('Стол ждёт игроков — вернуться') : T('Партия идёт — вернуться'));
+      if (games.length > 1) link.title = T('Активных партий: ') + games.length;
     } else {
       // Приглашение от друга: сразу за стол.
       var inv = invites[0];
       link.href = '/game/' + encodeURIComponent(inv.game_id) + '?invite=' + encodeURIComponent(inv.token);
       link.className = 'ms-return is-turn';
-      link.textContent = (inv.from ? inv.from + ' зовёт' : 'Вас зовут') + ' за стол — сесть';
+      link.textContent = (inv.from ? inv.from + T(' зовёт') : T('Вас зовут')) + T(' за стол — сесть');
     }
   }
 

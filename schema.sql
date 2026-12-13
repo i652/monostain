@@ -651,3 +651,6 @@ CREATE TABLE IF NOT EXISTS app_heartbeats (
   at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   info JSONB NOT NULL DEFAULT '{}'::jsonb
 );
+
+-- Язык интерфейса игрока (для уведомлений вне страницы): ru | en.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS lang VARCHAR(2) NOT NULL DEFAULT 'ru';
