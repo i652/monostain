@@ -315,6 +315,30 @@ trait AppRouteRegistration
         $r->map('POST', '#^/api/v1/game$#', function (): void {
             $this->handleCreateGameApi();
         });
+        $r->map('GET', '#^/shop$#', function (): void {
+            $this->renderShop();
+        });
+        $r->map('GET', '#^/pay/emulator/([a-f0-9-]{36})$#', function (array $m): void {
+            $this->renderPaymentEmulator($m[1]);
+        });
+        $r->map('GET', '#^/api/v1/shop$#', function (): void {
+            $this->handleShopApi();
+        });
+        $r->map('POST', '#^/api/v1/shop/orders$#', function (): void {
+            $this->handleShopOrderCreateApi();
+        });
+        $r->map('GET', '#^/api/v1/shop/orders/([a-f0-9-]{36})$#', function (array $m): void {
+            $this->handleShopOrderGetApi($m[1]);
+        });
+        $r->map('POST', '#^/api/v1/shop/equip$#', function (): void {
+            $this->handleShopEquipApi();
+        });
+        $r->map('POST', '#^/api/v1/payments/webhook/([a-z]+)$#', function (array $m): void {
+            $this->handlePaymentWebhook($m[1]);
+        });
+        $r->map('POST', '#^/api/v1/pay/emulator/([a-f0-9-]{36})$#', function (array $m): void {
+            $this->handlePaymentEmulatorApi($m[1]);
+        });
         $r->map('GET', '#^/api/v1/game/mine$#', function (): void {
             $this->handleMyActiveGamesApi();
         });
@@ -360,7 +384,7 @@ trait AppRouteRegistration
 
         $r->map('GET', '#^/([a-z0-9-]+)$#', function (array $m): ?bool {
             $seg = $m[1];
-            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile'];
+            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile', 'shop', 'pay'];
             if (in_array($seg, $reservedSingle, true)) {
                 return false;
             }

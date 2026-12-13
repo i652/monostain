@@ -14,6 +14,8 @@ use Stain\Repositories\PostRepository;
 use Stain\Repositories\UserRepository;
 use Stain\Services\AuthService;
 use Stain\Services\GameService;
+use Stain\Services\ShopService;
+use Stain\Repositories\ShopRepository;
 use Stain\Services\MediaService;
 use Stain\Services\PostService;
 use Stain\Util\HtmlPublicContent;
@@ -27,6 +29,7 @@ final class App
     private ?PostService $postService = null;
     private ?MediaService $mediaService = null;
     private ?GameService $gameService = null;
+    private ?ShopService $shopService = null;
     private ?CategoryRepository $categoryRepository = null;
     private ?UserRepository $userRepository = null;
     private Jwt $jwt;
@@ -53,7 +56,8 @@ final class App
             $gameRepository = new GameRepository($pdo);
             $this->postService = new PostService($postRepository, $this->categoryRepository, $mediaRepository);
             $this->mediaService = new MediaService($mediaRepository, $postRepository);
-            $this->gameService = new GameService($gameRepository, $this->userRepository);
+            $this->shopService = new ShopService(new ShopRepository($pdo));
+            $this->gameService = new GameService($gameRepository, $this->userRepository, $this->shopService);
             // No background worker/cron: promote scheduled posts on requests.
             $this->postService->promoteScheduled();
         } catch (Throwable $e) {
@@ -1261,6 +1265,69 @@ final class App
     {
         $actor = $this->requireAuth();
         $this->respondJson($this->gameService->simulateBoard($actor, $this->jsonInput()));
+    }
+
+    // ------------------------------------------------------------------ магазин и платежи
+
+    private function renderShop(): void
+    {
+        $viewer = $this->requireAuth();
+        $shop = $this->shopService->storefront($viewer);
+        $title = 'Магазин - Моностейн';
+        $description = 'Фишки, кубики, темы поля, подписка и сезонный пропуск';
+        require dirname(__DIR__) . '/templates/shop.php';
+    }
+
+    private function handleShopApi(): void
+    {
+        $actor = $this->requireAuth();
+        header('Cache-Control: no-store');
+        $this->respondJson($this->shopService->storefront($actor));
+    }
+
+    private function handleShopOrderCreateApi(): void
+    {
+        $actor = $this->requireAuth();
+        $data = $this->jsonInput();
+        $this->respondJson($this->shopService->createOrder($actor, (string) ($data['item_code'] ?? ''), (string) ($data['idempotency_key'] ?? '')), 201);
+    }
+
+    private function handleShopOrderGetApi(string $orderId): void
+    {
+        $actor = $this->requireAuth();
+        header('Cache-Control: no-store');
+        $this->respondJson($this->shopService->getOrder($actor, $orderId));
+    }
+
+    private function handleShopEquipApi(): void
+    {
+        $actor = $this->requireAuth();
+        $data = $this->jsonInput();
+        $this->respondJson($this->shopService->equip($actor, (string) ($data['code'] ?? '')));
+    }
+
+    /** Вебхук провайдера: без JWT, доверие только подписи. */
+    private function handlePaymentWebhook(string $provider): void
+    {
+        $raw = (string) file_get_contents('php://input');
+        $sig = (string) ($_SERVER['HTTP_X_SIGNATURE'] ?? '');
+        $this->respondJson($this->shopService->handleWebhook($provider, $raw, $sig));
+    }
+
+    private function renderPaymentEmulator(string $orderId): void
+    {
+        $viewer = $this->requireAuth();
+        $order = $this->shopService->findOrderForUser($viewer, $orderId);
+        $title = 'Оплата (тестовый режим) - Моностейн';
+        $description = 'Эмулятор платёжной страницы';
+        require dirname(__DIR__) . '/templates/pay_emulator.php';
+    }
+
+    private function handlePaymentEmulatorApi(string $orderId): void
+    {
+        $actor = $this->requireAuth();
+        $data = $this->jsonInput();
+        $this->respondJson($this->shopService->emulatorComplete($actor, $orderId, (bool) ($data['success'] ?? false)));
     }
 
     private function translateErrorMessage(string $message): string

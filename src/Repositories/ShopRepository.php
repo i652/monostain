@@ -1,0 +1,161 @@
+<?php
+declare(strict_types=1);
+
+namespace Stain\Repositories;
+
+use PDO;
+
+final class ShopRepository
+{
+    public function __construct(private readonly PDO $pdo) {}
+
+    public function pdo(): PDO
+    {
+        return $this->pdo;
+    }
+
+    public function findOrderByKey(int $userId, string $key): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM shop_orders WHERE user_id = :u AND idempotency_key = :k');
+        $stmt->execute(['u' => $userId, 'k' => $key]);
+        return $stmt->fetch() ?: null;
+    }
+
+    public function createOrder(string $id, int $userId, string $itemCode, int $amountKop, string $key): array
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO shop_orders (id, user_id, item_code, amount_kop, idempotency_key) VALUES (:id, :u, :i, :a, :k)
+             ON CONFLICT (user_id, idempotency_key) DO NOTHING RETURNING *'
+        );
+        $stmt->execute(['id' => $id, 'u' => $userId, 'i' => $itemCode, 'a' => $amountKop, 'k' => $key]);
+        $row = $stmt->fetch();
+        return $row ?: ($this->findOrderByKey($userId, $key) ?? []);
+    }
+
+    public function findOrder(string $id, bool $lock = false): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM shop_orders WHERE id = :id' . ($lock ? ' FOR UPDATE' : ''));
+        $stmt->execute(['id' => $id]);
+        return $stmt->fetch() ?: null;
+    }
+
+    public function setOrderStatus(string $id, string $status, ?string $providerPaymentId): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE shop_orders SET status = :s, provider_payment_id = COALESCE(:p, provider_payment_id),
+                    paid_at = CASE WHEN :s2 = 'paid' THEN NOW() ELSE paid_at END WHERE id = :id"
+        );
+        $stmt->execute(['s' => $status, 's2' => $status, 'p' => $providerPaymentId, 'id' => $id]);
+    }
+
+    public function listOrders(int $userId, int $limit = 20): array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM shop_orders WHERE user_id = :u ORDER BY created_at DESC LIMIT :l');
+        $stmt->bindValue(':u', $userId, PDO::PARAM_INT);
+        $stmt->bindValue(':l', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /** @return bool false — такое событие уже было */
+    public function insertEvent(string $provider, string $eventId, ?string $orderId, string $type, array $payload): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO payment_events (provider, event_id, order_id, event_type, payload) VALUES (:p, :e, :o, :t, :d::jsonb)
+             ON CONFLICT (provider, event_id) DO NOTHING RETURNING id'
+        );
+        $stmt->execute(['p' => $provider, 'e' => $eventId, 'o' => $orderId, 't' => $type, 'd' => json_encode($payload, JSON_UNESCAPED_UNICODE)]);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    public function setEventResult(string $provider, string $eventId, string $result): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE payment_events SET result = :r WHERE provider = :p AND event_id = :e');
+        $stmt->execute(['r' => $result, 'p' => $provider, 'e' => $eventId]);
+    }
+
+    public function addLedger(int $userId, ?string $orderId, string $kind, string $itemCode, int $amountKop, string $note = ''): void
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO ledger_entries (user_id, order_id, kind, item_code, amount_kop, note) VALUES (:u, :o, :k, :i, :a, :n)'
+        );
+        $stmt->execute(['u' => $userId, 'o' => $orderId, 'k' => $kind, 'i' => $itemCode, 'a' => $amountKop, 'n' => $note]);
+    }
+
+    public function grantItem(int $userId, string $itemCode, string $source): void
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO user_items (user_id, item_code, source) VALUES (:u, :i, :s) ON CONFLICT (user_id, item_code) DO NOTHING'
+        );
+        $stmt->execute(['u' => $userId, 'i' => $itemCode, 's' => $source]);
+    }
+
+    /** @return string[] */
+    public function ownedItems(int $userId): array
+    {
+        $stmt = $this->pdo->prepare('SELECT item_code FROM user_items WHERE user_id = :u');
+        $stmt->execute(['u' => $userId]);
+        return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN) ?: []);
+    }
+
+    public function extendPlus(int $userId, int $days): void
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE users SET plus_until = GREATEST(COALESCE(plus_until, NOW()), NOW()) + make_interval(days => :d) WHERE id = :u"
+        );
+        $stmt->execute(['d' => $days, 'u' => $userId]);
+    }
+
+    public function userShopRow(int $userId): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT id, nickname, equipped, plus_until, (plus_until > NOW()) AS has_plus FROM users WHERE id = :u');
+        $stmt->execute(['u' => $userId]);
+        return $stmt->fetch() ?: null;
+    }
+
+    /** @param int[] $userIds */
+    public function shopRowsFor(array $userIds): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+        $in = implode(',', array_map('intval', $userIds));
+        $rows = $this->pdo->query("SELECT id, equipped, (plus_until > NOW()) AS has_plus FROM users WHERE id IN ({$in})")->fetchAll() ?: [];
+        $out = [];
+        foreach ($rows as $r) {
+            $out[(int) $r['id']] = $r;
+        }
+        return $out;
+    }
+
+    public function setEquipped(int $userId, array $equipped): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE users SET equipped = :e::jsonb WHERE id = :u');
+        $stmt->execute(['e' => json_encode($equipped), 'u' => $userId]);
+    }
+
+    public function season(int $userId, string $season): array
+    {
+        $stmt = $this->pdo->prepare('SELECT xp, has_pass FROM season_progress WHERE user_id = :u AND season = :s');
+        $stmt->execute(['u' => $userId, 's' => $season]);
+        return $stmt->fetch() ?: ['xp' => 0, 'has_pass' => false];
+    }
+
+    public function addSeasonXp(int $userId, string $season, int $xp): void
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO season_progress (user_id, season, xp) VALUES (:u, :s, :x)
+             ON CONFLICT (user_id, season) DO UPDATE SET xp = season_progress.xp + EXCLUDED.xp'
+        );
+        $stmt->execute(['u' => $userId, 's' => $season, 'x' => $xp]);
+    }
+
+    public function grantPass(int $userId, string $season): void
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO season_progress (user_id, season, has_pass) VALUES (:u, :s, TRUE)
+             ON CONFLICT (user_id, season) DO UPDATE SET has_pass = TRUE'
+        );
+        $stmt->execute(['u' => $userId, 's' => $season]);
+    }
+}

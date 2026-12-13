@@ -66,6 +66,13 @@ body.is-game .footer, body.is-editor .footer { display: none; }
 .ms-board { width: 100%; height: 100%; display: block; user-select: none; }
 .ms-cell { cursor: pointer; }
 .ms-cell__bg { stroke: var(--ms-line); stroke-width: 1.5; }
+/* Заливки клеток через токены: так работают темы поля (.ms-theme-*). */
+.ms-cell .ms-cell__bg { fill: var(--ms-cell); }
+.ms-cell--go .ms-cell__bg { fill: var(--ms-cell-go); }
+.ms-cell--jail .ms-cell__bg { fill: var(--ms-cell-jail); }
+.ms-cell--go_to_jail .ms-cell__bg { fill: var(--ms-cell-go-to-jail); }
+.ms-cell--chance .ms-cell__bg, .ms-cell--chest .ms-cell__bg, .ms-cell--free .ms-cell__bg { fill: var(--ms-cell-special); }
+.ms-cell--tax .ms-cell__bg { fill: var(--ms-cell-tax); }
 .ms-cell:hover .ms-cell__bg { stroke: var(--ms-text-4); }
 .ms-cell__name { font: 600 11.5px Inter, sans-serif; fill: var(--ms-text); }
 .ms-cell__price { font: 500 11px Inter, sans-serif; fill: var(--ms-text-3); }
@@ -104,6 +111,12 @@ body.is-game .footer, body.is-editor .footer { display: none; }
 .ms-dice { display: inline-flex; gap: 6px; }
 .ms-die { width: 34px; height: 34px; border-radius: var(--ms-radius-sm); background: var(--ms-die-bg); color: var(--ms-die-ink); border: 1.5px solid var(--ms-die-ink); display: grid; place-items: center; font: 700 18px Inter, sans-serif; }
 .ms-die.is-roll { animation: ms-shake .35s ease; }
+.ms-die--gold { background: var(--ms-die-gold-bg); color: var(--ms-die-gold-ink); border-color: var(--ms-die-gold-ink); }
+.ms-die--night { background: var(--ms-die-night-bg); color: var(--ms-die-night-ink); border-color: var(--ms-die-night-bg); }
+.ms-die--mint { background: var(--ms-die-mint-bg); color: var(--ms-die-mint-ink); border-color: var(--ms-die-mint-ink); }
+.ms-die--plus { background: var(--ms-die-plus-bg); color: var(--ms-die-plus-ink); border-color: var(--ms-die-plus-bg); }
+.ms-die--season { background: var(--ms-die-season-bg); color: var(--ms-die-season-ink); border-color: var(--ms-amber); }
+.ms-die--route { background: var(--ms-die-route-bg); color: var(--ms-die-route-ink); border-color: var(--ms-die-route-ink); }
 @keyframes ms-shake { 0% { transform: rotate(0); } 25% { transform: rotate(-15deg); } 50% { transform: rotate(12deg); } 75% { transform: rotate(-6deg); } 100% { transform: rotate(0); } }
 .ms-timer { font: 600 13px Inter, sans-serif; color: var(--ms-text-2); min-width: 54px; text-align: right; }
 .ms-timer.is-low { color: var(--ms-error); }
@@ -167,6 +180,33 @@ body.is-game .footer, body.is-editor .footer { display: none; }
 
 .ms-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: var(--ms-overlay); border-radius: var(--ms-radius); z-index: var(--ms-z-overlay); }
 .ms-overlay__box { background: var(--ms-surface); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-lg); padding: 24px; max-width: 460px; text-align: center; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--ms-shadow-3); }
+
+/* --- магазин --- */
+.ms-shop { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--ms-space-4, 16px); }
+.ms-shop__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.ms-item { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.ms-item__prev { height: 84px; display: grid; place-items: center; background: var(--ms-bg); border-radius: var(--ms-radius-sm); }
+.ms-item__title { font-weight: 700; }
+.ms-item .ms-btn { width: 100%; }
+.ms-token-prev { width: 44px; height: 44px; border-radius: 50%; background: var(--ms-player-1); color: var(--ms-on-accent); display: grid; place-items: center; font: 700 20px Inter, sans-serif; border: 3px solid var(--ms-surface); box-shadow: var(--ms-shadow-1); }
+.ms-theme-prev { display: grid; grid-template-columns: repeat(3, 22px); gap: 3px; }
+.ms-theme-prev span { width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--ms-line); }
+.ms-theme-prev span:nth-child(1) { background: var(--ms-cell-go); }
+.ms-theme-prev span:nth-child(2) { background: var(--ms-cell); }
+.ms-theme-prev span:nth-child(3) { background: var(--ms-cell-special); }
+.ms-theme-prev span:nth-child(4) { background: var(--ms-cell-jail); }
+.ms-theme-prev span:nth-child(5) { background: var(--ms-cell-tax); }
+.ms-theme-prev span:nth-child(6) { background: var(--ms-cell-go-to-jail); }
+.ms-frame-prev { width: 48px; height: 48px; border-radius: 50%; background: var(--ms-surface); border: 3px solid var(--ms-line); }
+.ms-frame--plus { border-color: var(--ms-indigo); box-shadow: 0 0 0 3px var(--ms-indigo-bg); }
+.ms-frame--season { border-color: var(--ms-amber); box-shadow: 0 0 0 3px var(--ms-amber-bg); }
+.ms-progress { height: 10px; border-radius: 99px; background: var(--ms-bg); border: 1px solid var(--ms-line); overflow: hidden; }
+.ms-progress > span { display: block; height: 100%; background: var(--ms-amber); }
+.ms-track { display: flex; gap: 8px; flex-wrap: wrap; }
+.ms-reward { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; min-width: 92px; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface); font-size: 12px; text-align: center; }
+.ms-reward.is-pass { border-color: var(--ms-amber); }
+.ms-reward.is-locked { opacity: .55; }
+.ms-banner { padding: 10px 14px; border-radius: var(--ms-radius-sm); background: var(--ms-amber-bg); color: var(--ms-amber-text); font-size: 13px; }
 
 /* --- профиль --- */
 .ms-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 8px; }

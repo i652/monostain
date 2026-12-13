@@ -311,7 +311,7 @@
         node = el('g', { class: 'ms-token', 'data-player': i }, self.gTokens);
         el('circle', { r: 14, fill: TOKEN_COLORS[p.color % 8] }, node);
         var t = el('text', { 'text-anchor': 'middle', y: 5 }, node);
-        t.textContent = (p.name || '?').trim().charAt(0).toUpperCase();
+        t.textContent = p.skin && p.skin.glyph ? p.skin.glyph : (p.name || '?').trim().charAt(0).toUpperCase();
         self.tokenNodes[i] = node;
         self.shown[i] = p.pos;
       }

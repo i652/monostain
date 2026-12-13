@@ -348,3 +348,67 @@ ALTER TABLE game_board_templates ADD COLUMN IF NOT EXISTS description VARCHAR(30
 ALTER TABLE users ADD COLUMN IF NOT EXISTS rating INT NOT NULL DEFAULT 1000;
 CREATE INDEX IF NOT EXISTS idx_users_rating ON users (rating DESC);
 CREATE INDEX IF NOT EXISTS idx_game_players_user ON game_players (user_id, game_id);
+
+-- ---------------------------------------------------------------------------
+-- Магазин и платежи (пока через эмулятор провайдера).
+-- Цепочка: заказ → вебхук провайдера (подпись HMAC) → журнал → начисление. Всё в одной транзакции.
+CREATE TABLE IF NOT EXISTS shop_orders (
+  id UUID PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  item_code VARCHAR(40) NOT NULL,
+  amount_kop INT NOT NULL CHECK (amount_kop > 0),
+  currency CHAR(3) NOT NULL DEFAULT 'RUB',
+  status VARCHAR(12) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'failed', 'cancelled', 'refunded')),
+  provider VARCHAR(20) NOT NULL DEFAULT 'emulator',
+  provider_payment_id VARCHAR(80),
+  idempotency_key VARCHAR(64) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  paid_at TIMESTAMPTZ,
+  UNIQUE (user_id, idempotency_key)
+);
+CREATE INDEX IF NOT EXISTS idx_shop_orders_user ON shop_orders (user_id, created_at DESC);
+
+-- Сырые уведомления провайдера. event_id уникален: повтор вебхука ничего не начислит дважды.
+CREATE TABLE IF NOT EXISTS payment_events (
+  id BIGSERIAL PRIMARY KEY,
+  provider VARCHAR(20) NOT NULL,
+  event_id VARCHAR(80) NOT NULL,
+  order_id UUID,
+  event_type VARCHAR(40) NOT NULL,
+  payload JSONB NOT NULL,
+  result VARCHAR(40) NOT NULL DEFAULT '',
+  received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (provider, event_id)
+);
+
+-- Журнал денег и начислений: только добавление.
+CREATE TABLE IF NOT EXISTS ledger_entries (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  order_id UUID REFERENCES shop_orders(id),
+  kind VARCHAR(20) NOT NULL CHECK (kind IN ('payment', 'grant', 'refund')),
+  item_code VARCHAR(40) NOT NULL,
+  amount_kop INT NOT NULL DEFAULT 0,
+  note VARCHAR(200) NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_ledger_order_kind ON ledger_entries (order_id, kind) WHERE order_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS user_items (
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  item_code VARCHAR(40) NOT NULL,
+  source VARCHAR(20) NOT NULL DEFAULT 'purchase',
+  acquired_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, item_code)
+);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS equipped JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS plus_until TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS season_progress (
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  season VARCHAR(10) NOT NULL,
+  xp INT NOT NULL DEFAULT 0,
+  has_pass BOOLEAN NOT NULL DEFAULT FALSE,
+  PRIMARY KEY (user_id, season)
+);

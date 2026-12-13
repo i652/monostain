@@ -22,7 +22,8 @@ final class GameService
 
     public function __construct(
         private readonly GameRepository $games,
-        private readonly UserRepository $users
+        private readonly UserRepository $users,
+        private readonly ?ShopService $shop = null
     ) {}
 
     // ------------------------------------------------------------------ лобби
@@ -196,10 +197,13 @@ final class GameService
             }
             $players = $this->games->listPlayers($gameId);
             $board = $this->loadBoard((int) $game['board_template_id']);
+            $userIds = array_values(array_filter(array_map(static fn(array $p): int => (int) ($p['user_id'] ?? 0), $players)));
+            $skins = $this->shop?->skinsFor($userIds) ?? [];
             $list = array_map(fn(array $p): array => [
                 'id' => (int) $p['id'],
                 'name' => (string) $p['nickname_snapshot'],
                 'bot' => $this->truthy($p['is_bot']),
+                'skin' => $skins[(int) ($p['user_id'] ?? 0)] ?? null,
             ], $players);
             $now = time();
             $state = Engine::create($board, $list, $settings['rules'], FairDice::newSeed(), $now);
@@ -353,6 +357,7 @@ final class GameService
                 $this->games->updatePlayerFinalCash((int) $p['id'], (int) $p['cash'], (bool) $p['out']);
             }
             $this->applyRating($gameId, $state);
+            $this->awardSeasonXp($gameId, $state);
         }
     }
 
@@ -390,6 +395,19 @@ final class GameService
         }
         foreach ($deltas as $userId => $d) {
             $this->games->addRating($userId, $d);
+        }
+    }
+
+    /** Опыт сезонного пропуска всем живым участникам законченной партии. */
+    private function awardSeasonXp(string $gameId, array $state): void
+    {
+        if ($this->shop === null) {
+            return;
+        }
+        $humans = array_values(array_filter($this->games->listPlayers($gameId), fn(array $r): bool => !$this->truthy($r['is_bot']) && $r['user_id'] !== null));
+        $winnerId = $state['winner'] !== null ? (int) $state['players'][$state['winner']]['id'] : null;
+        foreach ($humans as $row) {
+            $this->shop->awardGameXp((int) $row['user_id'], (int) $row['id'] === $winnerId, count($humans) >= 2);
         }
     }
 

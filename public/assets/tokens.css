@@ -75,6 +75,19 @@
   --ms-grid-slot-line: #E6E9EE;
   --ms-die-bg: #FFFFFF;          /* кубик всегда «белый пластик» */
   --ms-die-ink: #14171F;
+  /* Косметика: кубики из магазина. Физические предметы — одинаковы в обеих темах. */
+  --ms-die-gold-bg: #F2C14E;
+  --ms-die-gold-ink: #4A3200;
+  --ms-die-night-bg: #1F2330;
+  --ms-die-night-ink: #F5F6F8;
+  --ms-die-mint-bg: #CFF3E4;
+  --ms-die-mint-ink: #0F5C3F;
+  --ms-die-plus-bg: #3B3FD8;
+  --ms-die-plus-ink: #FFFFFF;
+  --ms-die-season-bg: #FFF1C7;
+  --ms-die-season-ink: #8A5A00;
+  --ms-die-route-bg: #E8F6F6;
+  --ms-die-route-ink: #0E6E70;
 
   /* ---------- Цвет: фишки игроков (порядок = TOKEN_COLORS в board-render.js) ---------- */
   --ms-player-1: #3B3FD8;
@@ -190,6 +203,20 @@ html[data-theme="night"] {
   --ms-teal-bg: #12302F;
   --ms-violet: #C99BE0;
 
+  /* Кубики из магазина — физические предметы, в тёмной теме те же. */
+  --ms-die-gold-bg: #F2C14E;
+  --ms-die-gold-ink: #4A3200;
+  --ms-die-night-bg: #1F2330;
+  --ms-die-night-ink: #F5F6F8;
+  --ms-die-mint-bg: #CFF3E4;
+  --ms-die-mint-ink: #0F5C3F;
+  --ms-die-plus-bg: #3B3FD8;
+  --ms-die-plus-ink: #FFFFFF;
+  --ms-die-season-bg: #FFF1C7;
+  --ms-die-season-ink: #8A5A00;
+  --ms-die-route-bg: #E8F6F6;
+  --ms-die-route-ink: #0E6E70;
+
   --ms-player-empty: #3E4656;
   --ms-grid-slot: #1E232D;
   --ms-grid-slot-line: #2C3340;
@@ -226,6 +253,27 @@ html[data-theme="night"] .ms-light {
   --ms-error: #C23B3B;
   --ms-teal: #159A9C;
   --ms-teal-bg: #E8F6F6;
+}
+
+/*
+ * Темы поля из магазина. Поле — «островок светлой темы», поэтому значения одни для обеих тем.
+ * Класс .ms-theme-* ставится на SVG поля (и на превью в магазине).
+ */
+.ms-theme-paper {
+  --ms-cell: #FBF5E9; --ms-cell-go: #F6E3B4; --ms-cell-jail: #EFE7D6;
+  --ms-cell-go-to-jail: #F4DCD2; --ms-cell-special: #EDE6D3; --ms-cell-tax: #F5EEDF;
+}
+.ms-theme-mint {
+  --ms-cell: #F2FBF6; --ms-cell-go: #D9F2E3; --ms-cell-jail: #E6EFEA;
+  --ms-cell-go-to-jail: #F7E3E3; --ms-cell-special: #DDF3EC; --ms-cell-tax: #EEF6F1;
+}
+.ms-theme-sunset {
+  --ms-cell: #FFF6F1; --ms-cell-go: #FFE0C7; --ms-cell-jail: #F4E9EE;
+  --ms-cell-go-to-jail: #FBD9DD; --ms-cell-special: #FCE3EA; --ms-cell-tax: #FFF0EA;
+}
+.ms-theme-crossroads {
+  --ms-cell: #F7F7FF; --ms-cell-go: #FFF1C7; --ms-cell-jail: #ECEDF8;
+  --ms-cell-go-to-jail: #FBE9E9; --ms-cell-special: #E4E5FB; --ms-cell-tax: #F1F1FD;
 }
 
 @media (prefers-reduced-motion: reduce) {

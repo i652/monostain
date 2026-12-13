@@ -183,6 +183,9 @@
       board.setBoard(s.board);
       S.boardKey = key;
     }
+    // Тема поля из магазина видна только владельцу.
+    var myTheme = s.me >= 0 && s.players[s.me].skin ? s.players[s.me].skin.theme : 'classic';
+    ['paper', 'mint', 'sunset', 'crossroads'].forEach(function (t) { els.svg.classList.toggle('ms-theme-' + t, t === myTheme); });
     board.update(s);
     renderTop(s);
     renderPlayers(s);
@@ -202,7 +205,9 @@
     var rollKey = s.roll_no + ':' + d.join(',');
     var animate = S.lastRoll !== null && S.lastRoll !== rollKey;
     S.lastRoll = rollKey;
-    els.dice.innerHTML = s.dice ? d.map(function (v) { return '<span class="ms-die' + (animate ? ' is-roll' : '') + '" title="' + v + '">' + v + '</span>'; }).join('') : '';
+    var roller = s.players[s.turn] || {};
+    var dieStyle = roller.skin && roller.skin.dice && roller.skin.dice !== 'classic' ? ' ms-die--' + roller.skin.dice : '';
+    els.dice.innerHTML = s.dice ? d.map(function (v) { return '<span class="ms-die' + dieStyle + (animate ? ' is-roll' : '') + '" title="' + v + '">' + v + '</span>'; }).join('') : '';
     var turnP = s.players[s.turn];
     els.phase.innerHTML = s.phase === 'finished'
       ? '<span class="ms-pill ms-pill--amber">Партия окончена</span>'
