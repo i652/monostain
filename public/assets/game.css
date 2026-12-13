@@ -500,3 +500,30 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-status-dot.is-ok { background: var(--ms-ok); }
 .ms-status-dot.is-bad { background: var(--ms-error); }
 
+/* Аналитика */
+.ms-an-periods { display: flex; gap: 6px; }
+.ms-an-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-bottom: 14px; align-items: start; }
+.ms-an-cols { align-items: start; }
+.ms-an-grid--charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 760px) { .ms-an-grid--charts { grid-template-columns: minmax(0, 1fr); } }
+.ms-an-card__head { display: flex; justify-content: space-between; align-items: baseline; }
+.ms-an-card__head h3 { margin: 0; }
+.ms-an-chart { width: 100%; height: auto; display: block; margin-top: 6px; }
+.ms-an-axis { stroke: var(--ms-line); stroke-width: 1; }
+.ms-an-tick { fill: var(--ms-text-3); font-size: 10px; }
+.ms-an-mark { fill: var(--ms-indigo-text); }
+.ms-an-hit { fill: transparent; }
+.ms-an-bar:hover .ms-an-hit { fill: var(--ms-indigo-bg); }
+.ms-an-funnel { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ms-an-funnel li { display: grid; grid-template-columns: 150px minmax(0, 1fr) 90px; gap: 8px; align-items: center; }
+.ms-an-funnel__track { height: 12px; border-radius: 6px; background: var(--ms-line-faint); overflow: hidden; }
+.ms-an-funnel__bar { display: block; height: 100%; border-radius: 6px; background: var(--ms-indigo-text); }
+.ms-an-tablewrap { overflow-x: auto; }
+.ms-an-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; margin-top: 8px; }
+.ms-an-table th, .ms-an-table td { padding: 6px 8px; border-bottom: 1px solid var(--ms-line); text-align: right; }
+.ms-an-table th:first-child, .ms-an-table td:first-child { text-align: left; }
+.ms-an-table th { color: var(--ms-text-3); font-weight: 600; }
+.ms-an-total td { font-weight: 600; }
+.ms-an-heat { background: color-mix(in srgb, var(--ms-indigo-text) calc(var(--a, 0) * 1%), transparent); }
+@media (max-width: 600px) { .ms-an-funnel li { grid-template-columns: 1fr 70px; } .ms-an-funnel__track { grid-column: 1 / -1; grid-row: 2; } }
+

@@ -47,7 +47,7 @@
       '<div class="ms-card"><h2>Ошибки за час: ' + er.count + '</h2>' + (er.last.length ? '<ul class="ms-status-list small">' + er.last.map(function (e) {
           return '<li><span class="muted">' + esc(e.ts.slice(11, 19)) + '</span> ' + esc(e.msg) + (e.path ? ' <span class="muted">' + esc(e.path) + '</span>' : '') + '</li>';
         }).join('') + '</ul>' : '<p class="muted small">Ошибок нет.</p>') + '</div></div>' +
-      '<p class="small muted">PHP ' + esc(data.php.version) + ' · для внешнего мониторинга — <a href="/api/v1/health">/api/v1/health</a> (200 — всё в порядке, 503 — нет).</p>';
+      '<p class="small muted"><a href="/panel/analytics">Аналитика: удержание, воронка, доходы</a> · PHP ' + esc(data.php.version) + ' · для внешнего мониторинга — <a href="/api/v1/health">/api/v1/health</a> (200 — всё в порядке, 503 — нет).</p>';
     document.getElementById('ms-status-time').textContent = 'обновлено ' + new Date(data.time).toLocaleTimeString('ru-RU');
   }
 

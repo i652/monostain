@@ -454,6 +454,9 @@ trait AppRouteRegistration
         $r->map('POST', '#^/api/v1/pay/emulator/([a-f0-9-]{36})$#', function (array $m): void {
             $this->handlePaymentEmulatorApi($m[1]);
         });
+        $r->map('GET', '#^/panel/analytics$#', function (): void {
+            $this->renderAnalytics();
+        });
         $r->map('GET', '#^/panel/status$#', function (): void {
             $this->renderStatus();
         });
