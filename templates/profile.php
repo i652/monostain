@@ -18,6 +18,22 @@ ob_start();
     <div class="ms-card ms-stat"><span class="ms-stat__v"><?= (int) $gs['wins'] ?></span><span class="muted small"><?= __h('побед (') ?><?= (int) $gs['win_rate'] ?>%)</span></div>
     <div class="ms-card ms-stat"><span class="ms-stat__v"><?= number_format((int) $gs['best_cash'], 0, '', ' ') ?></span><span class="muted small"><?= __h('лучший банк победы') ?></span></div>
   </div>
+  <?php $cp = $clubProgress ?? null; if ($cp !== null && !$cp['in_club']): ?>
+  <div class="ms-card ms-club-nudge">
+    <img class="ms-mascot" src="/assets/mascot/<?= $cp['left'] > 0 && !$cp['plus'] ? 'mishka-think' : 'mishka-hello' ?>.svg" alt="" width="72" height="78">
+    <div class="ms-club-nudge__body">
+      <?php if ($cp['left'] > 0 && !$cp['plus']): ?>
+        <b><?= __h('Ещё {n} {w} — и клуб ваш', ['n' => $cp['left'], 'w' => \Stain\I18n::plural($cp['left'], __('партия'), __('партии'), __('партий'))]) ?></b>
+        <div class="ms-club-progress" role="progressbar" aria-valuemin="0" aria-valuemax="<?= $cp['need'] ?>" aria-valuenow="<?= $cp['played'] ?>"><span style="width:<?= $cp['need'] > 0 ? (int) round(min($cp['played'], $cp['need']) * 100 / $cp['need']) : 100 ?>%"></span></div>
+        <span class="muted small"><?= __h('Сыграно {a} из {b}', ['a' => $cp['played'], 'b' => $cp['need']]) ?> · <?= __h('свой клуб открывается после {need} партий', ['need' => $cp['need']]) ?></span>
+      <?php else: ?>
+        <b><?= __h('Можно создать свой клуб') ?></b>
+        <span class="muted small"><?= __h('Соберите компанию до {n} человек и пригласите друзей по ссылке.', ['n' => \Stain\Services\ClubService::MAX_MEMBERS]) ?></span>
+      <?php endif; ?>
+    </div>
+    <a class="ms-btn <?= $cp['left'] > 0 && !$cp['plus'] ? '' : 'ms-btn--amber' ?>" href="/clubs"><?= __h('Клубы') ?></a>
+  </div>
+  <?php endif; ?>
   <p class="muted small"><?= __h('Рейтинг меняется только в') ?> <a href="/rating"><?= __h('рейтинговых партиях') ?></a><?= __h(': соперников подбирает очередь, ботов нет. Обычные столы и игры с друзьями — без очков. Правила общения, жалобы и журнал наказаний — на странице') ?> <a href="/moderation"><?= __h('«Модерация»') ?></a><?= __h('. Онлайн-партий:') ?> <?= (int) $gs['played_online'] ?>.</p>
   <?php if (!empty($invite)): ?>
   <div class="ms-card ms-invite">

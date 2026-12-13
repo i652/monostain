@@ -1342,13 +1342,15 @@ button.ms-player:focus-visible { outline: none; box-shadow: var(--ms-focus); }
 .ms-hudlink { border: 0; background: none; padding: 2px 6px; color: var(--ms-indigo-text); font: var(--ms-fw-semibold) var(--ms-fs-13)/1.3 var(--ms-font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ms-hud .ms-hudlink { font-size: clamp(12px, 2.5cqmin, 16px); margin-top: 1cqmin; }
 .ms-feed { position: fixed; left: 16px; bottom: 16px; z-index: var(--ms-z-toast); display: flex; flex-direction: column; gap: 6px; width: min(220px, calc(100vw - 32px)); pointer-events: none; }
-.ms-feed__item { pointer-events: auto; text-align: left; padding: 9px 12px; border: 1px solid var(--ms-line); border-left: 4px solid var(--ms-line-strong); border-radius: var(--ms-radius-md); background: var(--ms-surface); color: var(--ms-text); box-shadow: var(--ms-shadow-2); font: var(--ms-fw-medium) var(--ms-fs-13)/1.35 var(--ms-font-ui); cursor: pointer; animation: ms-feed-in .25s var(--ms-ease); transition: opacity .3s var(--ms-ease), transform .3s var(--ms-ease); }
+.ms-feed__item { pointer-events: auto; text-align: left; padding: 9px 12px; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); background: var(--ms-surface); color: var(--ms-text); box-shadow: var(--ms-shadow-2); font: var(--ms-fw-medium) var(--ms-fs-13)/1.35 var(--ms-font-ui); cursor: pointer; animation: ms-feed-in .25s var(--ms-ease); transition: opacity .3s var(--ms-ease), transform .3s var(--ms-ease); }
 .ms-feed__item.is-gone { opacity: 0; transform: translateX(-12px); }
-.ms-feed__item--auction { border-left-color: var(--ms-amber); }
-.ms-feed__item--buy { border-left-color: var(--ms-ok); }
-.ms-feed__item--pay, .ms-feed__item--debt { border-left-color: var(--ms-error); }
-.ms-feed__item--trade { border-left-color: var(--ms-indigo); }
-.ms-feed__item--card { border-left-color: var(--ms-teal); }
+/* Тип события — цветная точка перед текстом, без толстой полосы слева */
+.ms-feed__item::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 8px 1px 0; border-radius: 50%; background: var(--feed-dot, var(--ms-line-strong)); vertical-align: middle; }
+.ms-feed__item--auction { --feed-dot: var(--ms-amber); }
+.ms-feed__item--buy { --feed-dot: var(--ms-ok); }
+.ms-feed__item--pay, .ms-feed__item--debt { --feed-dot: var(--ms-error); }
+.ms-feed__item--trade { --feed-dot: var(--ms-indigo); }
+.ms-feed__item--card { --feed-dot: var(--ms-teal); }
 @keyframes ms-feed-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ms-feed__item { animation: none; transition: none; } }
 @media (max-width: 900px) { .ms-feed { bottom: auto; top: 64px; left: 8px; right: 8px; width: auto; } }
@@ -1370,3 +1372,10 @@ button.ms-player:focus-visible { outline: none; box-shadow: var(--ms-focus); }
 .ms-bids { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: var(--ms-fs-13); color: var(--ms-text-2); }
 .ms-bids li:first-child { color: var(--ms-text); font-weight: var(--ms-fw-semibold); }
 @media (min-width: 1680px) { .ms-feed { width: 260px; } }
+/* Подсказка «до своего клуба» в профиле */
+.ms-club-nudge { display: flex; align-items: center; gap: var(--ms-space-5); }
+.ms-club-nudge .ms-mascot { width: 72px; }
+.ms-club-nudge__body { flex: 1; display: flex; flex-direction: column; gap: var(--ms-space-2); min-width: 0; }
+.ms-club-nudge__body b { font: var(--ms-fw-bold) var(--ms-fs-18)/1.25 var(--ms-font-display); }
+@media (max-width: 600px) { .ms-club-nudge { flex-wrap: wrap; } .ms-club-nudge .ms-btn { width: 100%; } }
+.ms-club-line { margin: var(--ms-space-2) 0 0; padding: var(--ms-space-2) var(--ms-space-3); border-radius: var(--ms-radius-md); background: var(--ms-amber-bg); color: var(--ms-amber-text); font-weight: var(--ms-fw-semibold); }

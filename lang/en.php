@@ -2557,4 +2557,7 @@ return [
     'Постройки' => 'Buildings',
     'Постройки и залог' => 'Buildings and mortgages',
     'Таких событий пока не было.' => 'No such events yet.',
+    'свой клуб открывается после {need} партий' => 'your own club unlocks after {need} games',
+    'Можно создать свой клуб' => 'You can create your own club',
+    'Соберите компанию до {n} человек и пригласите друзей по ссылке.' => 'Gather up to {n} people and invite friends with a link.',
 ];
