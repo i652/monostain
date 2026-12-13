@@ -13,27 +13,28 @@ REL="$APP_DIR/releases/$SHA"
 [[ -d "$REL" ]] || { echo "Нет каталога $REL" >&2; exit 1; }
 # shellcheck disable=SC1091
 source "$APP_DIR/shared/deploy.env"
+PHP_BIN=${PHP_BIN:-php}
 
 echo "==> Релиз $SHA"
 if [[ -f "$REL/tests/run.php" ]]; then
   echo "==> Тесты"
-  (cd "$REL" && php tests/run.php) | tail -1
+  (cd "$REL" && "$PHP_BIN" tests/run.php) | tail -1
 fi
 ln -sfn "$APP_DIR/shared/.env" "$REL/.env"
 rm -rf "$REL/storage"
 ln -sfn "$APP_DIR/shared/storage" "$REL/storage"
 
 echo "==> Проверка синтаксиса PHP"
-find "$REL/src" "$REL/bin" "$REL/public" -name '*.php' -print0 | xargs -0 -n1 -P4 php -l >/dev/null
+find "$REL/src" "$REL/bin" "$REL/public" -name '*.php' -print0 | xargs -0 -n1 -P4 "$PHP_BIN" -l >/dev/null
 
 # Ключи Web Push создаются один раз на сервер: новые ключи отписали бы все браузеры.
 if [[ -f "$REL/bin/vapid.php" ]] && ! grep -qE '^VAPID_PUBLIC_KEY=.+' "$APP_DIR/shared/.env"; then
   echo "==> Ключи VAPID для Web Push"
-  php "$REL/bin/vapid.php" >> "$APP_DIR/shared/.env"
+  "$PHP_BIN" "$REL/bin/vapid.php" >> "$APP_DIR/shared/.env"
 fi
 
 echo "==> Миграции"
-php "$REL/bin/migrate.php"
+"$PHP_BIN" "$REL/bin/migrate.php"
 
 PREV=""
 if [[ -L "$APP_DIR/current" ]]; then PREV=$(readlink -f "$APP_DIR/current"); fi

@@ -5,9 +5,11 @@ set -uo pipefail
 APP_DIR=/srv/monostain
 SHARDS=$(grep -E '^TICK_SHARDS=' "$APP_DIR/shared/.env" 2>/dev/null | tail -1 | cut -d= -f2 | tr -dc '0-9')
 SHARDS=${SHARDS:-1}
+PHP_BIN=$(grep -E '^PHP_BIN=' "$APP_DIR/shared/deploy.env" 2>/dev/null | cut -d= -f2)
+PHP_BIN=${PHP_BIN:-php}
 (( SHARDS < 1 )) && SHARDS=1
 (( SHARDS > 16 )) && SHARDS=16
 for (( i = 0; i < SHARDS; i++ )); do
-  php "$APP_DIR/current/bin/tick.php" 55 "$i" >/dev/null &
+  "$PHP_BIN" "$APP_DIR/current/bin/tick.php" 55 "$i" >/dev/null &
 done
 wait
