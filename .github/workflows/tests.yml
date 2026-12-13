@@ -1,0 +1,28 @@
+# Тесты на каждый push и pull request. Выкладку делает сам сервер: таймер monostain-update
+# раз в минуту забирает новые коммиты из main (deploy/update.sh), прогоняет те же тесты и выкладывает.
+name: Тесты
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: 'latest'
+          extensions: pdo_pgsql, mbstring, curl
+          coverage: none
+      - name: Синтаксис PHP
+        run: find src bin public tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Тесты движка
+        run: php tests/run.php
+      - name: Скрипты деплоя
+        run: for f in deploy/*.sh; do bash -n "$f"; done
