@@ -256,6 +256,9 @@ final class Bot
 
     private static function buildTarget(array $s, int $pi, Engine $e): ?int
     {
+        if (($s['rules']['build'] ?? true) === false) {
+            return null;
+        }
         $cash = $s['players'][$pi]['cash'];
         $best = null;
         $bestHouses = PHP_INT_MAX;

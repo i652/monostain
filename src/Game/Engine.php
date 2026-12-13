@@ -94,13 +94,50 @@ final class Engine
         ];
         $e = new self($state, $now);
         $e->s['decks'] = ['chance' => $e->shuffledDeck('chance'), 'chest' => $e->shuffledDeck('chest')];
-        $e->log('start', 'Партия началась. Первым ходит ' . $list[0]['name'] . '.');
+        $e->log('start', 'Партия началась (' . self::MODES[$rules['mode']]['title'] . '). Первым ходит ' . $list[0]['name'] . '.');
+        if ($rules['deal_props'] > 0) {
+            $e->dealProperties((int) $rules['deal_props']);
+        }
         return $e->s;
     }
 
+    /**
+     * Версии правил. preset — значения по умолчанию (создатель стола может поменять капитал, время и длительность),
+     * fixed — механика версии, которую не переопределить.
+     */
+    public const MODES = [
+        'classic' => [
+            'title' => 'Классика',
+            'desc' => 'Дома и отели, аукцион за отказ от покупки, двойная аренда за собранную группу.',
+            'preset' => [],
+            'fixed' => ['build' => true, 'buy_direct' => true, 'deal_props' => 0, 'max_rounds' => 0, 'rent_scale' => 'classic'],
+        ],
+        'blitz' => [
+            'title' => 'Блиц',
+            'desc' => 'Каждому на старте по две случайные улицы, зарплата 300, не дольше 25 кругов, дальше побеждает самый богатый.',
+            'preset' => ['salary' => 300, 'turn_seconds' => 30, 'duration_minutes' => 30],
+            'fixed' => ['build' => true, 'buy_direct' => true, 'deal_props' => 2, 'max_rounds' => 25, 'rent_scale' => 'classic'],
+        ],
+        'landlord' => [
+            'title' => 'Рантье',
+            'desc' => 'Строить нельзя, зато аренда растёт с каждой улицей группы: одна — двойная, две — как с домом, вся группа — как с тремя домами.',
+            'preset' => [],
+            'fixed' => ['build' => false, 'buy_direct' => true, 'deal_props' => 0, 'max_rounds' => 0, 'rent_scale' => 'group'],
+        ],
+        'auction' => [
+            'title' => 'Торги',
+            'desc' => 'Ничего не продаётся по цене с карточки: каждая свободная клетка сразу уходит с аукциона. Капитал на старте 2000.',
+            'preset' => ['start_cash' => 2000],
+            'fixed' => ['build' => true, 'buy_direct' => false, 'deal_props' => 0, 'max_rounds' => 0, 'rent_scale' => 'classic', 'auction' => true],
+        ],
+    ];
+
     public static function normalizeRules(array $r): array
     {
-        return [
+        $mode = isset(self::MODES[$r['mode'] ?? '']) ? (string) $r['mode'] : 'classic';
+        $r += self::MODES[$mode]['preset'];
+        $rules = [
+            'mode' => $mode,
             'start_cash' => max(100, min(100000, (int) ($r['start_cash'] ?? 1500))),
             'salary' => max(0, min(10000, (int) ($r['salary'] ?? 200))),
             'turn_seconds' => max(15, min(600, (int) ($r['turn_seconds'] ?? 60))),
@@ -109,6 +146,13 @@ final class Engine
             'auction' => (bool) ($r['auction'] ?? true),
             'double_rent' => (bool) ($r['double_rent'] ?? true),
         ];
+        return self::MODES[$mode]['fixed'] + $rules;
+    }
+
+    /** Значение правила с запасным для партий, начатых до появления версий. */
+    private function rule(string $key): mixed
+    {
+        return $this->s['rules'][$key] ?? self::MODES['classic']['fixed'][$key] ?? null;
     }
 
     public function state(): array
@@ -509,6 +553,10 @@ final class Engine
                     $this->s['phase'] = 'buy';
                     $this->s['pending']['pos'] = $pos;
                     $this->s['deadline'] = $this->now + $this->s['rules']['turn_seconds'];
+                    if (!$this->rule('buy_direct')) {
+                        $this->log('auction', "«{$cell['name']}» выставляется на торги.");
+                        $this->declineBuy($pi, true);
+                    }
                     return;
                 }
                 if ($prop['owner'] !== $pi && !$prop['mortgaged'] && !$this->s['players'][$prop['owner']]['out']) {
@@ -573,6 +621,11 @@ final class Engine
             return;
         }
         $this->advanceTurn();
+        $maxRounds = (int) $this->rule('max_rounds');
+        if ($maxRounds > 0 && $this->s['round'] > $maxRounds && $this->s['phase'] !== 'finished') {
+            $this->log('finish', "Сыграно {$maxRounds} кругов.");
+            $this->finishByCapital();
+        }
     }
 
     private function advanceTurn(): void
@@ -616,10 +669,13 @@ final class Engine
         $this->toPhase('act');
     }
 
-    private function declineBuy(int $pi): void
+    private function declineBuy(int $pi, bool $forced = false): void
     {
         $pos = (int) $this->s['pending']['pos'];
         $cell = $this->s['board']['cells'][$pos];
+        if (!$forced && !$this->rule('buy_direct')) {
+            throw new GameError('В этой версии всё продаётся с аукциона');
+        }
         if (!$this->s['rules']['auction']) {
             $this->log('buy', $this->s['players'][$pi]['name'] . " отказывается от «{$cell['name']}».");
             $this->toPhase('act');
@@ -857,6 +913,34 @@ final class Engine
         }
     }
 
+    /** Блиц: раздаёт каждому по $k случайных улиц, не собирая никому целую группу. */
+    private function dealProperties(int $k): void
+    {
+        $free = [];
+        foreach ($this->s['board']['cells'] as $pos => $c) {
+            if ($c['type'] === 'property') {
+                $free[] = $pos;
+            }
+        }
+        foreach (array_keys($this->s['players']) as $pi) {
+            $got = [];
+            for ($n = 0; $n < $k && $free !== []; $n++) {
+                for ($try = 0; $try < 20; $try++) {
+                    $idx = $this->rand(0, count($free) - 1);
+                    $pos = $free[$idx];
+                    $this->s['props'][$pos] = ['owner' => $pi, 'houses' => 0, 'mortgaged' => false];
+                    if (!$this->ownsGroup($pi, (int) $this->s['board']['cells'][$pos]['group']) || $try === 19) {
+                        break;
+                    }
+                    unset($this->s['props'][$pos]);
+                }
+                array_splice($free, $idx, 1);
+                $got[] = $this->s['board']['cells'][$pos]['name'];
+            }
+            $this->log('deal', $this->s['players'][$pi]['name'] . ' получает: ' . implode(', ', $got) . '.');
+        }
+    }
+
     private function finishByCapital(): void
     {
         $best = null;
@@ -871,7 +955,7 @@ final class Engine
                 $best = $i;
             }
         }
-        $this->log('finish', 'Время партии вышло. Побеждает самый богатый.');
+        $this->log('finish', 'Партия окончена по времени. Побеждает самый богатый.');
         $this->finish($best);
     }
 
@@ -919,6 +1003,12 @@ final class Engine
             return $cell['rent'][$h];
         }
         $base = $cell['rent'][0];
+        if ($this->rule('rent_scale') === 'group') {
+            $group = $this->groupCells((int) $cell['group']);
+            $mine = count(array_filter($group, fn(int $g): bool => ($this->s['props'][$g]['owner'] ?? null) === $owner));
+            // Без построек аренда берётся из той же карточки: вся группа — как с тремя домами, две улицы — как с одним, одна — двойная.
+            return $mine >= count($group) ? (int) $cell['rent'][3] : ($mine >= 2 ? (int) $cell['rent'][1] : $base * 2);
+        }
         if ($this->s['rules']['double_rent'] && $this->ownsGroup($owner, (int) $cell['group'])) {
             $base *= 2;
         }
@@ -975,6 +1065,9 @@ final class Engine
 
     private function build(int $pi, int $pos, bool $isTurn): void
     {
+        if (!$this->rule('build')) {
+            throw new GameError('В этой версии строить нельзя');
+        }
         if (!$isTurn || !in_array($this->s['phase'], ['roll', 'act'], true)) {
             throw new GameError('Строить можно только в свой ход');
         }

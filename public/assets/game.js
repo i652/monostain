@@ -200,7 +200,8 @@
   }
 
   function renderTop(s) {
-    els.title.textContent = 'Раунд ' + s.round;
+    var MODE = { classic: 'Классика', blitz: 'Блиц', landlord: 'Рантье', auction: 'Торги' };
+    els.title.textContent = (MODE[s.rules.mode] || 'Классика') + ' · раунд ' + s.round + (s.rules.max_rounds ? ' из ' + s.rules.max_rounds : '');
     var d = s.dice || [0, 0];
     var rollKey = s.roll_no + ':' + d.join(',');
     var animate = S.lastRoll !== null && S.lastRoll !== rollKey;
@@ -258,7 +259,13 @@
     var pr = s.props[pos];
     var color = c.type === 'property' ? B.GROUP_COLORS[(c.group || 0) % B.GROUP_COLORS.length] : '#159A9C';
     var rows = '';
-    if (c.type === 'property') {
+    if (c.type === 'property' && s.rules.rent_scale === 'group') {
+      var gsize = Object.keys(s.board.cells).filter(function (k) { var x = s.board.cells[k]; return x.type === 'property' && x.group === c.group; }).length;
+      rows = '<tr><td>Одна улица группы</td><td>' + money(c.rent[0] * 2) + '</td></tr>' +
+        (gsize > 2 ? '<tr><td>Две улицы группы</td><td>' + money(c.rent[1]) + '</td></tr>' : '') +
+        '<tr><td>Вся группа</td><td>' + money(c.rent[3]) + '</td></tr>' +
+        '<tr><td colspan="2" class="muted small">«Рантье»: строить нельзя</td></tr>';
+    } else if (c.type === 'property') {
       var labels = ['Без домов', '1 дом', '2 дома', '3 дома', '4 дома', 'Отель'];
       rows = c.rent.map(function (r, i) {
         return '<tr' + (pr && pr.houses === i ? ' class="is-now"' : '') + '><td>' + labels[i] + '</td><td>' + money(r) + '</td></tr>';
@@ -378,6 +385,7 @@
   }
 
   function buildable(s, me) {
+    if (s.rules.build === false) return [];
     return propsOf(s, me).filter(function (pos) {
       var c = cellOf(pos);
       var pr = s.props[pos];
@@ -438,7 +446,7 @@
     if (!pr || pr.owner !== me || s.players[me].out || s.phase === 'finished') return '';
     var c = cellOf(pos);
     var b = [];
-    if (c.type === 'property' && !pr.mortgaged && pr.houses < 5 && ownsGroup(s, me, c.group) && s.turn === me && (s.phase === 'roll' || s.phase === 'act')) {
+    if (s.rules.build !== false && c.type === 'property' && !pr.mortgaged && pr.houses < 5 && ownsGroup(s, me, c.group) && s.turn === me && (s.phase === 'roll' || s.phase === 'act')) {
       b.push(btn((pr.houses === 4 ? 'Отель' : 'Дом') + ' −' + money(c.house), 'build', { pos: pos }, 'ms-btn--sm'));
     }
     if (pr.houses > 0) b.push(btn('Продать дом +' + money(Math.floor(c.house / 2)), 'sell_house', { pos: pos }, 'ms-btn--sm'));

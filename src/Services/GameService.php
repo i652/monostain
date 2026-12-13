@@ -17,7 +17,7 @@ use Stain\Util\ChatFilter;
  */
 final class GameService
 {
-    public const CLASSIC_TEMPLATE_NAME = 'Классическая Монополия';
+    public const CLASSIC_TEMPLATE_NAME = 'Классическое кольцо';
     public const CROSSROADS_TEMPLATE_NAME = 'Город с развилками';
 
     public function __construct(
@@ -51,12 +51,8 @@ final class GameService
         }
         $settings = [
             'bots' => $bots,
-            'rules' => Engine::normalizeRules([
-                'turn_seconds' => $data['turn_seconds'] ?? 60,
-                'duration_minutes' => $data['duration_minutes'] ?? 0,
-                'start_cash' => $data['start_cash'] ?? 1500,
-                'auction' => $data['auction'] ?? true,
-            ]),
+            // Чего нет в запросе — берётся из версии правил (mode), затем из умолчаний движка.
+            'rules' => Engine::normalizeRules(array_intersect_key($data, array_flip(['mode', 'turn_seconds', 'duration_minutes', 'start_cash', 'auction']))),
         ];
         $gameId = $this->newUuidV4();
         $isPublic = $this->truthy($data['is_public'] ?? true);
@@ -105,6 +101,7 @@ final class GameService
                 'bots' => (int) ($settings['bots'] ?? 0),
                 'turn_seconds' => (int) ($settings['rules']['turn_seconds'] ?? 60),
                 'duration_minutes' => (int) ($settings['rules']['duration_minutes'] ?? 0),
+                'mode' => Engine::MODES[$settings['rules']['mode'] ?? 'classic']['title'] ?? 'Классика',
                 'mine' => $this->truthy($g['mine'] ?? false),
             ];
         }, $this->games->listOpenGames(30, $viewerId));
@@ -809,7 +806,7 @@ final class GameService
     }
 
     /**
-     * Создаёт встроенные поля «Классическая Монополия» и «Город с развилками», если их нет
+     * Создаёт встроенные поля «Классическое кольцо» и «Город с развилками», если их нет
      * (или если классическое поле осталось в старом формате без связей).
      * @return array{id:int,created:bool}
      */

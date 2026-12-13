@@ -430,3 +430,8 @@ CREATE UNLOGGED TABLE IF NOT EXISTS rate_limits (
   window_start TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   hits INT NOT NULL DEFAULT 0
 );
+
+-- Встроенное поле без чужого товарного знака в названии.
+UPDATE game_board_templates SET name = 'Классическое кольцо'
+WHERE name = 'Классическая Монополия'
+  AND NOT EXISTS (SELECT 1 FROM game_board_templates WHERE name = 'Классическое кольцо');

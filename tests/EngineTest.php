@@ -29,6 +29,7 @@ final class EngineTest
         self::testBotProposesGroupTrade();
         self::testEloRating();
         self::testAfkAutopilotIsConservative();
+        self::testRuleModes();
         self::testQuestSelection();
         self::testBotSimulation();
     }
@@ -56,6 +57,81 @@ final class EngineTest
         self::assertTrue(($s['players'][0]['stats']['buys'] ?? 0) === 0 && ($s['players'][0]['stats']['builds'] ?? 0) === 0, 'автоход не тратит деньги игрока');
         $rolls = count(array_filter($s['log'], static fn($l) => $l['k'] === 'dice' && str_starts_with($l['m'], $s['players'][0]['name'])));
         self::assertTrue($rolls >= 2, 'до выбывания успел пропустить несколько ходов, а не один');
+    }
+
+    private static function testRuleModes(): void
+    {
+        $mk = static fn(string $mode, array $extra = []) => new Engine(
+            Engine::create(Board::classic(), [['id' => 101, 'name' => 'И1'], ['id' => 102, 'name' => 'И2']], ['mode' => $mode] + $extra, 'mode-seed', self::T0),
+            self::T0 + 1
+        );
+        // Неизвестная версия — классика; старые партии без mode читаются как классика.
+        self::assertTrue(Engine::normalizeRules(['mode' => 'xxx'])['mode'] === 'classic', 'неизвестная версия → классика');
+        self::assertTrue(Engine::normalizeRules(['mode' => 'auction'])['start_cash'] === 2000, 'пресет «Торгов»: 2000');
+        self::assertTrue(Engine::normalizeRules(['mode' => 'auction', 'start_cash' => 1000])['start_cash'] === 1000, 'создатель меняет капитал');
+        self::assertTrue(Engine::normalizeRules(['mode' => 'auction', 'auction' => false])['auction'] === true, 'аукцион в «Торгах» не выключить');
+
+        // Блиц: по две улицы каждому, без полной группы, конец после 25 кругов.
+        $e = $mk('blitz');
+        $s = $e->state();
+        $owned = [0 => 0, 1 => 0];
+        foreach ($s['props'] as $pr) {
+            $owned[$pr['owner']]++;
+        }
+        self::assertTrue($owned === [0 => 2, 1 => 2], 'Блиц: по две улицы на старте');
+        foreach ([0, 1] as $pi) {
+            foreach (array_unique(array_map(fn($pos) => $s['board']['cells'][$pos]['group'], array_keys(array_filter($s['props'], fn($p) => $p['owner'] === $pi)))) as $g) {
+                self::assertTrue(!$e->ownsGroup($pi, (int) $g), 'Блиц: целую группу не раздаём');
+            }
+        }
+        $s['round'] = 25;
+        $s['turn'] = 1;
+        $s['phase'] = 'act';
+        $s['pending'] = ['type' => 'turn', 'double' => false];
+        $e = new Engine($s, self::T0 + 5);
+        $e->apply(102, ['action' => 'end_turn']);
+        self::assertTrue($e->state()['phase'] === 'finished', 'Блиц: после 25 кругов победа по капиталу');
+
+        // Рантье: строить нельзя, аренда ×2 / ×8.
+        $e = $mk('landlord');
+        $e->forceDice(1, 2);
+        $e->apply(101, ['action' => 'roll']);
+        $e->apply(101, ['action' => 'buy']); // Кленовая (3), группа 0 = {1, 3}
+        self::assertTrue($e->rent(3) === 4 * 2, 'Рантье: одна улица — ×2');
+        $s = $e->state();
+        $s['props'][1] = ['owner' => 0, 'houses' => 0, 'mortgaged' => false];
+        $e = new Engine($s, self::T0 + 2);
+        self::assertTrue($e->rent(3) === 180, 'Рантье: вся группа — как с тремя домами');
+        self::expectError(fn() => $e->apply(101, ['action' => 'build', 'pos' => 3]), 'Рантье: строить нельзя');
+
+        // Торги: свободная клетка сразу уходит с аукциона, купить по цене нельзя.
+        $e = $mk('auction');
+        $e->forceDice(1, 2);
+        $e->apply(101, ['action' => 'roll']);
+        $s = $e->state();
+        self::assertTrue($s['phase'] === 'auction' && (int) $s['pending']['pos'] === 3, 'Торги: сразу аукцион');
+        self::expectError(fn() => $e->apply(101, ['action' => 'buy']), 'Торги: прямая покупка запрещена');
+
+        // Каждая версия доигрывается ботами.
+        foreach (array_keys(Engine::MODES) as $mode) {
+            $done = 0;
+            for ($g = 0; $g < 6; $g++) {
+                $players = [];
+                for ($i = 1; $i <= 2 + $g % 3; $i++) {
+                    $players[] = ['id' => $i, 'name' => "Бот{$i}", 'bot' => true];
+                }
+                $now = self::T0;
+                $state = Engine::create($g % 2 ? Board::crossroads() : Board::classic(), $players, ['mode' => $mode, 'turn_seconds' => 30, 'duration_minutes' => 0], "m-{$mode}-{$g}", $now);
+                for ($step = 0; $step < 8000 && $state['phase'] !== 'finished'; $step++) {
+                    $now += 2;
+                    $x = new Engine($state, $now);
+                    $x->tick();
+                    $state = $x->state();
+                }
+                $done += $state['phase'] === 'finished' ? 1 : 0;
+            }
+            self::assertTrue($done >= 5, "версия {$mode}: боты доигрывают ({$done} из 6)");
+        }
     }
 
     private static function testQuestSelection(): void

@@ -94,6 +94,25 @@
   botSel.addEventListener('change', updateHint);
   fillBots();
 
+  // --- версия правил: подставляем её значения по умолчанию, создатель может поменять
+  var BASE = { start_cash: '1500', turn_seconds: '60', duration_minutes: '0' };
+  function applyMode(input) {
+    var preset = JSON.parse(input.getAttribute('data-preset') || '{}');
+    var fixed = JSON.parse(input.getAttribute('data-fixed') || '{}');
+    Object.keys(BASE).forEach(function (k) {
+      var sel = form.elements[k];
+      if (sel) sel.value = String(preset[k] != null ? preset[k] : BASE[k]);
+    });
+    var auc = form.elements.auction;
+    if (auc) {
+      auc.disabled = fixed.auction === true;
+      if (fixed.auction === true) auc.checked = true;
+    }
+  }
+  form.querySelectorAll('input[name="mode"]').forEach(function (r) {
+    r.addEventListener('change', function () { if (r.checked) applyMode(r); });
+  });
+
   // --- создание
   var errBox = document.getElementById('ms-create-error');
   form.addEventListener('submit', function (ev) {
@@ -106,8 +125,9 @@
       bots: Number(fd.get('bots')),
       turn_seconds: Number(fd.get('turn_seconds')),
       duration_minutes: Number(fd.get('duration_minutes')),
+      mode: String(fd.get('mode') || 'classic'),
       start_cash: Number(fd.get('start_cash')),
-      auction: fd.get('auction') === 'on',
+      auction: form.elements.auction.checked,
       is_public: fd.get('is_public') === 'on'
     };
     var btn = document.getElementById('ms-create-btn');
@@ -151,7 +171,7 @@
         seats += '<span class="ms-seat' + (i < g.players ? ' is-taken' : (i >= g.max - g.bots ? ' is-bot' : '')) + '"></span>';
       }
       var full = g.players >= g.max;
-      return '<div class="ms-table-row"><div><b>' + esc(g.board) + '</b><div class="small muted">создатель ' + esc(g.creator) + ' · ход ' + g.turn_seconds + ' с' +
+      return '<div class="ms-table-row"><div><b>' + esc(g.board) + '</b><div class="small muted">' + esc(g.mode || 'Классика') + ' · создатель ' + esc(g.creator) + ' · ход ' + g.turn_seconds + ' с' +
         (g.duration_minutes ? ' · ' + g.duration_minutes + ' мин' : '') + '</div></div>' +
         '<span class="ms-seats" title="' + g.players + ' из ' + g.max + '">' + seats + '</span>' +
         (g.mine ? '<a class="ms-btn ms-btn--sm" href="/game/' + esc(g.id) + '">Мой стол</a></div>'

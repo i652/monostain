@@ -33,6 +33,18 @@ ob_start();
     <div class="ms-card">
       <form class="ms-form" id="ms-create" autocomplete="off">
         <h2>Своя партия</h2>
+        <fieldset class="ms-modes" id="ms-modes">
+          <legend class="ms-modes__legend">Версия правил</legend>
+          <?php foreach (\Stain\Game\Engine::MODES as $code => $m): ?>
+            <label class="ms-mode">
+              <input type="radio" name="mode" value="<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>"<?= $code === 'classic' ? ' checked' : '' ?>
+                data-preset="<?= htmlspecialchars(json_encode($m['preset']), ENT_QUOTES, 'UTF-8') ?>"
+                data-fixed="<?= htmlspecialchars(json_encode($m['fixed']), ENT_QUOTES, 'UTF-8') ?>">
+              <span class="ms-mode__title"><?= htmlspecialchars($m['title'], ENT_QUOTES, 'UTF-8') ?></span>
+              <span class="ms-mode__desc small muted"><?= htmlspecialchars($m['desc'], ENT_QUOTES, 'UTF-8') ?></span>
+            </label>
+          <?php endforeach; ?>
+        </fieldset>
         <div>
           <h3 style="margin-bottom:6px">Поле</h3>
           <div class="ms-boards" id="ms-boards"></div>
