@@ -207,7 +207,7 @@ final class Board
     }
 
     /** Версия встроенных полей: при смене миграция перезаписывает их в базе. */
-    public const BUILTIN_VERSION = 2;
+    public const BUILTIN_VERSION = 3;
 
     /**
      * Классическое кольцо из 40 клеток: своя раскладка, группы и цены
@@ -308,8 +308,142 @@ final class Board
     }
 
     /**
-     * Тематическое поле (BoardThemes): раскладка и цены «Города с развилками», свои названия,
-     * колоды «Сюрприз»/«Фонд» с темой. Код темы сохраняется в board.theme.
+     * Раскладки тематических полей: те же 57 клеток, что у «Города с развилками» (кольцо 0–39 и клетки 40–56),
+     * но своя форма кольца и свои дорожки внутри — с поворотами «Г» и развилками «Т» вместо перекрёстка «+».
+     *
+     * ring — старт и ходы по кольцу (L/R/U/D и число клеток, ровно 40 ходов, последний возвращает на старт);
+     * chains — дорожки [откуда, ходы, клетки, куда|null]: первая клетка встаёт рядом с «откуда», выходы
+     * добавляются по порядку (первый выход развилки — путь по умолчанию); transform — отражение готового поля:
+     * x / y (зеркало) или xy (поменять оси местами).
+     */
+    public const LAYOUTS = [
+        // «Г»: кольцо уголком, внутри дорожка уголком; развилка «Т» на нижней дорожке и слияние «Т» слева.
+        'corner' => [
+            'start' => [9, 10],
+            'ring' => 'L9 U10 R5 D5 R5 D5 L1',
+            'chains' => [
+                [6, 'U3', [40, 42, 44], null],
+                [44, 'R6', [41, 53, 54, 55, 43, 48], 36],
+                [44, 'L1 U3', [45, 46, 47, 56], null],
+                [56, 'U3', [49, 52, 51], 21],
+                [15, 'R1', [50], 56],
+            ],
+        ],
+        // «Т»: перекладина сверху и ножка; дорожка-«Т» внутри, ещё одна развилка «Т» у левого края.
+        'tee' => [
+            'start' => [10, 4],
+            'ring' => 'L3 D6 L4 U6 L3 U4 R10 D4',
+            'chains' => [
+                [11, 'U8', [40, 41, 42, 43, 53, 54, 55, 44], null],
+                [44, 'R4', [45, 46, 47, 48], 38],
+                [44, 'L3', [49, 50, 51], null],
+                [51, 'L1', [52], 24],
+                [51, 'U1', [56], 28],
+            ],
+        ],
+        // Зигзаг: два прямоугольника со сдвигом, дорожка-змейка с двумя развилками «Т».
+        'zigzag' => [
+            'start' => [3, 4],
+            'ring' => 'L3 U4 R7 D4 R3 D6 L7 U6',
+            'chains' => [
+                [5, 'R5', [40, 41, 42, 43, 44], null],
+                [44, 'D6', [49, 50, 51, 53, 55, 56], null],
+                [44, 'U1', [52], 12],
+                [56, 'R4', [45, 46, 47, 48], 25],
+                [56, 'D1', [54], 32],
+            ],
+        ],
+        // «Н»: широкое поле, две аллеи снизу вверх и перемычка между ними — все развилки «Т».
+        'bridge' => [
+            'start' => [12, 8],
+            'ring' => 'L12 U8 R12 D8',
+            'chains' => [
+                [4, 'U4', [40, 41, 42, 44], null],
+                [44, 'U3', [45, 46, 47], 28],
+                [44, 'L3', [43, 48, 52], 56],
+                [8, 'U4', [49, 50, 51, 56], null],
+                [56, 'U3', [53, 54, 55], 24],
+            ],
+        ],
+    ];
+
+    /** Раскладка поля: база (клетки «Города с развилками») с координатами и связями из LAYOUTS. */
+    public static function layout(string $name, string $transform = ''): array
+    {
+        $b = self::crossroads();
+        $l = self::LAYOUTS[$name] ?? null;
+        if ($l === null) {
+            if ($name !== 'cross') {
+                throw new \InvalidArgumentException('Нет такой раскладки поля');
+            }
+        } else {
+            $xy = [0 => $l['start']];
+            $ring = self::walk($l['start'], $l['ring']);
+            if (count($ring) !== 40 || end($ring) !== $l['start']) {
+                throw new \LogicException("Раскладка {$name}: кольцо должно быть из 40 клеток и замыкаться");
+            }
+            $links = [];
+            for ($i = 0; $i < 40; $i++) {
+                if ($i > 0) {
+                    $xy[$i] = $ring[$i - 1];
+                }
+                $links[$i] = [($i + 1) % 40];
+            }
+            foreach ($l['chains'] as [$from, $moves, $cells, $to]) {
+                $pts = self::walk($xy[$from], $moves);
+                if (count($pts) !== count($cells)) {
+                    throw new \LogicException("Раскладка {$name}: ходов дорожки от {$from} не столько, сколько клеток");
+                }
+                $prev = $from;
+                foreach ($cells as $k => $pos) {
+                    $xy[$pos] = $pts[$k];
+                    $links[$prev][] = $pos;
+                    $prev = $pos;
+                }
+                if ($to !== null) {
+                    $links[$prev][] = $to;
+                }
+            }
+            if (count($xy) !== count($b['cells'])) {
+                throw new \LogicException("Раскладка {$name}: расставлены не все клетки");
+            }
+            foreach ($xy as $pos => [$x, $y]) {
+                $b['cells'][$pos]['x'] = $x;
+                $b['cells'][$pos]['y'] = $y;
+            }
+            ksort($links);
+            $b['links'] = $links;
+        }
+        if ($transform !== '') {
+            $maxX = max(array_column($b['cells'], 'x'));
+            $maxY = max(array_column($b['cells'], 'y'));
+            foreach ($b['cells'] as $pos => $c) {
+                [$x, $y] = [$c['x'], $c['y']];
+                $b['cells'][$pos]['x'] = match ($transform) { 'x' => $maxX - $x, 'xy' => $y, default => $x };
+                $b['cells'][$pos]['y'] = match ($transform) { 'y' => $maxY - $y, 'xy' => $x, default => $y };
+            }
+        }
+        return $b;
+    }
+
+    /** Клетки по ходам «L3 U2 …» от точки (сама точка не входит). */
+    private static function walk(array $xy, string $moves): array
+    {
+        $dirs = ['L' => [-1, 0], 'R' => [1, 0], 'U' => [0, -1], 'D' => [0, 1]];
+        $out = [];
+        foreach (preg_split('/\s+/', trim($moves)) as $m) {
+            [$dx, $dy] = $dirs[$m[0]];
+            for ($i = 0, $n = (int) substr($m, 1); $i < $n; $i++) {
+                $xy = [$xy[0] + $dx, $xy[1] + $dy];
+                $out[] = $xy;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Тематическое поле (BoardThemes): клетки, цены и группы «Города с развилками» в форме из темы
+     * (layout + transform, см. LAYOUTS), свои названия, колоды «Сюрприз»/«Фонд» с темой. Код темы — в board.theme.
      */
     public static function themed(string $code): array
     {
@@ -317,7 +451,7 @@ final class Board
         if ($theme === null) {
             throw new \InvalidArgumentException('Нет такой темы поля');
         }
-        $b = self::crossroads();
+        $b = self::layout($theme['layout'] ?? 'cross', $theme['transform'] ?? '');
         foreach ($b['cells'] as $pos => $c) {
             if (isset($theme['names'][$pos])) {
                 $b['cells'][$pos]['name'] = $theme['names'][$pos];

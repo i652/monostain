@@ -5,9 +5,9 @@ namespace Stain\Game;
 
 /**
  * Тематические встроенные поля: свои названия клеток, колоды карточек и иллюстрация.
- * Раскладка и цены — как у «Города с развилками» (кольцо 40 клеток и две аллеи через центр),
- * поэтому баланс уже проверен тестами. Тема хранится в снимке как board.theme (код), колоды
- * берутся отсюда по коду — движок остаётся чистым.
+ * Клетки, цены и группы — как у «Города с развилками» (кольцо 40 клеток и 17 клеток внутри), а форма своя:
+ * layout и transform из Board::LAYOUTS (уголок «Г», буква «Т», зигзаг, «Н» и их зеркала).
+ * Тема хранится в снимке как board.theme (код), колоды берутся отсюда по коду — движок остаётся чистым.
  *
  * Позиции (см. Board::crossroads): 0 старт; 3, 13, 28, 46, 54 — chest; 9, 23, 38, 41, 50 — chance;
  * 5, 15, 25, 35, 48 — вокзалы; 17, 32, 52 — компании; 6, 37, 43 — сборы; 10 тюрьма; 30 «в тюрьму»;
@@ -17,6 +17,7 @@ final class BoardThemes
 {
     public const THEMES = [
         'world' => [
+            'layout' => 'corner',
             'title' => 'Города мира',
             'chance' => 'Путешествие',
             'chest' => 'Чемодан',
@@ -71,6 +72,7 @@ final class BoardThemes
             ],
         ],
         'resort' => [
+            'layout' => 'zigzag',
             'title' => 'Курорт',
             'chance' => 'Экскурсия',
             'chest' => 'Сувенир',
@@ -126,6 +128,7 @@ final class BoardThemes
             ],
         ],
         'space' => [
+            'layout' => 'tee',
             'title' => 'Космос',
             'chance' => 'Комета',
             'chest' => 'Бортжурнал',
@@ -180,6 +183,8 @@ final class BoardThemes
             ],
         ],
         'kingdom' => [
+            'layout' => 'tee',
+            'transform' => 'y',
             'title' => 'Королевство',
             'chance' => 'Глашатай',
             'chest' => 'Казна',
@@ -234,6 +239,8 @@ final class BoardThemes
             ],
         ],
         'russia' => [
+            'layout' => 'corner',
+            'transform' => 'x',
             'title' => 'Города России',
             'chance' => 'Поезд',
             'chest' => 'Посылка',
@@ -288,6 +295,8 @@ final class BoardThemes
             ],
         ],
         'ocean' => [
+            'layout' => 'zigzag',
+            'transform' => 'x',
             'title' => 'Подводный мир',
             'chance' => 'Волна',
             'chest' => 'Клад',
@@ -342,6 +351,8 @@ final class BoardThemes
             ],
         ],
         'fairytale' => [
+            'layout' => 'bridge',
+            'transform' => 'xy',
             'title' => 'Сказка',
             'chance' => 'Клубок',
             'chest' => 'Сундучок',
@@ -396,6 +407,7 @@ final class BoardThemes
             ],
         ],
         'neon' => [
+            'layout' => 'bridge',
             'title' => 'Неоновый город',
             'chance' => 'Сигнал',
             'chest' => 'Облако',
