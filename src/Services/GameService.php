@@ -286,6 +286,31 @@ final class GameService
         return $gameId;
     }
 
+    /** Стол турнира: только записавшиеся игроки, без рейтинга, с ограничением по времени. */
+    public function createTournamentGame(array $userIds, string $mode, int $tournamentId, int $round, string $label): string
+    {
+        $tpl = $this->games->findBoardTemplateByName(self::CROSSROADS_TEMPLATE_NAME)
+            ?? $this->games->findBoardTemplateByName(self::CLASSIC_TEMPLATE_NAME);
+        if ($tpl === null) {
+            throw new \RuntimeException('Нет поля для турнира');
+        }
+        $settings = [
+            'bots' => 0,
+            'tournament' => ['id' => $tournamentId, 'round' => $round, 'title' => $label],
+            'rules' => Engine::normalizeRules(['mode' => $mode, 'turn_seconds' => 45, 'duration_minutes' => $mode === 'blitz' ? 25 : 40]),
+        ];
+        $userIds = array_values($userIds);
+        $gameId = $this->newUuidV4();
+        $this->games->createGameWithSettings($gameId, $userIds[0], count($userIds), (int) $tpl['id'], $settings, true);
+        foreach ($userIds as $i => $uid) {
+            $this->games->createPlayer($gameId, $uid, $i + 1, $this->nick(['sub' => $uid]));
+        }
+        $this->games->insertEvent($gameId, 'game_created', $userIds[0], null, null, $settings);
+        $game = $this->games->lockGame($gameId);
+        $this->startLocked($gameId, (array) $game, $userIds[0]);
+        return $gameId;
+    }
+
     // ------------------------------------------------------------------ партия
 
     /** Данные для страницы комнаты. Участник или зритель публичной игры. */
@@ -648,6 +673,10 @@ final class GameService
             if ($humans === 1) {
                 $out['advice'] = Bot::advice($state, $me);
             }
+        }
+        $tour = $this->settings($game)['tournament'] ?? null;
+        if (is_array($tour)) {
+            $out['tournament'] = ['id' => (int) $tour['id'], 'round' => (int) $tour['round'], 'title' => (string) $tour['title']];
         }
         if (!empty($this->settings($game)['ranked'])) {
             $out['ranked'] = true;

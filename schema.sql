@@ -561,3 +561,35 @@ CREATE TABLE IF NOT EXISTS push_sent (
   sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (user_id, kind, ref)
 );
+
+-- Турниры выходного дня: столы по 3–4 игрока, двое лучших проходят дальше, финал — один стол.
+CREATE TABLE IF NOT EXISTS tournaments (
+  id BIGSERIAL PRIMARY KEY,
+  title VARCHAR(80) NOT NULL,
+  mode VARCHAR(20) NOT NULL DEFAULT 'classic',
+  starts_at TIMESTAMPTZ NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'registration',
+  round INT NOT NULL DEFAULT 0,
+  max_players INT NOT NULL DEFAULT 32,
+  weekly_key VARCHAR(40) UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  finished_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_tournaments_status ON tournaments (status, starts_at);
+
+CREATE TABLE IF NOT EXISTS tournament_players (
+  tournament_id BIGINT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  rating INT NOT NULL DEFAULT 1000,
+  registered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  out_round INT,
+  place INT,
+  PRIMARY KEY (tournament_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS tournament_games (
+  game_id UUID PRIMARY KEY,
+  tournament_id BIGINT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+  round INT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_tournament_games_t ON tournament_games (tournament_id, round);

@@ -27,6 +27,15 @@ $service = new \Stain\Services\GameService(
 // Web Push: «ваш ход» тем, кто ушёл с сайта, и приглашения друзей (если заданы ключи VAPID).
 $push = new \Stain\Services\PushService(new \Stain\Repositories\PushRepository($pdo));
 $service->setPush($push);
+// Турниры: расписание на две недели вперёд, старт и переход к следующему кругу.
+$shop = new \Stain\Services\ShopService(new \Stain\Repositories\ShopRepository($pdo));
+$tournaments = new \Stain\Services\TournamentService(new \Stain\Repositories\TournamentRepository($pdo), $service, $shop);
+$tournaments->setPush($push);
+try {
+    $tournaments->ensureWeekly();
+} catch (\Throwable $e) {
+    \Stain\Log::exception($e, 'турниры: расписание');
+}
 $stillMyTurn = static fn(int $userId, string $gameId): bool => $service->isUsersTurn($userId, $gameId);
 
 $seconds = max(1, min(300, (int) ($argv[1] ?? 55)));
@@ -35,6 +44,11 @@ $total = 0;
 while (microtime(true) < $deadline) {
     $started = microtime(true);
     $total += $service->tickDueGames(100);
+    try {
+        $tournaments->process();
+    } catch (\Throwable $e) {
+        \Stain\Log::exception($e, 'турниры');
+    }
     try {
         $push->deliverDue($stillMyTurn);
     } catch (\Throwable $e) {

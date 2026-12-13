@@ -606,6 +606,8 @@ final class EngineTest
                         $tr = $state['top_rent'];
                         self::assertTrue($tr['amount'] <= $state['income'][$tr['to']][$tr['pos']], 'самая дорогая аренда учтена в доходах владельца');
                     }
+                    $pl = Engine::placings($state);
+                    self::assertTrue(count($pl) === $n && ($state['winner'] === null || $pl[0] === $state['winner']), 'победитель на первом месте');
                     $view = Engine::view($state, 1);
                     self::assertTrue(isset($view['history']), 'итоги видны после финиша');
                 }

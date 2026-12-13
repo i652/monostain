@@ -181,6 +181,19 @@ final class ShopService
         $this->shop->addSeasonXp($userId, Catalog::SEASON['code'], $xp);
     }
 
+    /** Приз турнира: опыт сезона (подписчикам вдвое) и, победителю, предмет. */
+    public function awardTournament(int $userId, int $xp, ?string $itemCode): void
+    {
+        $row = $this->shop->userShopRow($userId);
+        if ($this->truthy($row['has_plus'] ?? false)) {
+            $xp *= 2;
+        }
+        $this->shop->addSeasonXp($userId, Catalog::SEASON['code'], $xp);
+        if ($itemCode !== null) {
+            $this->shop->grantItem($userId, $itemCode, 'tournament');
+        }
+    }
+
     /**
      * Засчитывает партию в задания сезона. $metrics — счётчики игрока (games, wins, buys…).
      * За выполненное задание сразу начисляется опыт (подписчикам — тоже вдвое).

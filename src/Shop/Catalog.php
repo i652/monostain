@@ -95,6 +95,7 @@ final class Catalog
             'frame_none' => ['kind' => 'frame', 'title' => 'Без рамки', 'desc' => '', 'price' => 0, 'style' => 'none'],
             'frame_plus' => ['kind' => 'frame', 'title' => 'Рамка «Плюс»', 'desc' => 'Для подписчиков «Моностейн+»', 'price' => null, 'style' => 'plus', 'plus' => true],
             'frame_season' => ['kind' => 'frame', 'title' => 'Рамка сезона', 'desc' => 'Награда пропуска, 30 уровень', 'price' => null, 'style' => 'season'],
+            'frame_cup' => ['kind' => 'frame', 'title' => 'Рамка «Кубок»', 'desc' => 'Победителю турнира выходного дня', 'price' => null, 'style' => 'cup'],
             // Подписка и пропуск
             'plus_30' => ['kind' => 'subscription', 'title' => 'Моностейн+ на 30 дней', 'desc' => 'Фишка, кубики и рамка «Плюс», двойной опыт сезона, редактор своих полей с публикацией в лобби. Ничего, что влияет на исход партии.', 'price' => 12900, 'days' => 30],
             'pass_s1' => ['kind' => 'pass', 'title' => 'Пропуск «Сезон 1: Перекрёстки»', 'desc' => 'Платная дорожка наград: кубики, фишка «Развилка», тема поля и рамка.', 'price' => 24900],
