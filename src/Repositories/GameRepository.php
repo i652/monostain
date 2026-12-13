@@ -741,12 +741,60 @@ final class GameRepository
         return $out;
     }
 
-    public function addRating(int $userId, int $delta): void
+    /** Меняет рейтинг и пишет событие (для таблицы недели); рейтинг не ниже 100. */
+    public function addRating(int $userId, int $delta, ?string $gameId = null): void
     {
-        $stmt = $this->pdo->prepare('UPDATE users SET rating = GREATEST(100, rating + :d) WHERE id = :id');
+        $stmt = $this->pdo->prepare('UPDATE users SET rating = GREATEST(100, rating + :d) WHERE id = :id RETURNING rating');
         $stmt->bindValue(':d', $delta, PDO::PARAM_INT);
         $stmt->bindValue(':id', $userId, PDO::PARAM_INT);
         $stmt->execute();
+        $after = $stmt->fetchColumn();
+        if ($gameId !== null && $after !== false) {
+            $this->pdo->prepare('INSERT INTO rating_events (user_id, game_id, delta, rating_after) VALUES (:u, :g, :d, :a)')
+                ->execute(['u' => $userId, 'g' => $gameId, 'd' => $delta, 'a' => (int) $after]);
+        }
+    }
+
+    /** Изменения рейтинга в партии: player_id → delta. */
+    public function ratingDeltasForGame(string $gameId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT p.id AS player_id, e.delta, e.rating_after FROM rating_events e
+             JOIN game_players p ON p.game_id = e.game_id AND p.user_id = e.user_id
+             WHERE e.game_id = :g'
+        );
+        $stmt->execute(['g' => $gameId]);
+        $out = [];
+        foreach ($stmt->fetchAll() ?: [] as $r) {
+            $out[(int) $r['player_id']] = ['delta' => (int) $r['delta'], 'rating' => (int) $r['rating_after']];
+        }
+        return $out;
+    }
+
+    /** Лидеры по сумме изменений рейтинга с начала недели. */
+    public function weeklyLeaders(string $sinceUtc, int $limit = 20): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT u.id, u.nickname, u.rating, SUM(e.delta)::int AS gain, COUNT(*)::int AS games
+             FROM rating_events e JOIN users u ON u.id = e.user_id
+             WHERE e.created_at >= :since
+             GROUP BY u.id, u.nickname, u.rating
+             HAVING SUM(e.delta) > 0
+             ORDER BY gain DESC, u.rating DESC, u.id
+             LIMIT :limit'
+        );
+        $stmt->bindValue(':since', $sinceUtc);
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /** Место игрока в общем рейтинге (1 — лучший). */
+    public function ratingPlace(int $rating): int
+    {
+        $stmt = $this->pdo->prepare('SELECT COUNT(*)::int + 1 FROM users WHERE rating > :r');
+        $stmt->execute(['r' => $rating]);
+        return (int) $stmt->fetchColumn();
     }
 
     /** Идущие партии, которым пора «походить» (боты, истёкшие таймеры). */

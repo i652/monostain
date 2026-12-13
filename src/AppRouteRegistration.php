@@ -61,6 +61,14 @@ trait AppRouteRegistration
             $actor = $this->requireAuth();
             $this->respondJson(['sent' => $this->friendService->requestFromGame($actor, (string) $m[1])]);
         });
+        $r->map('GET', '#^/rating$#', function (): void {
+            $this->renderRating();
+        });
+        foreach (['GET', 'POST', 'DELETE'] as $method) {
+            $r->map($method, '#^/api/v1/match$#', function () use ($method): void {
+                $this->handleMatchApi($method);
+            });
+        }
         $r->map('GET', '#^/watch$#', function (): void {
             $this->renderWatch();
         });
@@ -414,7 +422,7 @@ trait AppRouteRegistration
 
         $r->map('GET', '#^/([a-z0-9-]+)$#', function (array $m): ?bool {
             $seg = $m[1];
-            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile', 'shop', 'pay', 'watch', 'friends'];
+            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile', 'shop', 'pay', 'watch', 'friends', 'rating'];
             if (in_array($seg, $reservedSingle, true)) {
                 return false;
             }

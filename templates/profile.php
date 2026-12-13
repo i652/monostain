@@ -15,12 +15,12 @@ ob_start();
     <a class="ms-btn ms-btn--amber" href="/game/new">Играть</a>
   </div>
   <div class="ms-stats">
-    <div class="ms-card ms-stat"><span class="ms-stat__v"><?= (int) $gs['rating'] ?></span><span class="muted small">рейтинг</span></div>
+    <a class="ms-card ms-stat ms-league-edge ms-league--<?= htmlspecialchars((string) $gs['league']['code'], ENT_QUOTES, 'UTF-8') ?>" href="/rating" style="text-decoration:none;color:inherit"><span class="ms-stat__v"><?= (int) $gs['rating'] ?></span><span class="muted small">рейтинг · <?= htmlspecialchars((string) $gs['league']['title'], ENT_QUOTES, 'UTF-8') ?></span></a>
     <div class="ms-card ms-stat"><span class="ms-stat__v"><?= (int) $gs['played'] ?></span><span class="muted small">партий сыграно</span></div>
     <div class="ms-card ms-stat"><span class="ms-stat__v"><?= (int) $gs['wins'] ?></span><span class="muted small">побед (<?= (int) $gs['win_rate'] ?>%)</span></div>
     <div class="ms-card ms-stat"><span class="ms-stat__v"><?= number_format((int) $gs['best_cash'], 0, '', ' ') ?></span><span class="muted small">лучший банк победы</span></div>
   </div>
-  <p class="muted small">Рейтинг меняется только в партиях, где играли хотя бы двое людей (с ботами — тренировка). Онлайн-партий: <?= (int) $gs['played_online'] ?>.</p>
+  <p class="muted small">Рейтинг меняется только в <a href="/rating">рейтинговых партиях</a>: соперников подбирает очередь, ботов нет. Обычные столы и игры с друзьями — без очков. Онлайн-партий: <?= (int) $gs['played_online'] ?>.</p>
   <div class="ms-form__row" style="align-items:start">
     <div class="ms-card">
       <h3 style="margin-bottom:8px">Последние партии</h3>

@@ -18,7 +18,10 @@ ob_start();
           <h1>Играть</h1>
           <p>Свободный стол или новая партия с ботами — за пару секунд.</p>
         </div>
-        <button type="button" class="ms-btn ms-btn--amber ms-btn--big" id="ms-quick">Быстрая игра</button>
+        <div class="ms-action__row">
+          <button type="button" class="ms-btn ms-btn--amber ms-btn--big" id="ms-quick">Быстрая игра</button>
+          <a class="ms-btn ms-btn--primary ms-btn--big" href="/rating">Рейтинговая</a>
+        </div>
       </div>
 
       <div class="ms-card">

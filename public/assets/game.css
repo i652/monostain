@@ -310,3 +310,33 @@ body.is-game .footer, body.is-editor .footer { display: none; }
 .ms-mode__title { font-weight: 700; }
 .ms-mode:has(input:checked) { border-color: var(--ms-indigo); box-shadow: 0 0 0 2px var(--ms-indigo) inset; }
 .ms-mode:has(input:focus-visible) { outline: 2px solid var(--ms-indigo); outline-offset: 2px; }
+
+/* ---- рейтинг: лиги, поиск соперников, таблицы лидеров */
+.ms-rating-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 14px; margin-bottom: 14px; align-items: start; }
+.ms-league { display: flex; gap: 14px; align-items: center; border-left: 6px solid var(--ms-league); }
+.ms-league__badge { flex: 0 0 56px; height: 56px; border-radius: 50%; background: var(--ms-league); box-shadow: inset 0 0 0 6px var(--ms-surface); border: 2px solid var(--ms-league); }
+.ms-league__body { flex: 1; display: grid; gap: 6px; min-width: 0; }
+.ms-league__title { font-size: 24px; font-weight: 800; color: var(--ms-text); }
+.ms-league--bronze { --ms-league: var(--ms-group-0); }
+.ms-league--silver { --ms-league: var(--ms-text-3); }
+.ms-league--gold { --ms-league: var(--ms-amber); }
+.ms-league--platinum { --ms-league: var(--ms-teal); }
+.ms-league--diamond { --ms-league: var(--ms-indigo); }
+.ms-league--master { --ms-league: var(--ms-violet); }
+.ms-league-edge { border-left: 6px solid var(--ms-league); }
+.ms-league-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ms-league); flex: 0 0 12px; }
+.ms-match__modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ms-match__status { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; background: var(--ms-amber-bg); color: var(--ms-amber-text); }
+.ms-match__status[hidden] { display: none; }
+.ms-leaders { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; counter-reset: ms-lead; }
+ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lead); width: 22px; text-align: right; color: var(--ms-text-3); font-size: 13px; }
+.ms-leaders > li { display: flex; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 8px; }
+.ms-leaders > li.is-me { background: var(--ms-indigo-bg); font-weight: 700; }
+.ms-leaders__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-rating-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.ms-rating-delta { font-weight: 700; }
+.ms-rating-delta.is-up { color: var(--ms-ok-ink); }
+.ms-rating-delta.is-down { color: var(--ms-error-ink); }
+@media (max-width: 760px) {
+  .ms-rating-top, .ms-match__modes, .ms-rating-cols { grid-template-columns: 1fr; }
+}
