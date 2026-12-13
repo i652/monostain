@@ -244,8 +244,9 @@ final class GameRepository
         $stmt->bindValue(':is_private', $isPrivate, PDO::PARAM_BOOL);
         $stmt->bindValue(':message', $message);
         $stmt->execute();
-
-        return (array) $stmt->fetch();
+        $row = (array) $stmt->fetch();
+        $this->notifyGame($gameId);
+        return $row;
     }
 
     public function listChatMessages(string $gameId, int $limit = 100): array
@@ -592,7 +593,9 @@ final class GameRepository
         }
         $stmt->bindValue(':id', $gameId);
         $stmt->execute();
-        return (int) $stmt->fetchColumn();
+        $version = (int) $stmt->fetchColumn();
+        $this->notifyGame($gameId);
+        return $version;
     }
 
     public function updateTickAt(string $gameId, ?int $tickAt): void
@@ -607,12 +610,23 @@ final class GameRepository
     {
         $stmt = $this->pdo->prepare('UPDATE games SET status = :status, version = version + 1, updated_at = NOW() WHERE id = :id');
         $stmt->execute(['status' => $status, 'id' => $gameId]);
+        $this->notifyGame($gameId);
+    }
+
+    /**
+     * Сигнал WebSocket-серверу (bin/ws.php): партия изменилась. Доходит после COMMIT,
+     * откат транзакции сигнал отменяет. Без ws.php сигнал просто никто не слушает.
+     */
+    public function notifyGame(string $gameId): void
+    {
+        $this->pdo->prepare("SELECT pg_notify('ms_game', :g)")->execute(['g' => $gameId]);
     }
 
     public function bumpVersion(string $gameId): void
     {
         $stmt = $this->pdo->prepare('UPDATE games SET version = version + 1, updated_at = NOW() WHERE id = :id');
         $stmt->execute(['id' => $gameId]);
+        $this->notifyGame($gameId);
     }
 
     public function createGameWithSettings(string $gameId, int $createdBy, int $maxPlayers, ?int $boardTemplateId, array $settings, bool $isPublic): array

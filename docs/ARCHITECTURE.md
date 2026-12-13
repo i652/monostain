@@ -125,6 +125,10 @@ roll → (branch)* → buy | auction | debt | act → act → следующий
 
 `ShopService::streakView()` / `claimStreak()`, `ShopRepository::claimStreakDay()` (upsert с `WHERE last_day < today` — повторная отметка не проходит даже при гонке). Награда `streakXp(day)` по `Catalog::STREAK_XP`, день — `Catalog::QUEST_TZ`.
 
+## WebSocket
+
+`bin/ws.php` слушает `WS_HOST:WS_PORT`, держит `LISTEN ms_game` и рассылает `{"t":"game","id":…}` подписчикам партии. `GameRepository::notifyGame()` вызывается из `saveGameState`, `setGameStatus`, `bumpVersion`, `createChatMessage`. Ходы ботов и таймеры по-прежнему делает `bin/tick.php`; их сохранение тоже даёт сигнал. Клиент включает сокет по `<meta name="ms-ws">`.
+
 ## Эксплуатация
 
 - `Stain\Log`: JSON Lines в `storage/logs/app-YYYY-MM-DD.log` (или `error_log`, если каталог недоступен). У каждого запроса `X-Request-Id`; он же в ответе 500 (`request_id`). Ключи вроде password/token/cookie/signature в контексте заменяются на `***`. Пишутся: 500-е ошибки, сбой запуска, сбой шага партии в cron, завершение партии, вебхуки оплаты, неверные подписи, 429 и CSRF-отказы.
