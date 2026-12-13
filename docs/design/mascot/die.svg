@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Кубыч">
+  <g stroke="#14171F" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <!-- ножки -->
+    <path d="M78 160 V184" fill="none"/><path d="M118 160 V184" fill="none"/>
+    <path d="M64 186 C64 178 84 178 86 186 Z" fill="#F2A900"/>
+    <path d="M110 186 C110 178 130 178 134 186 Z" fill="#F2A900"/>
+    <!-- ручки -->
+    <path d="M44 112 C30 108 24 96 28 84" fill="none"/>
+    <circle cx="28" cy="80" r="7" fill="#fff"/>
+    <path d="M158 116 C172 122 180 136 176 150" fill="none"/>
+    <circle cx="176" cy="154" r="7" fill="#fff"/>
+    <!-- кубик в изометрии -->
+    <path d="M44 70 L74 44 H168 L142 70 Z" fill="#E6E8FB"/>
+    <path d="M142 70 L168 44 V138 L142 164 Z" fill="#3B3FD8"/>
+    <rect x="44" y="70" width="98" height="94" rx="10" fill="#fff"/>
+  </g>
+  <!-- точки на гранях -->
+  <g fill="#3B3FD8"><ellipse cx="88" cy="57" rx="6" ry="3.5"/><ellipse cx="124" cy="57" rx="6" ry="3.5"/><ellipse cx="106" cy="57" rx="6" ry="3.5"/></g>
+  <g fill="#fff"><circle cx="155" cy="80" r="4.5"/><circle cx="155" cy="130" r="4.5"/></g>
+  <!-- лицо -->
+  <ellipse cx="76" cy="106" rx="7" ry="9" fill="#14171F"/>
+  <ellipse cx="112" cy="106" rx="7" ry="9" fill="#14171F"/>
+  <circle cx="78.5" cy="102.5" r="2.5" fill="#fff"/><circle cx="114.5" cy="102.5" r="2.5" fill="#fff"/>
+  <path d="M80 130 C88 142 102 142 108 130 Z" fill="#14171F" stroke="#14171F" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M86 135 C92 139 98 139 102 135" fill="#E8836B"/>
+  <ellipse cx="60" cy="126" rx="7" ry="4.5" fill="#E8836B" opacity=".5"/>
+  <ellipse cx="128" cy="126" rx="7" ry="4.5" fill="#E8836B" opacity=".5"/>
+  <!-- брови -->
+  <path d="M68 90 Q76 85 84 89 M104 89 Q112 85 120 90" stroke="#14171F" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+</svg>

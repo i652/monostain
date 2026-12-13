@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <title>Банкротство</title>
+  <path d="M4 6h16v13H4z" style="fill:var(--ms-icon-fill,var(--ms-surface,#FFFFFF))"/><path d="M4 6l3-3h10l3 3M9.5 10.5l5 5M14.5 10.5l-5 5" style="stroke:var(--ms-icon-danger,var(--ms-error,#C23B3B))"/>
+</svg>

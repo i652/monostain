@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <title>Крупный куш</title>
+  <path d="M9 3.5h6l-1.5 3h-3z" style="fill:var(--ms-icon-accent,var(--ms-amber,#F2A900))"/><path d="M10.5 6.5C6 8 3.5 12 3.5 15.5c0 3 2.5 5 8.5 5s8.5-2 8.5-5c0-3.5-2.5-7.5-7-9z" style="fill:var(--ms-icon-accent,var(--ms-amber,#F2A900))"/>
+  <path d="M11 18v-7h2a2 2 0 0 1 0 4h-3M10 16.3h3.5"/>
+</svg>

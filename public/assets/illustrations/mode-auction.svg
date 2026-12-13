@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 96" width="160" height="96" fill="none" style="stroke:var(--ms-ill-ink,var(--ms-text,#14171F))" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="0" y="0" width="160" height="96" rx="12" style="fill:var(--ms-ill-bg,var(--ms-surface-2,#F3F4F7))" stroke="none"/>
+  <title>Торги</title>
+  <rect x="30" y="74" width="56" height="10" rx="2" style="fill:var(--ms-ill-paper,var(--ms-surface,#FFFFFF))"/><rect x="40" y="66" width="36" height="8" rx="2" style="fill:var(--ms-ill-paper,var(--ms-surface,#FFFFFF))"/>
+  <g transform="rotate(-35 66 40)"><rect x="50" y="22" width="34" height="16" rx="4" style="fill:var(--ms-amber,#F2A900)"/><path d="M67 38v34" stroke-width="4"/></g>
+  <path d="M40 52l-8-4M36 62h-9M46 44l-4-7" stroke-width="2.5"/>
+  <rect x="104" y="14" width="44" height="20" rx="10" style="fill:var(--ms-indigo-bg,#F1F1FD)"/><text x="126" y="28.5" text-anchor="middle" style="font:700 11px var(--ms-font-display,Unbounded,sans-serif);fill:var(--ms-indigo-text,#3B3FD8)" stroke="none">320</text>
+  <rect x="104" y="42" width="44" height="20" rx="10" style="fill:var(--ms-amber-bg,#FFF1C7)"/><text x="126" y="56.5" text-anchor="middle" style="font:700 11px var(--ms-font-display,Unbounded,sans-serif);fill:var(--ms-amber-text,#6B4700)" stroke="none">350</text>
+  <path d="M89 84h14l-3-5a6 6 0 1 0-8 0z" style="fill:var(--ms-indigo,#3B3FD8)"/><path d="M133 84h14l-3-5a6 6 0 1 0-8 0z" style="fill:var(--ms-amber,#F2A900)"/>
+</svg>

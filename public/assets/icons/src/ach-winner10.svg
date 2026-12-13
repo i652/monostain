@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <title>Десять побед</title>
+  <path d="M7 3.5h10v5a5 5 0 0 1-10 0z" style="fill:var(--ms-icon-accent,var(--ms-amber,#F2A900))"/><path d="M7 5H4v1.5A3 3 0 0 0 7 9.5M17 5h3v1.5a3 3 0 0 1-3 3M12 13.5V17M8.5 20.5h7M9.5 17h5v3.5h-5z"/>
+  <path d="M10.2 6v4.5M12.8 7.3a1.2 1.6 0 1 0 2.4 0 1.2 1.6 0 1 0-2.4 0Z" stroke-width="1.5"/>
+</svg>

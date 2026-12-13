@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 96" width="160" height="96" fill="none" style="stroke:var(--ms-ill-ink,var(--ms-text,#14171F))" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="0" y="0" width="160" height="96" rx="12" style="fill:var(--ms-ill-bg,var(--ms-surface-2,#F3F4F7))" stroke="none"/>
+  <title>Команды 2×2</title>
+  <rect x="14" y="16" width="56" height="64" rx="12" style="fill:var(--ms-indigo-bg,#F1F1FD)"/><rect x="90" y="16" width="56" height="64" rx="12" style="fill:var(--ms-amber-bg,#FFF1C7)"/>
+  <path d="M25 48h14l-3-5a6 6 0 1 0-8 0z" style="fill:var(--ms-indigo,#3B3FD8)"/><path d="M45 60h14l-3-5a6 6 0 1 0-8 0z" style="fill:var(--ms-indigo,#3B3FD8)"/><path d="M101 48h14l-3-5a6 6 0 1 0-8 0z" style="fill:var(--ms-amber,#F2A900)"/><path d="M121 60h14l-3-5a6 6 0 1 0-8 0z" style="fill:var(--ms-amber,#F2A900)"/>
+  <path d="M38 52q4 6 10 4M114 52q4 6 10 4" stroke-width="2" stroke-dasharray="2 3"/>
+  <text x="80" y="54" text-anchor="middle" style="font:700 14px var(--ms-font-display,Unbounded,sans-serif);fill:var(--ms-ill-ink,var(--ms-text,#14171F))" stroke="none">×</text>
+  <path d="M30 70h28M106 70h28" stroke-width="3"/>
+</svg>

@@ -11,6 +11,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
   <meta name="theme-color" content="#3B3FD8">
+  <meta name="ms-sprite" content="<?= htmlspecialchars(\Stain\Util\Icon::spriteUrl(), ENT_QUOTES, 'UTF-8') ?>">
   <?php if (\Stain\Config::get('VAPID_PUBLIC_KEY', '') !== '' && \Stain\Config::get('VAPID_PRIVATE_PEM', '') !== ''): ?>
   <meta name="ms-push-key" content="<?= htmlspecialchars(\Stain\Config::get('VAPID_PUBLIC_KEY', ''), ENT_QUOTES, 'UTF-8') ?>">
   <?php endif; ?>

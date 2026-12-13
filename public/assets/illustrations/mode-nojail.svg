@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 96" width="160" height="96" fill="none" style="stroke:var(--ms-ill-ink,var(--ms-text,#14171F))" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="0" y="0" width="160" height="96" rx="12" style="fill:var(--ms-ill-bg,var(--ms-surface-2,#F3F4F7))" stroke="none"/>
+  <title>Без тюрьмы</title>
+  <rect x="20" y="16" width="48" height="66" rx="4" style="fill:var(--ms-ill-paper,var(--ms-surface,#FFFFFF))"/><path d="M32 16v66M44 16v66M56 16v66"/>
+  <g transform="skewY(-14)"><rect x="68" y="34" width="28" height="66" rx="3" style="fill:var(--ms-ill-bg,var(--ms-surface-2,#F3F4F7))"/><path d="M78 34v66M88 34v66" stroke-width="2"/></g>
+  <path d="M109 72h14l-3-5a6 6 0 1 0-8 0z" style="fill:var(--ms-indigo,#3B3FD8)"/><path d="M98 76h-10M100 68h-8" stroke-width="2.5"/>
+  <rect x="114" y="22" width="40" height="18" rx="9" style="fill:var(--ms-error-bg,#FBE9E9)"/><text x="135" y="35" text-anchor="middle" style="font:700 9px var(--ms-font-display,Unbounded,sans-serif);fill:var(--ms-error-ink,#8A2E2E)" stroke="none">−100</text>
+</svg>

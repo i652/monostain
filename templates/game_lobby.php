@@ -52,7 +52,8 @@ ob_start();
               <input type="radio" name="mode" value="<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>"<?= $code === 'classic' ? ' checked' : '' ?>
                 data-preset="<?= htmlspecialchars(json_encode($m['preset']), ENT_QUOTES, 'UTF-8') ?>"
                 data-fixed="<?= htmlspecialchars(json_encode($m['fixed']), ENT_QUOTES, 'UTF-8') ?>">
-              <span class="ms-mode__title"><?= __h($m['title']) ?></span>
+              <?= \Stain\Util\Icon::svg('ill-mode-' . $code, 'ms-mode__art') ?>
+              <span class="ms-mode__head"><?= \Stain\Util\Icon::svg('mode-' . $code) ?><span class="ms-mode__title"><?= __h($m['title']) ?></span></span>
               <span class="ms-mode__desc small muted"><?= __h($m['desc']) ?></span>
             </label>
           <?php endforeach; ?>

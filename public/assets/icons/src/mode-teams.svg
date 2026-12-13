@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <title>Команды 2×2</title>
+  <circle cx="7" cy="7" r="2.5" style="fill:var(--ms-icon-accent,var(--ms-amber,#F2A900))"/><circle cx="17" cy="7" r="2.5" style="fill:var(--ms-icon-accent-2,var(--ms-indigo,#3B3FD8))"/>
+  <circle cx="7" cy="16" r="2.5" style="fill:var(--ms-icon-accent-2,var(--ms-indigo,#3B3FD8))"/><circle cx="17" cy="16" r="2.5" style="fill:var(--ms-icon-accent,var(--ms-amber,#F2A900))"/>
+  <path d="M9.5 7h5M9.5 16h5" stroke-dasharray="1 2.5"/><path d="M4 21h6M14 21h6"/>
+</svg>
