@@ -19,6 +19,7 @@ require_once __DIR__ . '/BoardThemeTest.php';
 require_once __DIR__ . '/LegalTest.php';
 require_once __DIR__ . '/PaymentTest.php';
 require_once __DIR__ . '/ShopOffersTest.php';
+require_once __DIR__ . '/IncidentTest.php';
 
 RouterTest::run();
 EngineTest::run();
@@ -37,4 +38,5 @@ BoardThemeTest::run();
 LegalTest::run();
 PaymentTest::run();
 ShopOffersTest::run();
+IncidentTest::run();
 echo "tests/run.php: OK\n";

@@ -190,6 +190,7 @@
       bot_level: String(fd.get('bot_level') || 'normal'),
       start_cash: Number(fd.get('start_cash')),
       auction: form.elements.auction.checked,
+      incidents: form.elements.incidents ? form.elements.incidents.checked : true,
       is_public: fd.get('is_public') === 'on'
     };
     var btn = document.getElementById('ms-create-btn');

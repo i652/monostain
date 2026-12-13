@@ -129,7 +129,7 @@ final class GameService
         $settings = [
             'bots' => $bots,
             // Чего нет в запросе — берётся из версии правил (mode), затем из умолчаний движка.
-            'rules' => Engine::normalizeRules(array_intersect_key($data, array_flip(['mode', 'turn_seconds', 'duration_minutes', 'start_cash', 'auction', 'bot_level']))),
+            'rules' => Engine::normalizeRules(array_intersect_key($data, array_flip(['mode', 'turn_seconds', 'duration_minutes', 'start_cash', 'auction', 'bot_level', 'incidents']))),
         ];
         // Партия события недели: классика с поправкой события.
         if ($this->truthy($data['event'] ?? false)) {
@@ -965,6 +965,17 @@ final class GameService
             'seed_hash' => $state['seed_hash'],
             'roll_no' => (int) $state['roll_no'],
             'rolls' => $this->games->listDiceRecords($gameId),
+            // Редкие происшествия проверяются по тому же зерну: какие круги и что выпало.
+            'incidents' => [
+                'on' => !empty($state['rules']['incidents']),
+                'rounds' => (int) $state['round'],
+                'from' => Engine::INCIDENT_FROM_ROUND,
+                'chance' => Engine::INCIDENT_CHANCE,
+                'max' => Engine::INCIDENT_MAX,
+                'base' => Engine::INCIDENT_BASE,
+                'codes' => array_keys(Engine::INCIDENTS),
+                'list' => array_values($state['incidents'] ?? []),
+            ],
         ];
     }
 

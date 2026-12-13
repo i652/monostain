@@ -33,9 +33,44 @@
               });
             });
           });
-        }, Promise.resolve()).then(function () { return { hashOk: true, total: total, bad: bad }; });
+        }, Promise.resolve()).then(function () {
+          return checkIncidents(key, data.incidents).then(function (inc) { return { hashOk: true, total: total, bad: bad, incidents: inc }; });
+        });
       });
     });
   }
+  /** Значение 1..sides для «броска» n, кубика k — как FairDice::die на сервере. */
+  function dieOf(key, n, k, sides, attempt) {
+    attempt = attempt || 0;
+    var limit = Math.floor(0xFFFFFFFF / sides) * sides;
+    return crypto.subtle.sign('HMAC', key, enc.encode(n + ':' + k + ':' + attempt)).then(function (sig) {
+      var v = new DataView(sig).getUint32(0, false);
+      return v < limit ? (v % sides) + 1 : dieOf(key, n, k, sides, attempt + 1);
+    });
+  }
+  /**
+   * Редкие происшествия: в начале каждого круга с from-го «бросок» 1 из chance (кубик 2), вид — кубик 3.
+   * Ответ: null (данных нет) или { ok, count } — совпал ли список с тем, что было в партии.
+   */
+  function checkIncidents(key, inc) {
+    if (!inc || !inc.codes) return Promise.resolve(null);
+    var expected = [];
+    var rounds = [];
+    for (var r = inc.from; inc.on && r <= inc.rounds; r++) rounds.push(r);
+    return rounds.reduce(function (p, r) {
+      return p.then(function () {
+        if (expected.length >= inc.max) return null;
+        return dieOf(key, inc.base + r, 2, inc.chance).then(function (v) {
+          if (v !== 1) return null;
+          return dieOf(key, inc.base + r, 3, inc.codes.length).then(function (c) { expected.push({ round: r, code: inc.codes[c - 1] }); });
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      var got = inc.list || [];
+      var ok = got.length === expected.length && got.every(function (x, i) { return x.round === expected[i].round && x.code === expected[i].code; });
+      return { ok: ok, count: got.length };
+    });
+  }
+
   window.MSDiceCheck = { verify: verify };
 })();
