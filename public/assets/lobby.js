@@ -6,6 +6,8 @@
   if (!root || !window.MSBoard) return;
   var data = JSON.parse(document.getElementById('ms-lobby-data').textContent || '{}');
   var form = document.getElementById('ms-create');
+  // В лобби серия видна, только пока награда дня не забрана.
+  if (window.MSStreak) window.MSStreak.mount(document.getElementById('ms-streak'), data.streak, { hideWhenClaimed: true, compact: true });
   var selectedBoard = null;
 
   function esc(s) {

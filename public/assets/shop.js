@@ -159,4 +159,6 @@
   }
 
   render();
+  // Серия входов: после награды обновляем витрину — вырос опыт сезона.
+  if (window.MSStreak) window.MSStreak.mount(document.getElementById('ms-streak'), data.streak, { onClaim: function () { reload(); } });
 })();

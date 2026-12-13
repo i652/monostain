@@ -372,6 +372,10 @@ trait AppRouteRegistration
         $r->map('GET', '#^/api/v1/shop/orders/([a-f0-9-]{36})$#', function (array $m): void {
             $this->handleShopOrderGetApi($m[1]);
         });
+        $r->map('POST', '#^/api/v1/shop/streak$#', function (): void {
+            $actor = $this->requireAuth();
+            $this->respondJson($this->shopService->claimStreak($actor));
+        });
         $r->map('POST', '#^/api/v1/shop/equip$#', function (): void {
             $this->handleShopEquipApi();
         });

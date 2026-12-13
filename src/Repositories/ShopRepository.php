@@ -150,6 +150,33 @@ final class ShopRepository
         $stmt->execute(['u' => $userId, 's' => $season, 'x' => $xp]);
     }
 
+    public function streakRow(int $userId): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT streak, best, last_day::text AS last_day FROM login_streaks WHERE user_id = :u');
+        $stmt->execute(['u' => $userId]);
+        return $stmt->fetch() ?: null;
+    }
+
+    /**
+     * Отметить день серии: вчера отмечался — серия +1, иначе с начала.
+     * @return int|null новая длина серии; null — сегодня уже отмечено
+     */
+    public function claimStreakDay(int $userId, string $today, string $yesterday): ?int
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO login_streaks (user_id, streak, best, last_day) VALUES (:u, 1, 1, CAST(:t AS DATE))
+             ON CONFLICT (user_id) DO UPDATE SET
+                 streak = CASE WHEN login_streaks.last_day = CAST(:y AS DATE) THEN login_streaks.streak + 1 ELSE 1 END,
+                 best = GREATEST(login_streaks.best, CASE WHEN login_streaks.last_day = CAST(:y2 AS DATE) THEN login_streaks.streak + 1 ELSE 1 END),
+                 last_day = EXCLUDED.last_day
+             WHERE login_streaks.last_day < EXCLUDED.last_day
+             RETURNING streak'
+        );
+        $stmt->execute(['u' => $userId, 't' => $today, 'y' => $yesterday, 'y2' => $yesterday]);
+        $v = $stmt->fetchColumn();
+        return $v === false ? null : (int) $v;
+    }
+
     public function grantPass(int $userId, string $season): void
     {
         $stmt = $this->pdo->prepare(
