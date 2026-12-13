@@ -39,6 +39,10 @@ final class Bot
             case 'debt':
                 return self::raiseCash($s, $pi);
             case 'act':
+                $trade = self::tradeMove($s, $pi);
+                if ($trade !== null) {
+                    return $trade;
+                }
                 $build = self::buildTarget($s, $pi, $e);
                 if ($build !== null) {
                     return ['action' => 'build', 'pos' => $build];
@@ -99,6 +103,141 @@ final class Bot
             }
         }
         return $best ?? (int) $s['pending']['options'][0]['to'];
+    }
+
+    /** Цена клетки для оценки сделки (заложенная — вдвое дешевле). */
+    private static function cellValue(array $s, int $pos): int
+    {
+        $c = $s['board']['cells'][$pos];
+        return ($s['props'][$pos]['mortgaged'] ?? false) ? intdiv($c['price'], 2) : $c['price'];
+    }
+
+    /**
+     * Ход бота-торговца в фазе действий: отозвать устаревшее предложение
+     * или предложить обмен, который соберёт ему цветовую группу.
+     * Не чаще одного нового предложения в два раунда, не больше одного открытого.
+     */
+    public static function tradeMove(array $s, int $pi): ?array
+    {
+        $p = $s['players'][$pi];
+        if (!$p['bot']) {
+            return null; // за людей по таймеру не торгуем
+        }
+        foreach ($s['trades'] as $id => $t) {
+            if ($t['status'] === 'open' && $t['from'] === $pi) {
+                if ($s['round'] - (int) ($t['round'] ?? 0) >= 2) {
+                    return ['action' => 'trade_cancel', 'id' => (int) $id];
+                }
+                return null;
+            }
+        }
+        $last = 0;
+        foreach ($s['trades'] as $t) {
+            if ($t['from'] === $pi) {
+                $last = max($last, (int) ($t['round'] ?? 0));
+            }
+        }
+        if ($last > 0 && $s['round'] - $last < 2) {
+            return null;
+        }
+        $offer = self::proposeTrade($s, $pi);
+        if ($offer === null) {
+            return null;
+        }
+        return ['action' => 'trade_offer', 'to' => $s['players'][$offer['to']]['id']] + $offer;
+    }
+
+    /**
+     * Ищет группу, где боту не хватает ровно одной улицы, и предлагает владельцу
+     * обмен: встречную улицу (лучше ту, что соберёт группу ему) и доплату.
+     * @return array{to:int,give:int[],get:int[],give_cash:int,get_cash:int}|null
+     */
+    public static function proposeTrade(array $s, int $pi): ?array
+    {
+        $cells = $s['board']['cells'];
+        $groups = [];
+        foreach ($cells as $pos => $c) {
+            if ($c['type'] === 'property') {
+                $groups[(int) $c['group']][] = (int) $pos;
+            }
+        }
+        $hasHouses = static function (int $g) use ($groups, $s): bool {
+            foreach ($groups[$g] as $q) {
+                if (($s['props'][$q]['houses'] ?? 0) > 0) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        $cash = $s['players'][$pi]['cash'];
+        $best = null;
+        foreach ($groups as $g => $list) {
+            if (count($list) < 2) {
+                continue;
+            }
+            $missing = [];
+            foreach ($list as $q) {
+                if (($s['props'][$q]['owner'] ?? null) !== $pi) {
+                    $missing[] = $q;
+                }
+            }
+            if (count($missing) !== 1) {
+                continue;
+            }
+            $want = $missing[0];
+            $owner = $s['props'][$want]['owner'] ?? null;
+            if ($owner === null || $owner === $pi || $s['players'][$owner]['out'] || $hasHouses($g)) {
+                continue;
+            }
+            // Чем дороже группа, тем она ценнее.
+            $score = array_sum(array_map(static fn(int $q): int => $cells[$q]['price'], $list));
+            if ($best === null || $score > $best['score']) {
+                $best = ['want' => $want, 'owner' => $owner, 'group' => $g, 'score' => $score];
+            }
+        }
+        if ($best === null) {
+            return null;
+        }
+        $owner = $best['owner'];
+        // Встречная улица: та, что соберёт группу партнёру, иначе одиночка из чужой для бота группы.
+        $give = [];
+        $giveValue = 0;
+        $bonus = 0;
+        $fallback = null;
+        foreach ($s['props'] as $pos => $prop) {
+            $pos = (int) $pos;
+            if ($prop['owner'] !== $pi || $cells[$pos]['type'] !== 'property' || (int) $cells[$pos]['group'] === $best['group']) {
+                continue;
+            }
+            $g = (int) $cells[$pos]['group'];
+            if ($hasHouses($g)) {
+                continue;
+            }
+            if (self::completesGroup($s, $owner, $pos)) {
+                $give = [$pos];
+                $giveValue = self::cellValue($s, $pos);
+                $bonus = 200;
+                break;
+            }
+            $mine = 0;
+            foreach ($groups[$g] as $q) {
+                $mine += ($s['props'][$q]['owner'] ?? null) === $pi ? 1 : 0;
+            }
+            if ($mine === 1 && ($fallback === null || $cells[$pos]['price'] < $cells[$fallback]['price'])) {
+                $fallback = $pos;
+            }
+        }
+        if ($give === [] && $fallback !== null) {
+            $give = [$fallback];
+            $giveValue = self::cellValue($s, $fallback);
+        }
+        // Партнёр соглашается, если получает не меньше 1,2 × (цена улицы + 300 за отданную группу).
+        $need = (int) ceil((self::cellValue($s, $best['want']) + 300) * 1.2) - $giveValue - $bonus;
+        $giveCash = max(0, (int) (ceil($need / 10) * 10));
+        if ($cash - $giveCash < self::RESERVE) {
+            return null;
+        }
+        return ['to' => $owner, 'give' => $give, 'get' => [$best['want']], 'give_cash' => $giveCash, 'get_cash' => 0];
     }
 
     public static function completesGroup(array $s, int $pi, int $pos): bool

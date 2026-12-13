@@ -41,6 +41,7 @@ final class GameRepository
         $stmt = $this->pdo->prepare(
             'SELECT g.*,
                     gp.cash AS final_cash,
+                    gp.id AS my_player_id,
                     gp.nickname_snapshot,
                     bt.name AS board_template_name,
                     (
@@ -585,11 +586,12 @@ final class GameRepository
         return (array) $stmt->fetch();
     }
 
-    public function listOpenGames(int $limit = 30): array
+    public function listOpenGames(int $limit = 30, int $viewerId = 0): array
     {
         $stmt = $this->pdo->prepare(
             "SELECT g.id, g.max_players, g.settings, g.created_at, bt.name AS board_name, u.nickname AS creator_nickname,
-                    (SELECT COUNT(*)::int FROM game_players p WHERE p.game_id = g.id) AS players_count
+                    (SELECT COUNT(*)::int FROM game_players p WHERE p.game_id = g.id) AS players_count,
+                    EXISTS (SELECT 1 FROM game_players q WHERE q.game_id = g.id AND q.user_id = :viewer) AS mine
              FROM games g
              JOIN users u ON u.id = g.created_by
              LEFT JOIN game_board_templates bt ON bt.id = g.board_template_id
@@ -598,6 +600,7 @@ final class GameRepository
              LIMIT :limit"
         );
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->bindValue(':viewer', $viewerId, PDO::PARAM_INT);
         $stmt->execute();
         return $stmt->fetchAll() ?: [];
     }
@@ -633,6 +636,72 @@ final class GameRepository
             }
             throw $e;
         }
+    }
+
+    /** Идущие и ожидающие партии игрока (для кнопки «Вернуться в партию»). */
+    public function listActiveGamesForUser(int $userId, int $limit = 5): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT g.id, g.status, g.state, g.created_by, bt.name AS board_name, p.id AS player_id
+             FROM games g
+             JOIN game_players p ON p.game_id = g.id AND p.user_id = :uid
+             LEFT JOIN game_board_templates bt ON bt.id = g.board_template_id
+             WHERE (g.status = 'active' AND g.updated_at > NOW() - INTERVAL '2 days')
+                OR (g.status = 'waiting' AND g.created_at > NOW() - INTERVAL '6 hours')
+             ORDER BY g.updated_at DESC
+             LIMIT :limit"
+        );
+        $stmt->bindValue(':uid', $userId, PDO::PARAM_INT);
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /** Статистика игрока по завершённым партиям. */
+    public function userGameStats(int $userId): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT COUNT(*)::int AS played,
+                    COUNT(*) FILTER (WHERE g.winner_player_id = p.id)::int AS wins,
+                    COALESCE(MAX(p.cash) FILTER (WHERE g.winner_player_id = p.id), 0)::int AS best_cash,
+                    COUNT(*) FILTER (WHERE (SELECT COUNT(*) FROM game_players h WHERE h.game_id = g.id AND h.is_bot = FALSE) >= 2)::int AS played_online
+             FROM games g
+             JOIN game_players p ON p.game_id = g.id AND p.user_id = :uid
+             WHERE g.status = 'finished'"
+        );
+        $stmt->execute(['uid' => $userId]);
+        return $stmt->fetch() ?: ['played' => 0, 'wins' => 0, 'best_cash' => 0, 'played_online' => 0];
+    }
+
+    public function topRatings(int $limit = 10): array
+    {
+        $stmt = $this->pdo->prepare('SELECT id, nickname, rating FROM users WHERE rating <> 1000 ORDER BY rating DESC, id LIMIT :limit');
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /** @param array<int,int> $userIds */
+    public function ratingsFor(array $userIds): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+        $in = implode(',', array_map('intval', $userIds));
+        $rows = $this->pdo->query("SELECT id, rating FROM users WHERE id IN ({$in}) FOR UPDATE")->fetchAll() ?: [];
+        $out = [];
+        foreach ($rows as $r) {
+            $out[(int) $r['id']] = (int) $r['rating'];
+        }
+        return $out;
+    }
+
+    public function addRating(int $userId, int $delta): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE users SET rating = GREATEST(100, rating + :d) WHERE id = :id');
+        $stmt->bindValue(':d', $delta, PDO::PARAM_INT);
+        $stmt->bindValue(':id', $userId, PDO::PARAM_INT);
+        $stmt->execute();
     }
 
     public function updatePlayerFinalCash(int $playerId, int $cash, bool $bankrupt): void

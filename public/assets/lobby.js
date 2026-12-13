@@ -154,7 +154,8 @@
       return '<div class="ms-table-row"><div><b>' + esc(g.board) + '</b><div class="small muted">создатель ' + esc(g.creator) + ' · ход ' + g.turn_seconds + ' с' +
         (g.duration_minutes ? ' · ' + g.duration_minutes + ' мин' : '') + '</div></div>' +
         '<span class="ms-seats" title="' + g.players + ' из ' + g.max + '">' + seats + '</span>' +
-        '<button type="button" class="ms-btn ms-btn--primary ms-btn--sm" data-join="' + esc(g.id) + '"' + (full ? ' disabled' : '') + '>Сесть</button></div>';
+        (g.mine ? '<a class="ms-btn ms-btn--sm" href="/game/' + esc(g.id) + '">Мой стол</a></div>'
+          : '<button type="button" class="ms-btn ms-btn--primary ms-btn--sm" data-join="' + esc(g.id) + '"' + (full ? ' disabled' : '') + '>Сесть</button></div>');
     }).join('');
   }
   openBox.addEventListener('click', function (ev) {

@@ -315,6 +315,9 @@ trait AppRouteRegistration
         $r->map('POST', '#^/api/v1/game$#', function (): void {
             $this->handleCreateGameApi();
         });
+        $r->map('GET', '#^/api/v1/game/mine$#', function (): void {
+            $this->handleMyActiveGamesApi();
+        });
         $r->map('POST', '#^/api/v1/game/quick$#', function (): void {
             $this->handleQuickPlayApi();
         });

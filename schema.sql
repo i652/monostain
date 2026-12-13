@@ -342,3 +342,9 @@ CREATE TABLE IF NOT EXISTS game_board_links (
 );
 
 ALTER TABLE game_board_templates ADD COLUMN IF NOT EXISTS description VARCHAR(300) NOT NULL DEFAULT '';
+
+-- ---------------------------------------------------------------------------
+-- Профиль и рейтинг: Эло по партиям, где было хотя бы два живых игрока.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS rating INT NOT NULL DEFAULT 1000;
+CREATE INDEX IF NOT EXISTS idx_users_rating ON users (rating DESC);
+CREATE INDEX IF NOT EXISTS idx_game_players_user ON game_players (user_id, game_id);

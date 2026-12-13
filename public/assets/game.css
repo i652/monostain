@@ -184,6 +184,12 @@ body.is-game .footer, body.is-editor .footer { display: none; }
 .ms-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(247,248,250,.82); border-radius: var(--ms-radius); z-index: 5; }
 .ms-overlay__box { background: #fff; border: 1px solid var(--ms-line); border-radius: 16px; padding: 24px; max-width: 460px; text-align: center; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 16px 40px rgba(20,23,31,.12); }
 
+/* --- профиль --- */
+.ms-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 8px; }
+.ms-stat { display: flex; flex-direction: column; gap: 2px; }
+.ms-stat__v { font: 700 24px Unbounded, Inter, sans-serif; }
+@media (max-width: 700px) { .ms-stats { grid-template-columns: repeat(2, 1fr); } }
+
 /* --- лобби --- */
 .ms-lobby { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 20px; align-items: start; }
 .ms-hero { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 20px; background: linear-gradient(120deg, var(--ms-indigo), #5A5EF0); color: #fff; border-radius: 16px; }

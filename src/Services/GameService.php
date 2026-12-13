@@ -91,7 +91,7 @@ final class GameService
         return ['url' => $r['url']];
     }
 
-    public function listOpenGames(): array
+    public function listOpenGames(int $viewerId = 0): array
     {
         return array_map(function (array $g): array {
             $settings = is_string($g['settings']) ? (json_decode($g['settings'], true) ?: []) : (array) $g['settings'];
@@ -104,8 +104,9 @@ final class GameService
                 'bots' => (int) ($settings['bots'] ?? 0),
                 'turn_seconds' => (int) ($settings['rules']['turn_seconds'] ?? 60),
                 'duration_minutes' => (int) ($settings['rules']['duration_minutes'] ?? 0),
+                'mine' => $this->truthy($g['mine'] ?? false),
             ];
-        }, $this->games->listOpenGames());
+        }, $this->games->listOpenGames(30, $viewerId));
     }
 
     public function joinOpen(array $actor, string $gameId): array
@@ -338,7 +339,90 @@ final class GameService
             foreach ($state['players'] as $p) {
                 $this->games->updatePlayerFinalCash((int) $p['id'], (int) $p['cash'], (bool) $p['out']);
             }
+            $this->applyRating($gameId, $state);
         }
+    }
+
+    /**
+     * Эло: победитель «выигрывает» у каждого другого живого игрока партии.
+     * Партии, где живой игрок один (остальные боты), рейтинг не меняют.
+     */
+    private function applyRating(string $gameId, array $state): void
+    {
+        if ($state['winner'] === null) {
+            return;
+        }
+        $userByPlayer = [];
+        foreach ($this->games->listPlayers($gameId) as $row) {
+            if (!$this->truthy($row['is_bot']) && $row['user_id'] !== null) {
+                $userByPlayer[(int) $row['id']] = (int) $row['user_id'];
+            }
+        }
+        if (count($userByPlayer) < 2) {
+            return;
+        }
+        $winnerUser = $userByPlayer[(int) $state['players'][$state['winner']]['id']] ?? null;
+        if ($winnerUser === null) {
+            return;
+        }
+        $ratings = $this->games->ratingsFor(array_values($userByPlayer));
+        $deltas = [];
+        foreach ($userByPlayer as $userId) {
+            if ($userId === $winnerUser) {
+                continue;
+            }
+            [$dw, $dl] = self::eloPair($ratings[$winnerUser] ?? 1000, $ratings[$userId] ?? 1000);
+            $deltas[$winnerUser] = ($deltas[$winnerUser] ?? 0) + $dw;
+            $deltas[$userId] = ($deltas[$userId] ?? 0) + $dl;
+        }
+        foreach ($deltas as $userId => $d) {
+            $this->games->addRating($userId, $d);
+        }
+    }
+
+    /** @return array{int,int} изменения рейтинга победителя и проигравшего */
+    public static function eloPair(int $winner, int $loser, int $k = 32): array
+    {
+        $expected = 1 / (1 + 10 ** (($loser - $winner) / 400));
+        $d = max(1, (int) round($k * (1 - $expected)));
+        return [$d, -$d];
+    }
+
+    /** Партии игрока, в которые можно вернуться; my_turn — ждут его действия. */
+    public function activeGamesFor(array $actor): array
+    {
+        $out = [];
+        foreach ($this->games->listActiveGamesForUser((int) $actor['sub']) as $g) {
+            $item = ['id' => (string) $g['id'], 'status' => (string) $g['status'], 'board' => (string) ($g['board_name'] ?? ''), 'my_turn' => false];
+            if ($g['status'] === 'active' && $g['state'] !== null) {
+                $state = $this->decodeState($g);
+                $e = new Engine($state, time());
+                $pi = $e->playerIndex((int) $g['player_id']);
+                if ($pi < 0 || $state['players'][$pi]['out'] || $state['phase'] === 'finished') {
+                    continue;
+                }
+                $item['my_turn'] = array_diff($e->actionsFor($pi), ['trade_offer', 'resign']) !== [];
+            }
+            $out[] = $item;
+        }
+        return $out;
+    }
+
+    /** Данные страницы профиля: статистика, рейтинг, таблица лидеров. */
+    public function profileStats(array $actor): array
+    {
+        $user = $this->users->findById((int) $actor['sub']);
+        $stats = $this->games->userGameStats((int) $actor['sub']);
+        return [
+            'rating' => (int) ($user['rating'] ?? 1000),
+            'played' => (int) $stats['played'],
+            'wins' => (int) $stats['wins'],
+            'win_rate' => $stats['played'] > 0 ? (int) round($stats['wins'] * 100 / $stats['played']) : 0,
+            'best_cash' => (int) $stats['best_cash'],
+            'played_online' => (int) $stats['played_online'],
+            'top' => $this->games->topRatings(10),
+            'recent' => array_slice($this->games->listGamesForUser((int) $actor['sub'], 8), 0, 8),
+        ];
     }
 
     /** Когда серверу снова «походить»: скоро, если ждём бота, иначе — по таймеру. */

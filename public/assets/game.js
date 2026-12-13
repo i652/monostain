@@ -24,6 +24,7 @@
     hoverRoute: null,
     trade: { to: null, give: {}, get: {}, give_cash: 0, get_cash: 0 },
     pollTimer: null,
+    seenTrades: {},
     baseTitle: document.title
   };
 
@@ -114,6 +115,16 @@
     }
     if (prevStatus === 'waiting' && snap.status === 'active') {
       toast('Партия началась!');
+    }
+    if (snap.state) {
+      var me = snap.state.me;
+      B.entries(snap.state.trades).forEach(function (e) {
+        var t = e[1];
+        if (t.status === 'open' && t.to === me && !S.seenTrades[e[0]]) {
+          S.seenTrades[e[0]] = true;
+          if (prevStatus !== null) toast(snap.state.players[t.from].name + ' предлагает сделку — вкладка «Сделки»');
+        }
+      });
     }
     render();
   }
