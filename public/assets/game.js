@@ -167,9 +167,40 @@
       .catch(function () { schedule(4000); });
   }
 
+  // WebSocket: сервер шлёт «партия изменилась» — забираем снимок сразу, а опрос становится редкой подстраховкой.
+  var WS = { sock: null, live: false, retry: 1000 };
+  function wsConnect() {
+    var meta = document.querySelector('meta[name="ms-ws"]');
+    if (!meta || !window.WebSocket) return;
+    var url = meta.getAttribute('content') || '/ws';
+    if (url.charAt(0) === '/') url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + url;
+    var sock;
+    try { sock = new WebSocket(url); } catch (e) { return; }
+    WS.sock = sock;
+    sock.onopen = function () {
+      WS.live = true;
+      WS.retry = 1000;
+      sock.send(JSON.stringify({ sub: gameId }));
+      poll();
+    };
+    sock.onmessage = function (ev) {
+      var m = null;
+      try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m && m.t === 'game' && m.id === gameId) poll();
+    };
+    sock.onclose = function () {
+      WS.live = false;
+      WS.sock = null;
+      if (S.snap && S.snap.status === 'finished') return;
+      setTimeout(wsConnect, WS.retry);
+      WS.retry = Math.min(WS.retry * 2, 30000);
+    };
+  }
+
   function schedule(ms) {
     var status = S.snap ? S.snap.status : 'waiting';
     var delay = ms || (status === 'active' ? 1000 : status === 'waiting' ? 2000 : 6000);
+    if (WS.live && !ms) delay = Math.max(delay, status === 'finished' ? 6000 : 8000);
     if (document.hidden) delay = Math.max(delay, 5000);
     S.pollTimer = setTimeout(poll, delay);
   }
@@ -964,4 +995,5 @@
 
   applySnapshot(initial);
   schedule(300);
+  if (initial.status !== 'finished') wsConnect();
 })();

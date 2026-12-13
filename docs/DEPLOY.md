@@ -16,7 +16,7 @@
 | Nginx | `/etc/nginx/sites-available/monostain.conf`, логи `/var/log/nginx/monostain.*.log` |
 | PostgreSQL 16 | база и роль `monostain`, доступ только с самого сервера |
 | Cron | `/etc/cron.d/monostain`: `bin/tick.php` раз в минуту, `bin/backup.php` в 04:15 UTC (07:15 МСК) |
-| WebSocket | сервис `monostain-ws` (`bin/ws.php`, 127.0.0.1:8091, в nginx — `/ws`); включится сам, когда файл появится в коде |
+| WebSocket | сервис `monostain-ws` (`bin/ws.php`, 127.0.0.1:8091, в nginx — `/ws`; в `.env` — `WS_ENABLED=1`, `WS_PUBLIC_URL=/ws`). Сервер сверяет Origin с `APP_URL`: при смене домена поправьте `APP_URL` в `.env` и выполните `systemctl restart monostain-ws` |
 | Файрвол | ufw: открыты только SSH, 80 и 443 |
 
 Пользователь `monostain` может через sudo только перезапустить свой пул php-fpm и свой WebSocket-сервис — больше ничего.

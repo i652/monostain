@@ -146,13 +146,19 @@ LOG_LEVEL=info
 LOG_KEEP_DAYS=30
 BACKUP_KEEP_DAYS=14
 
+WS_ENABLED=1
 WS_HOST=127.0.0.1
 WS_PORT=8091
+WS_PUBLIC_URL=/ws
 EOF
   echo "Создан. Пароли сгенерированы и лежат только на сервере."
 else
-  echo "Уже есть — не трогаю."
+  echo "Уже есть — значения не меняю, только дописываю недостающие ключи."
 fi
+# Ключи, появившиеся в новых версиях, дописываются в существующий .env.
+for kv in WS_ENABLED=1 WS_HOST=127.0.0.1 WS_PORT=8091 WS_PUBLIC_URL=/ws; do
+  grep -qE "^${kv%%=*}=" "$ENV_FILE" || echo "$kv" >> "$ENV_FILE"
+done
 chown "$APP:$APP" "$ENV_FILE"; chmod 600 "$ENV_FILE"
 
 # Что знает скрипт выкладки (deploy/release.sh).

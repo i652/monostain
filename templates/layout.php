@@ -11,6 +11,9 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
   <meta name="theme-color" content="#3B3FD8">
+  <?php if (\Stain\Config::get('WS_ENABLED', '0') === '1'): ?>
+  <meta name="ms-ws" content="<?= htmlspecialchars(\Stain\Config::get('WS_PUBLIC_URL', '/ws'), ENT_QUOTES, 'UTF-8') ?>">
+  <?php endif; ?>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Моностейн">
   <link rel="stylesheet" href="/assets/tokens.css">
