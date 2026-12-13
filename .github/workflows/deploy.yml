@@ -1,0 +1,75 @@
+# Тесты и выкладка на VPS при каждом push в main.
+# Секреты репозитория (Settings → Secrets and variables → Actions):
+#   DEPLOY_HOST         IP или домен сервера
+#   DEPLOY_SSH_KEY      ПРИВАТНЫЙ ключ деплоя (пара к ключу, переданному в deploy/provision.sh)
+#   DEPLOY_KNOWN_HOSTS  строка, которую печатает deploy/provision.sh в конце
+# Пока секретов нет, выкладка пропускается, тесты всё равно идут.
+name: Тесты и деплой
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: 'latest'
+          extensions: pdo_pgsql, mbstring, curl
+          coverage: none
+      - name: Синтаксис PHP
+        run: find src bin public tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Тесты движка
+        run: php tests/run.php
+      - name: Скрипты деплоя
+        run: bash -n deploy/provision.sh && bash -n deploy/release.sh
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-24.04
+    environment: production
+    env:
+      HAS_SECRETS: ${{ secrets.DEPLOY_HOST != '' && secrets.DEPLOY_SSH_KEY != '' }}
+    steps:
+      - name: Секреты не заданы — выкладку пропускаю
+        if: env.HAS_SECRETS != 'true'
+        run: echo "::notice::Добавьте DEPLOY_HOST, DEPLOY_SSH_KEY и DEPLOY_KNOWN_HOSTS (см. docs/DEPLOY.md)"
+
+      - uses: actions/checkout@v4
+        if: env.HAS_SECRETS == 'true'
+
+      - name: SSH-ключ
+        if: env.HAS_SECRETS == 'true'
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Выкладка
+        if: env.HAS_SECRETS == 'true'
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          SHA: ${{ github.sha }}
+        run: |
+          git archive --format=tar.gz HEAD | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=20 "monostain@$HOST" \
+            "set -e; R=/srv/monostain/releases/$SHA; rm -rf \"\$R\"; mkdir -p \"\$R\"; tar -xzf - -C \"\$R\"; bash \"\$R/deploy/release.sh\" $SHA"
+
+      - name: Убрать ключ
+        if: always() && env.HAS_SECRETS == 'true'
+        run: rm -f ~/.ssh/deploy_key

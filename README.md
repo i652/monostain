@@ -17,7 +17,7 @@ Stain is a lightweight blog CMS built with native PHP, PostgreSQL, native CSS, a
 
 Локально без Docker: `php -S 127.0.0.1:8090 -t public bin/dev-router.php`.
 
-Дополнительно: [интеграция с VK — обзор](docs/VK_INTEGRATION.md), [аудит CSS](docs/CSS_AUDIT.md).
+Деплой на VPS: [docs/DEPLOY.md](docs/DEPLOY.md). Дополнительно: [интеграция с VK — обзор](docs/VK_INTEGRATION.md), [аудит CSS](docs/CSS_AUDIT.md).
 
 ## Quick start (локально через Docker)
 
