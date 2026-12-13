@@ -302,7 +302,7 @@
       meta.push('<span>' + propsOf(s, i).length + ' влад.</span>');
       return '<div class="ms-player' + (s.turn === i && s.phase !== 'finished' ? ' is-turn' : '') + (p.out ? ' is-out' : '') + (s.me === i ? ' is-me' : '') + '">' +
         '<span class="ms-player__dot" style="background:' + playerColor(p) + '"></span>' +
-        '<span class="ms-player__name">' + esc(p.name) +
+        '<span class="ms-player__name">' + (p.skin && p.skin.club ? '<span class="ms-club-tag" title="Клуб">' + esc(p.skin.club) + '</span> ' : '') + esc(p.name) +
         (s.me >= 0 && i !== s.me && !p.bot ? ' <button type="button" class="ms-report-btn" data-report="' + p.id + '" title="Пожаловаться" aria-label="Пожаловаться на ' + esc(p.name) + '">⚑</button>' : '') + '</span>' +
         '<span class="ms-player__cash">' + money(p.cash) + '</span>' +
         '<span class="ms-player__meta">' + meta.join(' ') + '</span></div>';

@@ -27,6 +27,8 @@ $service = new \Stain\Services\GameService(
 // Web Push: «ваш ход» тем, кто ушёл с сайта, и приглашения друзей (если заданы ключи VAPID).
 $push = new \Stain\Services\PushService(new \Stain\Repositories\PushRepository($pdo));
 $service->setPush($push);
+$clubRepo = new \Stain\Repositories\ClubRepository($pdo);
+$service->setClubTags(static fn(array $ids): array => $clubRepo->tagsFor($ids));
 // Турниры: расписание на две недели вперёд, старт и переход к следующему кругу.
 $shop = new \Stain\Services\ShopService(new \Stain\Repositories\ShopRepository($pdo));
 $tournaments = new \Stain\Services\TournamentService(new \Stain\Repositories\TournamentRepository($pdo), $service, $shop);

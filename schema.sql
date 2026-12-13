@@ -593,3 +593,31 @@ CREATE TABLE IF NOT EXISTS tournament_games (
   round INT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_tournament_games_t ON tournament_games (tournament_id, round);
+
+-- Клубы: один клуб на игрока, рейтинг клуба — средний рейтинг пяти сильнейших.
+CREATE TABLE IF NOT EXISTS clubs (
+  id BIGSERIAL PRIMARY KEY,
+  name VARCHAR(32) NOT NULL,
+  tag VARCHAR(5) NOT NULL,
+  about VARCHAR(300) NOT NULL DEFAULT '',
+  is_open BOOLEAN NOT NULL DEFAULT TRUE,
+  owner_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_clubs_name ON clubs (LOWER(name));
+CREATE UNIQUE INDEX IF NOT EXISTS uq_clubs_tag ON clubs (UPPER(tag));
+
+CREATE TABLE IF NOT EXISTS club_members (
+  user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  club_id BIGINT NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
+  role VARCHAR(10) NOT NULL DEFAULT 'member',
+  joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_club_members_club ON club_members (club_id);
+
+CREATE TABLE IF NOT EXISTS club_requests (
+  club_id BIGINT NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (club_id, user_id)
+);

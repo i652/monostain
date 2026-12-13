@@ -8,6 +8,7 @@ require_once __DIR__ . '/MatchTest.php';
 require_once __DIR__ . '/StreakTest.php';
 require_once __DIR__ . '/PushTest.php';
 require_once __DIR__ . '/TournamentTest.php';
+require_once __DIR__ . '/ClubTest.php';
 
 RouterTest::run();
 EngineTest::run();
@@ -15,4 +16,5 @@ MatchTest::run();
 StreakTest::run();
 PushTest::run();
 TournamentTest::run();
+ClubTest::run();
 echo "tests/run.php: OK\n";
