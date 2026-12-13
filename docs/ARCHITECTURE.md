@@ -133,6 +133,10 @@ roll → (branch)* → buy | auction | debt | act → act → следующий
 
 `Engine::recordHistory()` вызывается при создании, на каждом новом круге (`advanceTurn`) и в `finish`; точка — `{r: круг, w: [капитал по игрокам]}`. Аренда копится в `income[владелец][клетка]`, рекорд — `top_rent`. `Engine::view` отдаёт эти поля только для законченной партии. Окно рисует `game.js` (`openSummary`).
 
+## Турниры
+
+`TournamentService` (+ `TournamentRepository`, таблицы `tournaments`, `tournament_players`, `tournament_games`). Чистые функции: `seat()` (рассадка), `advancing()`, `weeklySlots()`. `bin/tick.php` вызывает `ensureWeekly()` при запуске и `process()` каждую секунду: под `SELECT … FOR UPDATE` турнир стартует (`GameService::createTournamentGame`, `settings.tournament`) или, когда все партии круга закончены, ранжирует столы через `Engine::placings` и открывает следующий круг либо подводит итоги (`ShopService::awardTournament`).
+
 ## Web Push
 
 `GameService::persist` ставит в `push_queue` «ваш ход» для людей с ожидающим действием; `createInvite` — «друг зовёт». `bin/tick.php` вызывает `PushService::deliverDue`, который перед отправкой «вашего хода» ещё раз проверяет, что ход всё ещё за игроком и игрок не онлайн. Включается при заданных `VAPID_PUBLIC_KEY` и `VAPID_PRIVATE_PEM`; клиент видит ключ в `<meta name="ms-push-key">`.

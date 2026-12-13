@@ -360,6 +360,9 @@
 
   // Итог рейтинговой партии: «+24 → 1024» у себя, ссылка на таблицу.
   function ratingLine(s) {
+    if (S.snap && S.snap.tournament) {
+      return '<p class="small"><span class="ms-pill ms-pill--amber">турнир</span> ' + esc(S.snap.tournament.title) + ' · <a href="/tournaments">сетка турнира</a></p>';
+    }
     if (!S.snap || !S.snap.ranked) return '';
     var r = S.snap.rating || {};
     var mine = s.me >= 0 ? r[s.players[s.me].id] : null;

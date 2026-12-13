@@ -200,6 +200,7 @@ body.is-game .footer, body.is-editor .footer { display: none; }
 .ms-frame-prev { width: 48px; height: 48px; border-radius: 50%; background: var(--ms-surface); border: 3px solid var(--ms-line); }
 .ms-frame--plus { border-color: var(--ms-indigo); box-shadow: 0 0 0 3px var(--ms-indigo-bg); }
 .ms-frame--season { border-color: var(--ms-amber); box-shadow: 0 0 0 3px var(--ms-amber-bg); }
+.ms-frame--cup { border-color: var(--ms-amber); box-shadow: 0 0 0 2px var(--ms-amber), 0 0 0 5px var(--ms-amber-bg); }
 .ms-progress { height: 10px; border-radius: 99px; background: var(--ms-bg); border: 1px solid var(--ms-line); overflow: hidden; }
 .ms-progress > span { display: block; height: 100%; background: var(--ms-amber); }
 .ms-quests { display: flex; flex-direction: column; gap: 10px; }
@@ -411,3 +412,20 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-coach p { margin: 0; color: var(--ms-text); }
 .ms-linkbtn { border: 0; background: none; padding: 0; color: var(--ms-indigo-text); text-decoration: underline; cursor: pointer; font: inherit; justify-self: start; }
 .ms-btn.is-advised { box-shadow: 0 0 0 3px var(--ms-teal); }
+
+/* Турниры */
+.ms-tour { display: grid; gap: 10px; }
+.ms-tour .ms-action__row { justify-content: flex-start; }
+.ms-tour .ms-action__row .ms-btn { flex: 0 0 auto; width: auto; }
+.ms-tour__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.ms-tour__title { margin: 0; font-size: 18px; }
+.ms-tour__rounds { display: flex; flex-wrap: wrap; gap: 12px; }
+.ms-tour__round { display: grid; gap: 6px; align-content: start; min-width: 140px; }
+.ms-tour__table { display: block; padding: 6px 10px; border: 1px solid var(--ms-line); border-radius: 8px; color: var(--ms-text); text-decoration: none; font-size: 14px; }
+.ms-tour__table:hover { border-color: var(--ms-line-strong); }
+.ms-tour__players ol { margin: 6px 0 0; padding-left: 22px; display: grid; gap: 2px; }
+.ms-tour__players li > span:first-child { margin-right: 8px; }
+.ms-tour__players li.is-prize { font-weight: 600; }
+.ms-tour-new { display: grid; gap: 8px; max-width: 420px; }
+.ms-tour-new label { display: grid; gap: 4px; }
+

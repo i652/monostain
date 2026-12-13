@@ -1176,6 +1176,32 @@ final class Engine
         $this->log('finish', $winner !== null ? 'Победитель: ' . $this->s['players'][$winner]['name'] . '!' : 'Партия окончена.');
     }
 
+    /**
+     * Места игроков в законченной партии (индексы, лучший первым): победитель (и его команда),
+     * затем оставшиеся по капиталу, затем выбывшие — кто дольше продержался, тот выше.
+     * @return list<int>
+     */
+    public static function placings(array $s): array
+    {
+        $e = new self($s, time());
+        $alive = [];
+        foreach ($s['history'] ?? [] as $k => $pt) {
+            foreach ($pt['w'] as $i => $w) {
+                if ($w > 0) {
+                    $alive[$i] = $k;
+                }
+            }
+        }
+        $keys = [];
+        foreach ($s['players'] as $i => $p) {
+            $won = $s['winner'] === $i || (isset($s['winner_team']) && $p['team'] === $s['winner_team']) ? 1 : 0;
+            $keys[$i] = [$won, $p['out'] ? 0 : 1, $p['out'] ? 0 : $e->netWorth($i), $alive[$i] ?? -1, -$i];
+        }
+        $idx = array_keys($s['players']);
+        usort($idx, static fn(int $a, int $b): int => $keys[$b] <=> $keys[$a]);
+        return $idx;
+    }
+
     public function netWorth(int $pi): int
     {
         $w = $this->s['players'][$pi]['cash'] - (int) ($this->s['players'][$pi]['loan'] ?? 0);

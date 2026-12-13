@@ -22,6 +22,7 @@ ob_start();
         <div class="ms-action__row">
           <button type="button" class="ms-btn ms-btn--amber ms-btn--big" id="ms-quick">Быстрая игра</button>
           <a class="ms-btn ms-btn--primary ms-btn--big" href="/rating">Рейтинговая</a>
+          <a class="ms-btn ms-btn--ghost ms-btn--big" href="/tournaments">Турниры</a>
           <button type="button" class="ms-btn ms-btn--ghost" data-pwa-install hidden>Установить приложение</button>
         </div>
       </div>

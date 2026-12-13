@@ -72,6 +72,22 @@ trait AppRouteRegistration
             }
             $this->respondJson(['ok' => true]);
         });
+        $r->map('GET', '#^/tournaments$#', function (): void {
+            $this->renderTournaments();
+        });
+        $r->map('GET', '#^/api/v1/tournaments$#', function (): void {
+            header('Cache-Control: no-store');
+            $this->respondJson($this->tournamentService->page($this->requireAuth()));
+        });
+        $r->map('POST', '#^/api/v1/tournaments$#', function (): void {
+            $actor = $this->requireAuth();
+            $in = $this->jsonInput();
+            $this->respondJson($this->tournamentService->create($actor, (string) ($in['title'] ?? ''), (string) ($in['mode'] ?? 'classic'), (int) ($in['starts_at'] ?? 0), (int) ($in['max_players'] ?? 32)), 201);
+        });
+        $r->map('POST', '#^/api/v1/tournaments/([0-9]+)/(register|unregister)$#', function (array $m): void {
+            $actor = $this->requireAuth();
+            $this->respondJson($m[2] === 'register' ? $this->tournamentService->register($actor, (int) $m[1]) : $this->tournamentService->unregister($actor, (int) $m[1]));
+        });
         $r->map('GET', '#^/trades$#', function (): void {
             $this->renderTrades();
         });
@@ -480,7 +496,7 @@ trait AppRouteRegistration
 
         $r->map('GET', '#^/([a-z0-9-]+)$#', function (array $m): ?bool {
             $seg = $m[1];
-            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile', 'shop', 'pay', 'watch', 'friends', 'rating', 'moderation', 'boards', 'trades'];
+            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile', 'shop', 'pay', 'watch', 'friends', 'rating', 'moderation', 'boards', 'trades', 'tournaments'];
             if (in_array($seg, $reservedSingle, true)) {
                 return false;
             }
