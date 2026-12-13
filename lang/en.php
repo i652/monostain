@@ -1752,4 +1752,10 @@ return [
     'Одна мастерская' => 'One workshop',
     'в темнице' => 'in the dungeon',
     'Вы в темнице' => 'You are in the dungeon',
+    'Оферта' => 'Terms of sale',
+    'Возврат' => 'Refunds',
+    'Персональные данные' => 'Personal data',
+    'Публичная оферта' => 'Terms of sale',
+    'Правила возврата' => 'Refund policy',
+    'Политика обработки персональных данных' => 'Privacy policy',
 ];

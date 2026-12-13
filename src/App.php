@@ -557,6 +557,21 @@ final class App
         require dirname(__DIR__) . '/templates/auth.php';
     }
 
+    /** Оферта, возвраты, политика ПД — только когда в .env заданы данные продавца. */
+    private function renderLegal(string $page): ?bool
+    {
+        $legalHtml = \Stain\Legal::html($page);
+        if ($legalHtml === null) {
+            return false;
+        }
+        $viewer = $this->getCurrentUser();
+        $title = \Stain\Legal::PAGES[$page] . ' - Моностейн';
+        $description = \Stain\Legal::PAGES[$page];
+        $canonical = rtrim(Config::get('APP_URL', 'http://localhost:8080'), '/') . '/' . $page;
+        require dirname(__DIR__) . '/templates/legal.php';
+        return null;
+    }
+
     private function renderFeedback(): void
     {
         $viewer = $this->getCurrentUser();

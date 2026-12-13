@@ -16,6 +16,7 @@ require_once __DIR__ . '/OAuthTest.php';
 require_once __DIR__ . '/AchievementTest.php';
 require_once __DIR__ . '/SeasonTest.php';
 require_once __DIR__ . '/BoardThemeTest.php';
+require_once __DIR__ . '/LegalTest.php';
 
 RouterTest::run();
 EngineTest::run();
@@ -31,4 +32,5 @@ OAuthTest::run();
 AchievementTest::run();
 SeasonTest::run();
 BoardThemeTest::run();
+LegalTest::run();
 echo "tests/run.php: OK\n";

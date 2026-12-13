@@ -3057,3 +3057,9 @@ body:has(#auth-popup:target) {
 .ms-share { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ms-share[hidden] { display: none; }
 .ms-share__label { font-size: 13px; color: var(--ms-text-2, inherit); }
+
+/* Оферта, возвраты, политика ПД */
+.legal-page { max-width: 780px; margin: 0 auto 32px; line-height: 1.6; }
+.legal-page h1 { font-size: clamp(24px, 4vw, 32px); line-height: 1.2; }
+.legal-page h2 { font-size: 20px; margin-top: 28px; }
+.footer__requisites { font-size: 13px; opacity: .75; margin: 0; }

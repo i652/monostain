@@ -156,6 +156,9 @@ trait AppRouteRegistration
         $r->map('GET', '#^/games/invites$#', function (): void { header('Location: /game/invites', true, 301); exit(); });
         $r->map('GET', '#^/games$#', function (): void { header('Location: /game', true, 301); exit(); });
         $r->map('GET', '#^/games/([a-f0-9-]+)$#', function (array $m): void { header('Location: /game/' . $m[1], true, 301); exit(); });
+        $r->map('GET', '#^/(offer|refunds|privacy)$#', function (array $m): ?bool {
+            return $this->renderLegal((string) $m[1]);
+        });
         $r->map('GET', '#^/feedback$#', function (): void {
             $this->renderFeedback();
         });
