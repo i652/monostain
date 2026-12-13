@@ -594,11 +594,27 @@ final class EngineTest
                 }
                 if ($state['phase'] === 'finished') {
                     $finished++;
+                    // Итоги: график капитала по кругам и доходы улиц.
+                    $h = $state['history'];
+                    self::assertTrue(count($h) >= 2 && count($h) <= 121 && $h[0]['r'] === 1 && count($h[0]['w']) === $n, 'история капитала записана');
+                    self::assertTrue($h[count($h) - 1]['r'] === $state['round'], 'последняя точка — конец партии');
+                    $rounds = array_column($h, 'r');
+                    $sorted = $rounds;
+                    sort($sorted);
+                    self::assertTrue($rounds === array_values(array_unique($sorted)), 'круги идут по возрастанию без повторов');
+                    if (!empty($state['income'])) {
+                        $tr = $state['top_rent'];
+                        self::assertTrue($tr['amount'] <= $state['income'][$tr['to']][$tr['pos']], 'самая дорогая аренда учтена в доходах владельца');
+                    }
+                    $view = Engine::view($state, 1);
+                    self::assertTrue(isset($view['history']), 'итоги видны после финиша');
                 }
             }
         }
         self::assertTrue($finished >= 25, "партии ботов доходят до конца (закончено {$finished} из 30)");
         unset($finished);
+        $view = Engine::view(self::newGame(Board::classic())->state(), 101);
+        self::assertTrue(!isset($view['history']) && !isset($view['income']), 'во время партии итоги не отдаются');
         // Бот на развилке выбирает существующий путь.
         $e = self::newGame(Board::crossroads());
         $e->forceDice(3, 4);

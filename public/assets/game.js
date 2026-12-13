@@ -232,6 +232,7 @@
       return;
     }
     var s = snap.state;
+    maybeAutoSummary(s);
     var key = gameId + ':' + Object.keys(s.board.cells).length;
     if (S.boardKey !== key) {
       board.setBoard(s.board);
@@ -416,6 +417,7 @@
         ratingLine(s) +
         '<p class="muted small">Перед партией сервер показал отпечаток секрета, из которого считались все броски. Теперь секрет раскрыт — проверьте, что кубики никто не подкручивал.</p>' +
         '<div class="ms-action__row"><a class="ms-btn ms-btn--primary" href="/game/new">Новая партия</a>' +
+        (s.history ? '<button type="button" class="ms-btn" data-summary>Итоги партии</button>' : '') +
         '<button type="button" class="ms-btn" data-dice-check>Проверить кубики</button>' +
         (s.me >= 0 && s.players.some(function (q, i) { return i !== s.me && !q.bot; }) ? '<button type="button" class="ms-btn ms-btn--ghost" data-befriend>Соперников в друзья</button>' : '') + '</div>' +
         '<p class="small" id="ms-dice-out" role="status">' + (S.diceOut || '') + '</p>';
@@ -865,7 +867,119 @@
     dlg.showModal();
   }
 
+  // Итоги партии: график капитала по кругам, лучшие улицы, ключевые моменты, «поделиться».
+  function plural(n, a, b, c) {
+    var m = Math.abs(n) % 100, k = m % 10;
+    return n + ' ' + (m > 10 && m < 20 ? c : k === 1 ? a : k >= 2 && k <= 4 ? b : c);
+  }
+  function summaryChart(s) {
+    var h = s.history || [];
+    if (h.length < 2) return '<p class="muted small">Партия была слишком короткой для графика.</p>';
+    var W = 420, H = 180, L = 44, R = 8, T = 8, Bt = 22;
+    var max = 1;
+    h.forEach(function (pt) { pt.w.forEach(function (v) { if (v > max) max = v; }); });
+    var r0 = h[0].r, r1 = h[h.length - 1].r || r0 + 1;
+    var x = function (r) { return L + (W - L - R) * (r - r0) / Math.max(1, r1 - r0); };
+    var y = function (v) { return T + (H - T - Bt) * (1 - Math.max(0, v) / max); };
+    var svg = '<svg class="ms-summary__chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Капитал игроков по кругам">';
+    [0, 0.5, 1].forEach(function (f) {
+      var v = Math.round(max * f);
+      svg += '<line class="ms-summary__grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/>' +
+        '<text class="ms-summary__axis" x="' + (L - 4) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + (v >= 1000 ? Math.round(v / 100) / 10 + 'к' : v) + '</text>';
+    });
+    svg += '<text class="ms-summary__axis" x="' + L + '" y="' + (H - 4) + '">круг ' + r0 + '</text>' +
+      '<text class="ms-summary__axis" x="' + (W - R) + '" y="' + (H - 4) + '" text-anchor="end">круг ' + r1 + '</text>';
+    s.players.forEach(function (p, i) {
+      var pts = h.map(function (pt) { return x(pt.r).toFixed(1) + ',' + y(pt.w[i] || 0).toFixed(1); }).join(' ');
+      svg += '<polyline fill="none" stroke-width="' + (i === s.me ? 3 : 2) + '" stroke-linejoin="round" stroke="' + playerColor(p) + '" points="' + pts + '"><title>' + esc(p.name) + '</title></polyline>';
+    });
+    return svg + '</svg>';
+  }
+  function summaryData(s) {
+    var cells = s.board.cells;
+    var rows = s.players.map(function (p, i) {
+      var inc = (s.income || {})[i] || {}, best = null;
+      Object.keys(inc).forEach(function (pos) { if (!best || inc[pos] > best.sum) best = { pos: +pos, sum: inc[pos] }; });
+      var st0 = p.stats || {};
+      // Выбывшие ранжируются по тому, как долго продержались.
+      var alive = 0;
+      (s.history || []).forEach(function (pt, k) { if ((pt.w[i] || 0) > 0) alive = k; });
+      return { i: i, p: p, alive: alive, worth: p.out ? 0 : p.worth, earned: st0.earned || 0, buys: st0.buys || 0, builds: st0.builds || 0, trades: st0.trades || 0, best: best };
+    });
+    rows.sort(function (a, b) {
+      var wa = s.winner === a.i || (s.winner_team != null && a.p.team === s.winner_team) ? 1 : 0;
+      var wb = s.winner === b.i || (s.winner_team != null && b.p.team === s.winner_team) ? 1 : 0;
+      return wb - wa || (a.p.out ? 1 : 0) - (b.p.out ? 1 : 0) || b.worth - a.worth || b.alive - a.alive;
+    });
+    var moments = [];
+    if (s.top_rent) {
+      var tr = s.top_rent;
+      moments.push('Самая дорогая аренда: ' + esc(s.players[tr.from].name) + ' заплатил ' + money(tr.amount) + ' игроку ' + esc(s.players[tr.to].name) + ' за «' + esc(cells[tr.pos].name) + '» на ' + tr.round + '-м круге');
+    }
+    var topStreet = null;
+    rows.forEach(function (r) { if (r.best && (!topStreet || r.best.sum > topStreet.best.sum)) topStreet = r; });
+    if (topStreet) moments.push('Самая доходная улица: «' + esc(cells[topStreet.best.pos].name) + '» принесла ' + esc(topStreet.p.name) + ' ' + money(topStreet.best.sum));
+    var trader = rows.slice().sort(function (a, b) { return b.trades - a.trades; })[0];
+    if (trader && trader.trades > 0) moments.push('Главный переговорщик: ' + esc(trader.p.name) + ' — ' + plural(trader.trades, 'сделка', 'сделки', 'сделок'));
+    var builder = rows.slice().sort(function (a, b) { return b.builds - a.builds; })[0];
+    if (builder && builder.builds > 0) moments.push('Больше всех строил: ' + esc(builder.p.name) + ' — ' + plural(builder.builds, 'постройка', 'постройки', 'построек'));
+    return { rows: rows, moments: moments };
+  }
+  function openSummary() {
+    var s = st();
+    if (!s || !s.history) return;
+    var d = summaryData(s);
+    var rounds = s.history[s.history.length - 1].r;
+    var mins = Math.max(1, Math.round(((s.last_action || s.now) - s.started_at) / 60));
+    var place = -1;
+    d.rows.forEach(function (r, k) { if (r.i === s.me) place = k + 1; });
+    var dlg = document.createElement('dialog');
+    dlg.className = 'ms-dialog ms-summary';
+    dlg.innerHTML = '<form method="dialog" class="ms-form">' +
+      '<h3>Итоги партии</h3>' +
+      '<p class="muted small">' + plural(rounds, 'круг', 'круга', 'кругов') + ' · ' + plural(mins, 'минута', 'минуты', 'минут') + (place > 0 ? ' · ваше место: <b>' + place + '</b>' : '') + '</p>' +
+      summaryChart(s) +
+      '<ol class="ms-summary__rows">' + d.rows.map(function (r) {
+        return '<li class="ms-summary__row' + (r.i === s.me ? ' is-me' : '') + '">' +
+          '<span class="ms-summary__dot" style="background:' + playerColor(r.p) + '"></span>' +
+          '<span class="ms-summary__name">' + esc(r.p.name) + (r.p.out ? ' <span class="muted small">выбыл</span>' : '') + '</span>' +
+          '<b>' + money(r.worth) + '</b>' +
+          '<span class="ms-summary__meta muted small">аренда ' + money(r.earned) + ' · покупок ' + r.buys + ' · построек ' + r.builds + ' · сделок ' + r.trades +
+          (r.best ? ' · лучшая улица «' + esc(s.board.cells[r.best.pos].name) + '»' : '') + '</span></li>';
+      }).join('') + '</ol>' +
+      (d.moments.length ? '<ul class="ms-summary__moments">' + d.moments.map(function (m) { return '<li>' + m + '</li>'; }).join('') + '</ul>' : '') +
+      '<div class="ms-action__row"><button type="button" class="ms-btn ms-btn--primary" data-share>Поделиться</button>' +
+      '<button type="submit" class="ms-btn ms-btn--ghost" value="close">Закрыть</button></div></form>';
+    document.body.appendChild(dlg);
+    dlg.querySelector('[data-share]').addEventListener('click', function (e) {
+      var btnEl = e.currentTarget;
+      var top = d.rows[0];
+      var text = (place === 1 ? 'Я выиграл партию в Моностейне' : place > 0 ? 'Я занял ' + place + ' место в Моностейне' : 'Партия в Моностейне: побеждает ' + top.p.name) +
+        ' за ' + plural(rounds, 'круг', 'круга', 'кругов') + '. Капитал победителя — ' + money(top.worth) + '.';
+      var url = location.origin + '/';
+      if (navigator.share) {
+        navigator.share({ title: 'Моностейн', text: text, url: url }).catch(function () { /* отменили */ });
+      } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(text + ' ' + url).then(function () { btnEl.textContent = 'Скопировано'; }, function () { toast('Не удалось скопировать', true); });
+      }
+    });
+    dlg.addEventListener('close', function () { dlg.remove(); });
+    dlg.showModal();
+  }
+  function maybeAutoSummary(s) {
+    if (!s || s.phase !== 'finished' || !s.history || s.me < 0 || S.summaryShown) return;
+    S.summaryShown = true;
+    var key = 'ms_summary_' + gameId;
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) { return; }
+    setTimeout(openSummary, 1200);
+  }
+
   root.addEventListener('click', function (ev) {
+    var sm = ev.target.closest('[data-summary]');
+    if (sm) {
+      openSummary();
+      return;
+    }
     var co = ev.target.closest('[data-coach]');
     if (co) {
       try { localStorage.setItem('ms_coach_off', co.getAttribute('data-coach') === 'off' ? '1' : '0'); } catch (e) { /* приватный режим */ }

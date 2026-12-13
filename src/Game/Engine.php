@@ -18,6 +18,7 @@ final class Engine
     public const BAIL = 50;
     public const MAX_HOUSES = 5; // 5 = отель
     private const LOG_SIZE = 80;
+    private const HISTORY_SIZE = 120;
 
     private array $s;
     private array $events = [];
@@ -105,6 +106,9 @@ final class Engine
             'seed_hash' => FairDice::commitment($seed),
             'last_action' => $now,
             'log' => [],
+            'history' => [],
+            'income' => [],
+            'top_rent' => null,
         ];
         $e = new self($state, $now);
         $e->s['decks'] = ['chance' => $e->shuffledDeck('chance'), 'chest' => $e->shuffledDeck('chest')];
@@ -112,6 +116,7 @@ final class Engine
         if ($rules['deal_props'] > 0) {
             $e->dealProperties((int) $rules['deal_props']);
         }
+        $e->recordHistory();
         return $e->s;
     }
 
@@ -695,6 +700,11 @@ final class Engine
                 }
                 if ($prop['owner'] !== $pi && !$prop['mortgaged'] && !$this->s['players'][$prop['owner']]['out']) {
                     $rent = $this->rent($pos);
+                    $owner = (int) $prop['owner'];
+                    $this->s['income'][$owner][$pos] = ($this->s['income'][$owner][$pos] ?? 0) + $rent;
+                    if ($rent > (int) ($this->s['top_rent']['amount'] ?? 0)) {
+                        $this->s['top_rent'] = ['pos' => $pos, 'amount' => $rent, 'from' => $pi, 'to' => (int) $prop['owner'], 'round' => $this->s['round']];
+                    }
                     $this->charge($pi, $prop['owner'], $rent, 'аренда «' . $cell['name'] . '»');
                     return;
                 }
@@ -780,6 +790,7 @@ final class Engine
             if (!$this->s['players'][$j]['out']) {
                 if ($j <= $i) {
                     $this->s['round']++;
+                    $this->recordHistory();
                 }
                 $this->s['turn'] = $j;
                 break;
@@ -1127,8 +1138,29 @@ final class Engine
         $this->finish($best);
     }
 
+    /** Капитал всех игроков на начало круга — для графика в итогах. Длинные партии прореживаются. */
+    private function recordHistory(): void
+    {
+        $row = [];
+        foreach ($this->s['players'] as $i => $p) {
+            $row[] = $p['out'] ? 0 : $this->netWorth($i);
+        }
+        $h = $this->s['history'] ?? [];
+        if ($h !== [] && $h[count($h) - 1]['r'] === (int) $this->s['round']) {
+            array_pop($h);
+        }
+        $h[] = ['r' => (int) $this->s['round'], 'w' => $row];
+        if (count($h) > self::HISTORY_SIZE) {
+            $last = array_pop($h);
+            $h = array_values(array_filter($h, static fn($k) => $k % 2 === 0, ARRAY_FILTER_USE_KEY));
+            $h[] = $last;
+        }
+        $this->s['history'] = $h;
+    }
+
     private function finish(?int $winner): void
     {
+        $this->recordHistory();
         $this->s['phase'] = 'finished';
         $this->s['winner'] = $winner;
         $this->s['pending'] = null;
@@ -1716,6 +1748,9 @@ final class Engine
         unset($out['seed'], $out['decks'], $out['rng_no']);
         if ($s['phase'] === 'finished') {
             $out['seed'] = $s['seed'];
+        } else {
+            // График и доходы улиц нужны только в итогах — не гоняем их в каждом опросе.
+            unset($out['history'], $out['income'], $out['top_rent']);
         }
         $out['me'] = $me;
         $out['now'] = time();
