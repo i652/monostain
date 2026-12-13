@@ -241,7 +241,7 @@
     }
     // Тема поля из магазина видна только владельцу.
     var myTheme = s.me >= 0 && s.players[s.me].skin ? s.players[s.me].skin.theme : 'classic';
-    ['paper', 'mint', 'sunset', 'crossroads', 'harbor'].forEach(function (t) { els.svg.classList.toggle('ms-theme-' + t, t === myTheme); });
+    ['paper', 'mint', 'sunset', 'crossroads', 'harbor', 'winter'].forEach(function (t) { els.svg.classList.toggle('ms-theme-' + t, t === myTheme); });
     board.update(s);
     renderTop(s);
     renderPlayers(s);

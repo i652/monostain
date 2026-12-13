@@ -1287,6 +1287,10 @@ final class App
         $openGames = $this->gameService->listOpenGames((int) $viewer['sub']);
         $streak = $this->shopService->streakView((int) $viewer['sub']);
         $weeklyEvent = \Stain\Game\WeeklyEvent::current();
+        if (!empty($weeklyEvent['holiday'])) {
+            $weeklyEvent['progress'] = $this->shopService->holidayView((int) $viewer['sub'], $weeklyEvent);
+        }
+        $upcomingHoliday = \Stain\Game\Holiday::upcoming();
         $title = 'Лобби - Моностейн';
         $description = 'Быстрая игра, открытые столы и создание своей игры';
         require dirname(__DIR__) . '/templates/game_lobby.php';

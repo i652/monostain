@@ -266,6 +266,40 @@ final class ShopService
      * Серия входов для витрины: сколько дней подряд, отмечен ли сегодня, неделя наград.
      * Серия «живая», если последний отмеченный день — сегодня или вчера.
      */
+    /**
+     * Доигранная партия праздника: счётчик +1 и выдача наград дорожки, до которых дотянулись.
+     * @return list<string> новые предметы
+     */
+    public function progressHoliday(int $userId, string $holiday): array
+    {
+        if (!isset(\Stain\Game\Holiday::LIST[$holiday])) {
+            return [];
+        }
+        $games = $this->shop->addHolidayGame($userId, $holiday);
+        $owned = array_flip($this->shop->ownedItems($userId));
+        $new = [];
+        foreach (\Stain\Game\Holiday::rewardsFor($holiday, $games) as $item) {
+            if (!isset($owned[$item])) {
+                $this->shop->grantItem($userId, $item, 'holiday');
+                $new[] = $item;
+            }
+        }
+        return $new;
+    }
+
+    /** Дорожка праздника для лобби: сыграно, ступени с предметами и отметкой «получено». */
+    public function holidayView(int $userId, array $holiday): array
+    {
+        $games = $this->shop->holidayGames($userId, (string) $holiday['code']);
+        $track = [];
+        foreach ($holiday['track'] as $need => $code) {
+            $it = Catalog::item($code);
+            $track[] = ['need' => (int) $need, 'code' => $code, 'title' => $it['title'] ?? $code, 'kind' => $it['kind'] ?? '',
+                'glyph' => $it['glyph'] ?? '', 'style' => $it['style'] ?? '', 'done' => $games >= (int) $need];
+        }
+        return ['games' => $games, 'track' => $track];
+    }
+
     public function streakView(int $userId, ?\DateTimeImmutable $now = null): array
     {
         $now ??= new \DateTimeImmutable();

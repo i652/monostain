@@ -13,13 +13,32 @@
     if (!box || !ev) return;
     var left = Math.max(0, ev.ends_at - Math.floor(Date.now() / 1000));
     var d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600);
-    box.innerHTML = ('<div class="ms-event__head"><span class="ms-pill ms-pill--amber">' + T('событие недели') + '</span><span class="small muted">' + T('ещё') + ' ') + (d > 0 ? d + T(' дн ') : '') + h + (' ' + T('ч') + '</span></div>') +
+    var track = '';
+    if (ev.holiday && ev.progress) {
+      track = '<ol class="ms-holiday" aria-label="' + T('Награды ярмарки') + '">' + ev.progress.track.map(function (st) {
+        var icon = st.kind === 'token' ? (st.glyph || '●') : st.kind === 'dice' ? '<span class="ms-die ms-die--sm ms-die--' + st.style + '">5</span>'
+          : st.kind === 'frame' ? '<span class="ms-frame-prev ms-frame--' + st.style + '"></span>' : '<span class="ms-theme-chip ms-theme-' + st.style + '"></span>';
+        return '<li class="ms-holiday__step' + (st.done ? ' is-done' : '') + '"><span class="ms-holiday__icon" aria-hidden="true">' + icon + '</span>' +
+          '<span class="small"><b class="ms-holiday__title"></b><span class="muted"> · ' + st.need + ' ' + TP(st.need, T('партия'), T('партии'), T('партий')) + (st.done ? ' ✓' : '') + '</span></span></li>';
+      }).join('') + '</ol>' +
+        '<p class="small muted">' + T('Доиграно партий ярмарки: {n}. Награды бесплатные и остаются навсегда.', { n: ev.progress.games }) + '</p>';
+    }
+    box.innerHTML = ('<div class="ms-event__head"><span class="ms-pill ms-pill--amber">' + (ev.holiday ? T('праздник') : T('событие недели')) + '</span><span class="small muted">' + T('ещё') + ' ') + (d > 0 ? d + T(' дн ') : '') + h + (' ' + T('ч') + '</span></div>') +
       '<h2 class="ms-event__title"></h2><p class="small"></p>' +
       ('<p class="small muted">' + T('За доигранную партию события (от') + ' ') + ev.min_rounds + T(' кругов) — +') + ev.bonus + (' ' + T('опыта сезона.') + '</p>') +
+      track +
       ('<div class="ms-action__row"><button type="button" class="ms-btn ms-btn--amber" data-event-play="bots">' + T('Сыграть с ботами') + '</button>') +
       ('<button type="button" class="ms-btn ms-btn--ghost" data-event-play="open">' + T('Открыть стол') + '</button></div>');
     box.querySelector('.ms-event__title').textContent = ev.title;
+    if (ev.holiday && ev.progress) {
+      box.querySelectorAll('.ms-holiday__title').forEach(function (el, i) { el.textContent = T(ev.progress.track[i].title); });
+    }
     box.querySelector('p').textContent = ev.desc;
+    if (data.upcoming && !ev.holiday) {
+      var dd = Math.max(1, Math.ceil((data.upcoming.starts_at - Math.floor(Date.now() / 1000)) / 86400));
+      box.insertAdjacentHTML('beforeend', '<p class="small ms-event__soon"></p>');
+      box.querySelector('.ms-event__soon').textContent = T('Скоро праздник «{title}» — через {n} дн.', { title: data.upcoming.title, n: dd });
+    }
     box.hidden = false;
     box.addEventListener('click', function (e) {
       var b = e.target.closest('[data-event-play]');
