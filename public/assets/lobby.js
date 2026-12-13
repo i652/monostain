@@ -94,9 +94,15 @@
     btn.className = 'ms-board-pick';
     btn.setAttribute('data-id', b.id);
     btn.appendChild(window.MSBoard.mini(b.preview || []));
+    if (b.icon && /^\/assets\/boards\/[a-z0-9_-]+\.(svg|webp|png)$/.test(b.icon)) {
+      var ic = document.createElement('img');
+      ic.className = 'ms-board-pick__icon'; ic.src = b.icon; ic.alt = ''; ic.width = 32; ic.height = 32;
+      btn.appendChild(ic);
+    }
     var meta = document.createElement('div');
     meta.innerHTML = '<div class="ms-board-pick__name">' + esc(b.name) + '</div><div class="small muted">' + b.cells + ' ' + plural(b.cells, T('клетка'), T('клетки'), T('клеток')) +
       (b.branches ? ' · ' + b.branches + ' ' + plural(b.branches, T('развилка'), T('развилки'), T('развилок')) : T(' · по кругу')) +
+      (b.theme ? ' · <span class="ms-pill ms-pill--indigo">' + T('тематическое') + '</span>' : '') +
       (b.author ? T(' · автор ') + esc(b.author) : '') +
       (!b.published ? (' · <span class="ms-pill ms-pill--red">' + T('черновик') + '</span>') : '') + '</div>';
     btn.appendChild(meta);

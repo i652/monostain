@@ -397,6 +397,20 @@ final class GameRepository
         $stmt->execute(['v' => $version, 'id' => $templateId]);
     }
 
+    public function findBoardTemplateByTheme(string $theme): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM game_board_templates WHERE theme = :theme LIMIT 1');
+        $stmt->execute(['theme' => $theme]);
+        $row = $stmt->fetch();
+        return $row ? (array) $row : null;
+    }
+
+    public function setBoardTheme(int $templateId, string $theme): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE game_board_templates SET theme = :theme WHERE id = :id');
+        $stmt->execute(['theme' => $theme, 'id' => $templateId]);
+    }
+
     public function findBoardTemplateByName(string $name): ?array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM game_board_templates WHERE LOWER(name) = LOWER(:name) LIMIT 1');

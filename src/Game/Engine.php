@@ -1556,9 +1556,15 @@ final class Engine
         ];
     }
 
+    /** Колода партии: у тематического поля своя, иначе обычная. */
+    private function deckCards(string $type): array
+    {
+        return BoardThemes::deck((string) ($this->s['board']['theme'] ?? ''), $type) ?? self::deck($type);
+    }
+
     private function shuffledDeck(string $type): array
     {
-        $order = array_keys(self::deck($type));
+        $order = array_keys($this->deckCards($type));
         for ($i = count($order) - 1; $i > 0; $i--) {
             $j = $this->rand(0, $i);
             [$order[$i], $order[$j]] = [$order[$j], $order[$i]];
@@ -1572,10 +1578,15 @@ final class Engine
             $this->s['decks'][$type] = $this->shuffledDeck($type);
         }
         $idx = array_shift($this->s['decks'][$type]);
-        $card = self::deck($type)[$idx];
+        $card = $this->deckCards($type)[$idx] ?? $this->deckCards($type)[0];
         $p = &$this->s['players'][$pi];
-        $this->event('card', ['player' => $pi, 'deck' => $type, 'text' => $card['text']]);
-        $this->log('card', $type === 'chance' ? 'Сюрприз для {p}: {text}' : 'Фонд для {p}: {text}', ['p' => $p['name'], 'text' => $card['text']]);
+        $theme = (string) ($this->s['board']['theme'] ?? '');
+        $this->event('card', ['player' => $pi, 'deck' => $type, 'deck_name' => BoardThemes::deckName($theme, $type), 'text' => $card['text']]);
+        if (BoardThemes::exists($theme)) {
+            $this->log('card', '{deck} для {p}: {text}', ['deck' => BoardThemes::deckName($theme, $type), 'p' => $p['name'], 'text' => $card['text']]);
+        } else {
+            $this->log('card', $type === 'chance' ? 'Сюрприз для {p}: {text}' : 'Фонд для {p}: {text}', ['p' => $p['name'], 'text' => $card['text']]);
+        }
         switch ($card['kind']) {
             case 'money':
                 if ($card['amount'] >= 0) {
