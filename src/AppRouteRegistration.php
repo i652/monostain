@@ -339,6 +339,9 @@ trait AppRouteRegistration
         $r->map('POST', '#^/api/v1/pay/emulator/([a-f0-9-]{36})$#', function (array $m): void {
             $this->handlePaymentEmulatorApi($m[1]);
         });
+        $r->map('GET', '#^/api/v1/health$#', function (): void {
+            $this->handleHealthApi();
+        });
         $r->map('GET', '#^/api/v1/game/mine$#', function (): void {
             $this->handleMyActiveGamesApi();
         });

@@ -268,7 +268,10 @@ final class Engine
         $p = $this->s['players'][$actor];
         if (($p['bot'] && $botReady) || $timedOut) {
             if (!$p['bot'] && $timedOut) {
-                $this->s['players'][$actor]['afk']++;
+                // Пропуск считаем один раз за ход — по таймауту броска; таймауты внутри хода не добавляют.
+                if ($this->s['phase'] === 'roll') {
+                    $this->s['players'][$actor]['afk']++;
+                }
                 $this->log('afk', $p['name'] . ' не успел походить — действие выполнено автоматически.');
                 if ($this->s['players'][$actor]['afk'] >= 3) {
                     $this->log('afk', $p['name'] . ' пропустил три хода подряд и выбывает.');
@@ -277,12 +280,22 @@ final class Engine
                     return true;
                 }
             }
-            $cmd = Bot::decide($this->s, $actor);
+            $afkHuman = !$p['bot'];
+            $afk = (int) $this->s['players'][$actor]['afk'];
+            // За человека, который не успел, не тратим его деньги: не строим и не покупаем,
+            // только завершаем ход; в долгах и на развилках действуем как бот (заложить, выбрать путь).
+            $cmd = $afkHuman && in_array($this->s['phase'], ['act', 'buy'], true)
+                ? Bot::fallback($this->s, $actor)
+                : Bot::decide($this->s, $actor);
             try {
                 $this->apply($p['id'], $cmd);
             } catch (GameError) {
                 // Бот ошибся — делаем самое безопасное действие фазы.
                 $this->apply($p['id'], Bot::fallback($this->s, $actor));
+            }
+            if ($afkHuman) {
+                // apply() обнуляет счётчик как за живой ход — возвращаем, чтобы три пропуска подряд работали.
+                $this->s['players'][$actor]['afk'] = $afk;
             }
             return true;
         }

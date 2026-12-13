@@ -309,6 +309,7 @@ final class ShopService
             throw new \InvalidArgumentException('Неизвестный провайдер');
         }
         if ($signature === '' || !hash_equals($this->sign($rawBody), $signature)) {
+            \Stain\Log::warning('вебхук с неверной подписью', ['provider' => $provider, 'ip' => $_SERVER['REMOTE_ADDR'] ?? null]);
             throw new \RuntimeException('Forbidden');
         }
         $e = json_decode($rawBody, true);
@@ -331,6 +332,7 @@ final class ShopService
             $result = $this->applyEvent($order, $e);
             $this->shop->setEventResult($provider, $eventId, $result);
             $pdo->commit();
+            \Stain\Log::info('вебхук оплаты', ['provider' => $provider, 'event' => $eventId, 'order' => $orderId, 'type' => (string) $e['type'], 'result' => $result]);
             return ['ok' => true, 'result' => $result];
         } catch (\Throwable $ex) {
             if ($pdo->inTransaction()) {
