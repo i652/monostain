@@ -90,6 +90,21 @@ nano /srv/monostain/shared/.env   # ADMIN_EMAILS=ваша@почта.ru
 
 `seed_admin.php` заодно создаёт встроенные поля. `.env` читается при каждом запросе, перезапуск не нужен.
 
+### 6а. (Необязательно) вход через VK ID и Яндекс ID
+
+1. VK ID: [id.vk.com/about/business](https://id.vk.com/about/business) → создать приложение «Веб», доверенный Redirect URL `https://monostain.ru/auth/oauth/vk/callback`, базовый домен `monostain.ru`. Скопировать ID приложения и защищённый ключ.
+2. Яндекс ID: [oauth.yandex.ru](https://oauth.yandex.ru/client/new) → платформа «Веб-сервисы», Redirect URI `https://monostain.ru/auth/oauth/yandex/callback`, доступы «Доступ к логину, имени и фамилии» и «Доступ к адресу электронной почты». Скопировать ClientID и Client secret.
+3. Дописать в `/srv/monostain/shared/.env`:
+
+```
+VKID_CLIENT_ID=...
+VKID_CLIENT_SECRET=...
+YANDEX_CLIENT_ID=...
+YANDEX_CLIENT_SECRET=...
+```
+
+Кнопки «Войти через …» появятся сразу, перезапуск не нужен. Пока ключей нет, кнопки скрыты.
+
 ### 7. (Желательно) вход на сервер по ключу вместо пароля
 
 На Mac: `ssh-copy-id root@191.44.63.61`. Когда вход без пароля заработает, на сервере в `/etc/ssh/sshd_config.d/10-nopassword.conf` впишите `PasswordAuthentication no` и выполните `systemctl reload ssh`.

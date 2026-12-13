@@ -58,6 +58,12 @@ final class AuthService
         ];
     }
 
+    /** JWT для уже найденного игрока (вход через VK ID / Яндекс ID). */
+    public function tokenFor(array $user): string
+    {
+        return $this->jwt->issue(['sub' => (int) $user['id'], 'role' => $user['role'], 'nickname' => (string) ($user['nickname'] ?? '')], $this->ttlSeconds);
+    }
+
     public function login(string $email, string $password): array
     {
         $user = $this->users->findByEmail(strtolower(trim($email)));

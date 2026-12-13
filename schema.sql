@@ -662,3 +662,21 @@ DELETE FROM user_achievements WHERE code = 'monopolist';
 
 -- Версия встроенного поля: при смене bin/migrate.php перезаписывает его клетки.
 ALTER TABLE game_board_templates ADD COLUMN IF NOT EXISTS builtin_version INT NOT NULL DEFAULT 0;
+
+-- Праздники: сколько партий ярмарки доиграл игрок (для дорожки наград).
+CREATE TABLE IF NOT EXISTS holiday_progress (
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  holiday VARCHAR(20) NOT NULL,
+  games INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, holiday)
+);
+
+-- Вход через VK ID и Яндекс ID: внешний аккаунт → игрок.
+CREATE TABLE IF NOT EXISTS user_identities (
+  provider VARCHAR(16) NOT NULL,
+  subject VARCHAR(64) NOT NULL,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (provider, subject)
+);
+CREATE INDEX IF NOT EXISTS idx_user_identities_user ON user_identities (user_id);

@@ -21,10 +21,23 @@ final class WeeklyEvent
         'sprint' => ['title' => 'Спринт', 'desc' => 'Ровно 25 кругов и 2000 на старте. Побеждает самый богатый.', 'rules' => ['max_rounds' => 25, 'start_cash' => 2000]],
     ];
 
-    /** Событие недели, в которую попадает $now: code, title, desc, rules, week, ends_at (unix). */
+    /** Описание события по коду: недельное или праздничное. */
+    public static function find(string $code): ?array
+    {
+        return self::EVENTS[$code] ?? Holiday::LIST[$code] ?? null;
+    }
+
+    /**
+     * Событие в лобби на момент $now: code, title, desc, rules, week, ends_at (unix).
+     * Пока идёт праздник (Holiday), он заменяет событие недели (holiday = true).
+     */
     public static function current(?\DateTimeImmutable $now = null): array
     {
-        $now = ($now ?? new \DateTimeImmutable())->setTimezone(new \DateTimeZone(self::TZ));
+        $now = ($now ?? Holiday::now())->setTimezone(new \DateTimeZone(self::TZ));
+        $holiday = Holiday::current($now);
+        if ($holiday !== null) {
+            return ['week' => (int) $now->format('o') * 100 + (int) $now->format('W')] + $holiday;
+        }
         $week = (int) $now->format('o') * 100 + (int) $now->format('W');
         $codes = array_keys(self::EVENTS);
         // Номер недели от фиксированной точки — порядок не зависит от смены года.
@@ -37,7 +50,7 @@ final class WeeklyEvent
     /** Правила партии события: классика + поправка события. */
     public static function rules(string $code, array $base = []): array
     {
-        if (!isset(self::EVENTS[$code])) {
+        if (self::find($code) === null) {
             throw new \InvalidArgumentException('Неизвестное событие');
         }
         return Engine::normalizeRules(['mode' => 'classic', 'event' => $code] + array_intersect_key($base, array_flip(['turn_seconds', 'duration_minutes', 'bot_level'])));

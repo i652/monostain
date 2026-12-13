@@ -21,7 +21,7 @@
       '<div class="small muted">' + esc(sub) + '</div></div>' +
       (v.claimed_today ? '' : '<button type="button" class="ms-btn ms-btn--amber' + (compact ? ' ms-btn--sm' : '') + T('" data-streak-claim>Забрать +') + v.today_xp + (' ' + T('опыта') + '</button>')) + '</div>' +
       '<ol class="ms-streak__days">' + v.week.map(function (d) {
-        return '<li class="ms-streak__day is-' + d.state + ('"><span class="small">' + T('день') + ' ') + d.day + '</span><b>+' + d.xp + '</b>' +
+        return '<li class="ms-streak__day is-' + d.state + ('"><span class="small"><span class="ms-streak__word">' + T('день') + ' </span>') + d.day + '</span><b>+' + d.xp + '</b>' +
           (d.state === 'done' ? ('<span class="ms-streak__mark" aria-label="' + T('получено') + '">✓</span>') : '') + '</li>';
       }).join('') + '</ol>';
   }

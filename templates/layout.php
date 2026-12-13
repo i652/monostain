@@ -38,6 +38,11 @@
   <meta property="og:type" content="<?= htmlspecialchars((string) $ogType, ENT_QUOTES, 'UTF-8') ?>">
   <meta property="og:title" content="<?= htmlspecialchars((string) $ogTitle, ENT_QUOTES, 'UTF-8') ?>">
   <meta property="og:description" content="<?= htmlspecialchars((string) $ogDescription, ENT_QUOTES, 'UTF-8') ?>">
+  <meta property="og:site_name" content="<?= __h('Моностейн') ?>">
+  <meta property="og:image" content="<?= htmlspecialchars(rtrim(\Stain\Config::get('APP_URL', 'http://localhost:8080'), '/') . '/assets/og.png', ENT_QUOTES, 'UTF-8') ?>">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <meta property="og:locale" content="<?= \Stain\I18n::lang() === 'en' ? 'en_US' : 'ru_RU' ?>">
   <?php endif; ?>
   <?php if (isset($jsonLd) && $jsonLd !== ''): ?>
@@ -66,7 +71,7 @@
   <header class="site-header">
     <a class="brand-wrap" href="/">
       <span class="brand">monostain</span>
-      <span class="brand-subtitle"><?= __h('Технологичные решения') ?></span>
+      <span class="brand-subtitle"><?= __h('Игра в недвижимость') ?></span>
     </a>
     <nav class="top-nav" id="top-nav">
       <div class="top-nav-center">
@@ -108,7 +113,7 @@
   <footer class="footer">
     <div class="footer__addr">
       <h1 class="footer__logo"><a class="footer__logo-link" href="/">monostain</a></h1>
-      <p class="footer__subtitle"><?= __h('Технологичные решения') ?></p>
+      <p class="footer__subtitle"><?= __h('Игра в недвижимость') ?></p>
       <div class="footer-controls">
         <div class="theme-toggle-wrap" role="group" aria-label="<?= __h('Режим темы') ?>">
           <button class="theme-toggle-btn" type="button" data-theme-mode="day" aria-label="<?= __h('Светлая тема') ?>" title="<?= __h('День') ?>">
@@ -135,33 +140,27 @@
 
     <ul class="footer__nav">
       <li class="nav__item">
-        <h2 class="nav__title"><?= __h('Навигация') ?></h2>
+        <h2 class="nav__title"><?= __h('Игра') ?></h2>
         <ul class="nav__ul">
-          <li><a href="/"><?= __h('Главная') ?></a></li>
-          <li><a href="/services.html"><?= __h('Услуги') ?></a></li>
-          <li><a href="/contacts.html"><?= __h('Контакты') ?></a></li>
+          <li><a href="/game/new"><?= __h('Играть') ?></a></li>
+          <li><a href="/rating"><?= __h('Рейтинг') ?></a></li>
+          <li><a href="/tournaments"><?= __h('Турниры') ?></a></li>
+          <li><a href="/clubs"><?= __h('Клубы') ?></a></li>
+          <li><a href="/shop"><?= __h('Магазин') ?></a></li>
         </ul>
       </li>
       <li class="nav__item">
         <h2 class="nav__title"><?= __h('Информация') ?></h2>
         <ul class="nav__ul">
-          <li><a href="/about.html"><?= __h('О проекте') ?></a></li>
-          <li><a href="/rekvizity.html"><?= __h('Реквизиты') ?></a></li>
+          <li><a href="/"><?= __h('Об игре') ?></a></li>
+          <li><a href="/feedback"><?= __h('Напишите нам') ?></a></li>
           <li><a href="/site-map"><?= __h('Карта сайта') ?></a></li>
-        </ul>
-      </li>
-      <li class="nav__item">
-        <h2 class="nav__title"><?= __h('Социальные сети') ?></h2>
-        <ul class="nav__ul">
-          <li><a href="https://vk.com/"><?= __h('ВКонтакте') ?></a></li>
-          <li><a href="https://max.ru/">MAX</a></li>
-          <li><a href="https://max.ru/">Telegram</a></li>
         </ul>
       </li>
     </ul>
 
     <div class="legal">
-      <p><?= __h('© 2023 - 2026 monostain. Все права защищены.') ?></p>
+      <p><?= __h('© 2026 Моностейн. Все права защищены.') ?></p>
       <div class="legal__links">
         <span><?= __h('Сделано с') ?> <span class="heart" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M12 21s-6.7-4.35-9.2-7.73C.97 10.86 1.2 7.54 3.52 5.9a5.05 5.05 0 0 1 6.48.69L12 8.65l2-2.06a5.05 5.05 0 0 1 6.48-.69c2.32 1.64 2.55 4.96.72 7.37C18.7 16.65 12 21 12 21Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span> <?= __h('в России') ?></span>
       </div>

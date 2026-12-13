@@ -7,7 +7,9 @@ $lobbyJson = json_encode(\Stain\I18n::tree([
     'boards' => $boardTemplates,
     'open' => $openGames,
     'streak' => $streak ?? null,
-    'event' => isset($weeklyEvent) ? ['title' => $weeklyEvent['title'], 'desc' => $weeklyEvent['desc'], 'ends_at' => $weeklyEvent['ends_at'], 'bonus' => \Stain\Game\WeeklyEvent::BONUS_XP, 'min_rounds' => \Stain\Game\WeeklyEvent::MIN_ROUNDS] : null,
+    'event' => isset($weeklyEvent) ? ['title' => $weeklyEvent['title'], 'desc' => $weeklyEvent['desc'], 'ends_at' => $weeklyEvent['ends_at'], 'bonus' => \Stain\Game\WeeklyEvent::BONUS_XP, 'min_rounds' => \Stain\Game\WeeklyEvent::MIN_ROUNDS,
+        'holiday' => !empty($weeklyEvent['holiday']), 'progress' => $weeklyEvent['progress'] ?? null] : null,
+    'upcoming' => isset($upcomingHoliday) && $upcomingHoliday !== null ? ['title' => $upcomingHoliday['title'], 'starts_at' => $upcomingHoliday['starts_at']] : null,
     'isAdmin' => ($viewer['role'] ?? '') === 'admin',
 ]), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 ob_start();
