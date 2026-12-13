@@ -5,6 +5,7 @@
   var NS = 'http://www.w3.org/2000/svg';
   var S = 100; // размер клетки в единицах viewBox
   var GAP = 4;
+  var TOKEN_DY = 14; // сдвиг фишек вниз от центра клетки
   var GROUP_COLORS = ['#8B5E3C', '#7CC4E8', '#C2409A', '#F08A24', '#D93A3A', '#E8C61A', '#2E9E5B', '#2B57C7', '#159A9C', '#5B6270', '#8A5A00', '#272AA8'];
   var TOKEN_COLORS = ['#3B3FD8', '#F2A900', '#2E8A52', '#C23B3B', '#159A9C', '#C2409A', '#8B5E3C', '#14171F'];
   var TYPE_FILL = {
@@ -51,23 +52,45 @@
     return b;
   }
 
-  /** Перенос названия по словам в 1–3 строки. */
+  var VOWELS = /[аеёиоуыэюяaeiouy]/i;
+  var LETTER = /[а-яёa-z]/i;
+  /** Длинное слово режем по слогу («Универси-тетский», «Театраль-ная», «Восточ-ный»), иначе — по длине. */
+  function hyphenate(word, max) {
+    for (var i = Math.min(max - 1, word.length - 2); i >= 3; i--) {
+      var prev = word.charAt(i - 1), cur = word.charAt(i), next = word.charAt(i + 1);
+      if (!LETTER.test(prev) || !LETTER.test(cur) || /[ьъй]/i.test(cur) || /[ьъ]/i.test(next)) continue;
+      if (!VOWELS.test(word.slice(0, i)) || !VOWELS.test(word.slice(i))) continue;
+      var afterVowel = VOWELS.test(prev) && !VOWELS.test(cur);
+      var afterSoft = /[ьй]/i.test(prev);
+      var cluster = !VOWELS.test(prev) && !VOWELS.test(cur);
+      if (afterVowel || afterSoft || cluster) return [word.slice(0, i) + '-', word.slice(i)];
+    }
+    return [word.slice(0, max - 1) + '-', word.slice(max - 1)];
+  }
+
+  /** Перенос названия по словам в 1–3 строки; длинные слова — с переносом по слогам. */
   function wrap(text, max) {
-    var words = String(text).split(/\s+/);
+    var words = String(text).split(/\s+/).filter(Boolean);
     var lines = [];
     var cur = '';
-    words.forEach(function (w) {
+    while (words.length) {
+      var w = words.shift();
       if ((cur + ' ' + w).trim().length <= max) {
         cur = (cur + ' ' + w).trim();
+      } else if (w.length > max) {
+        var parts = hyphenate(w, max);
+        if (cur) lines.push(cur);
+        cur = parts[0];
+        words.unshift(parts[1]);
       } else {
         if (cur) lines.push(cur);
-        cur = w.length > max ? w.slice(0, max - 1) + '…' : w;
+        cur = w;
       }
-    });
+    }
     if (cur) lines.push(cur);
     if (lines.length > 3) {
       lines = lines.slice(0, 3);
-      lines[2] = lines[2].slice(0, max - 1) + '…';
+      lines[2] = lines[2].replace(/-$/, '').slice(0, max - 1) + '…';
     }
     return lines;
   }
@@ -190,26 +213,30 @@
     var top = 8;
     if (c.type === 'property') {
       var col = GROUP_COLORS[(c.group || 0) % GROUP_COLORS.length];
-      el('path', { d: 'M0,8 a8,8 0 0 1 8,-8 h' + (S - 16) + ' a8,8 0 0 1 8,8 v14 h-' + S + ' z', fill: col }, g);
-      top = 24;
+      el('path', { d: 'M0,8 a8,8 0 0 1 8,-8 h' + (S - 16) + ' a8,8 0 0 1 8,8 v12 h-' + S + ' z', fill: col }, g);
+      top = 20;
     } else {
       if (TYPE_ICON[c.type]) {
         var ig = el('g', { class: 'ms-cell__icon' }, g);
-        el('use', { href: spriteUrl() + '#cell-' + c.type, x: S / 2 - 12, y: 8, width: 24, height: 24, 'aria-hidden': 'true' }, ig);
+        el('use', { href: spriteUrl() + '#cell-' + c.type, x: S / 2 - 11, y: 6, width: 22, height: 22, 'aria-hidden': 'true' }, ig);
       }
-      top = 36;
+      top = 28;
     }
-    var lines = wrap(c.name || '', 12);
-    var name = el('text', { class: 'ms-cell__name', x: S / 2, y: top + 14, 'text-anchor': 'middle' }, g);
-    lines.forEach(function (ln, i) {
-      var ts = el('tspan', { x: S / 2, dy: i === 0 ? 0 : 13 }, name);
-      ts.textContent = ln;
-    });
+    // Крупный шрифт: 16 единиц на клетку в 100 — на ноутбуке это 10–11 px, на большом экране 13–14 px.
     var sub = '';
     if (c.price > 0) sub = money(c.price);
     else if (c.type === 'tax') sub = '−' + money(c.tax);
+    var lines = wrap(c.name || '', 10);
+    if (sub && lines.length > 3 - (top > 20 ? 1 : 0)) lines = wrap(c.name || '', 13); // не налезаем на цену
+    var tight = lines.some(function (ln) { return ln.length > 10; });
+    var lh = tight ? 15 : 17;
+    var name = el('text', { class: 'ms-cell__name' + (tight ? ' ms-cell__name--tight' : ''), x: S / 2, y: top + 17, 'text-anchor': 'middle' }, g);
+    lines.forEach(function (ln, i) {
+      var ts = el('tspan', { x: S / 2, dy: i === 0 ? 0 : lh }, name);
+      ts.textContent = ln;
+    });
     if (sub) {
-      var pt = el('text', { class: 'ms-cell__price', x: S / 2, y: S - 10, 'text-anchor': 'middle' }, g);
+      var pt = el('text', { class: 'ms-cell__price', x: S / 2, y: S - 11, 'text-anchor': 'middle' }, g);
       pt.textContent = sub;
     }
     var owner = el('rect', { class: 'ms-cell__owner', x: 0, y: S - 6, width: S, height: 6, rx: 3, fill: 'transparent' }, g);
@@ -222,6 +249,10 @@
     g.addEventListener('click', function () {
       if (self.opts.onCellClick) self.opts.onCellClick(pos, c);
     });
+    if (this.opts.onCellHover) {
+      g.addEventListener('mouseenter', function (ev) { self.opts.onCellHover(pos, ev); });
+      g.addEventListener('mouseleave', function () { self.opts.onCellHover(null); });
+    }
     var title = el('title', null, g);
     title.textContent = c.name + (c.price ? ' — ' + money(c.price) : '');
     this.cellNodes[pos] = { g: g, owner: owner, mort: mort, houses: houses, hl: hl, badge: badge, badgeText: bt };
@@ -281,7 +312,8 @@
         var c = self.center(Number(pos));
         var o = self.slotOffset(k, list.length);
         var node = self.tokenNodes[i];
-        if (node) node.setAttribute('transform', 'translate(' + (c.x + o.x) + ',' + (c.y + o.y) + ')');
+        // Фишки — в нижней половине клетки, чтобы не закрывать название.
+        if (node) node.setAttribute('transform', 'translate(' + (c.x + o.x) + ',' + (c.y + o.y + TOKEN_DY) + ')');
       });
     });
   };
@@ -403,6 +435,8 @@
     money: money,
     GROUP_COLORS: GROUP_COLORS,
     TOKEN_COLORS: TOKEN_COLORS,
+    CELL: S,
+    GAP: GAP,
     TYPE_LABEL: {
       go: T('Старт'), property: T('Улица'), railroad: T('Вокзал'), utility: T('Компания'), chance: T('Сюрприз'), chest: T('Фонд'),
       tax: T('Налог'), jail: T('Тюрьма'), go_to_jail: T('В тюрьму'), free: T('Свободная клетка')

@@ -73,8 +73,9 @@ body.is-game .site-footer, body.is-editor .site-footer { display: none; }
 .ms-cell--chance .ms-cell__bg, .ms-cell--chest .ms-cell__bg, .ms-cell--free .ms-cell__bg { fill: var(--ms-cell-special); }
 .ms-cell--tax .ms-cell__bg { fill: var(--ms-cell-tax); }
 .ms-cell:hover .ms-cell__bg { stroke: var(--ms-text-4); }
-.ms-cell__name { font: 600 11.5px Inter, sans-serif; fill: var(--ms-text); }
-.ms-cell__price { font: 500 11px Inter, sans-serif; fill: var(--ms-text-3); }
+.ms-cell__name { font: 600 16px Inter, sans-serif; fill: var(--ms-text); letter-spacing: -.01em; }
+.ms-cell__name--tight { font-size: 13.5px; }
+.ms-cell__price { font: 600 14px Inter, sans-serif; fill: var(--ms-text-2); }
 .ms-cell__icon { color: var(--ms-teal); --ms-icon-fill: var(--ms-surface); }
 .ms-cell--go .ms-cell__icon { color: var(--ms-amber-text); }
 .ms-cell--go_to_jail .ms-cell__icon { color: var(--ms-error-ink); }
@@ -106,7 +107,7 @@ body.is-game .site-footer, body.is-editor .site-footer { display: none; }
 .ms-boardwrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: var(--ms-surface); border: 1px solid var(--ms-line); border-radius: var(--ms-radius); padding: 10px; position: relative; }
 .ms-boardwrap svg { max-height: 100%; }
 .ms-topbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.ms-topbar__title { font: 700 16px Unbounded, Inter, sans-serif; margin-right: auto; }
+.ms-topbar__title { font: 700 16px Unbounded, Inter, sans-serif; }
 .ms-dice { display: inline-flex; gap: 6px; }
 .ms-die { width: 34px; height: 34px; border-radius: var(--ms-radius-sm); background: var(--ms-die-bg); color: var(--ms-die-ink); border: 1.5px solid var(--ms-die-ink); display: grid; place-items: center; font: 700 18px Inter, sans-serif; }
 .ms-die.is-roll { animation: ms-shake .35s ease; }
@@ -164,12 +165,6 @@ body.is-game .site-footer, body.is-editor .site-footer { display: none; }
 .ms-deed td:last-child { text-align: right; font-weight: 600; }
 .ms-deed tr.is-now td { color: var(--ms-indigo-text); }
 
-.ms-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--ms-line); }
-.ms-tabs button { border: 0; background: transparent; padding: 8px 10px; font: 600 13px Inter, sans-serif; color: var(--ms-text-3); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; position: relative; }
-.ms-tabs button.is-active { color: var(--ms-indigo-text); border-bottom-color: var(--ms-indigo-text); }
-.ms-tabs button .ms-dot { position: absolute; top: 4px; right: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--ms-error); }
-.ms-tabpanel { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-.ms-side { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; }
 
 .ms-chat { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; min-height: 80px; }
 .ms-chat__msg { font-size: 13px; }
@@ -329,14 +324,10 @@ body.is-game .site-footer, body.is-editor .site-footer { display: none; }
     margin: 0 calc(-1 * var(--ms-space-2, 8px)); padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   }
   .ms-room #ms-cellinfo { order: 4; }
-  .ms-room .ms-side { order: 5; min-height: 320px; }
   .ms-room .ms-log { order: 6; max-height: 220px; flex: none; }
-  .ms-room > .ms-col--right > .ms-action__row:last-child { order: 7; }
   .ms .ms-btn { min-height: var(--ms-control-lg); }
   .ms .ms-btn--sm { min-height: 36px; }
-  .ms-kbdhint { display: none; }
   .ms-route { padding: 12px; }
-  .ms-tabs { overflow-x: auto; }
 }
 @media (max-width: 600px) {
   body.is-game main.container { padding: 8px; }
@@ -1010,3 +1001,181 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 }
 /* На узком экране в кнопке остаётся только цена: «Купить за» не помещается в одну строку. */
 @media (max-width: 480px) { .ms-item__buyword { display: none; } }
+
+/* ===== Игровой экран: поле — главное (13.12.2026) =====
+   Узкие боковые колонки, кубики/фаза/журнал — в пустой середине кольца, вкладки — кнопки с попапами. */
+@media (min-width: 901px) {
+  .ms-room { grid-template-columns: 220px minmax(0, 1fr) 300px; gap: var(--ms-space-3); height: calc(100dvh - 80px); min-height: 560px; }
+  .ms-room.has-hud .ms-boardwrap { padding: 6px; }
+}
+@media (min-width: 901px) and (max-width: 1180px) { .ms-room { grid-template-columns: 196px minmax(0, 1fr) 270px; } }
+@media (min-width: 1680px) { .ms-room { grid-template-columns: 260px minmax(0, 1fr) 340px; } }
+
+.ms-topbar__head { display: flex; align-items: center; gap: 12px; margin-right: auto; }
+
+/* Центр кольца: размеры от размера самой середины (cqmin), чтобы на ноутбуке и большом экране всё было соразмерно полю. */
+.ms-hud { position: absolute; z-index: 1; container-type: size; display: flex; flex-direction: column; align-items: center; gap: 3cqmin; padding: 3cqmin; box-sizing: border-box; pointer-events: none; }
+.ms-hud[hidden] { display: none; }
+.ms-hud .ms-topbar { flex-direction: column; align-items: center; gap: 2.4cqmin; min-height: 0; pointer-events: auto; }
+.ms-hud .ms-topbar__head { margin: 0; gap: 2cqmin; align-items: baseline; }
+.ms-hud .ms-topbar__title { font-size: clamp(13px, 3.4cqmin, 24px); text-align: center; }
+.ms-hud .ms-timer { font-size: clamp(12px, 3cqmin, 20px); min-width: 0; text-align: left; }
+.ms-hud .ms-topbar__phase { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.ms-hud .ms-topbar__phase .ms-pill { font-size: clamp(11px, 2.5cqmin, 16px); padding: .3em .8em; }
+.ms-hud .ms-dice { gap: 3cqmin; margin-top: 1cqmin; }
+.ms-hud .ms-die { width: clamp(30px, 12cqmin, 88px); height: clamp(30px, 12cqmin, 88px); font-size: clamp(16px, 6.4cqmin, 46px); border-width: 2px; border-radius: 22%; box-shadow: var(--ms-shadow-2); }
+.ms-hud .ms-die.is-empty { box-shadow: none; }
+.ms-hud .ms-log { flex: 1 1 0; min-height: 0; width: min(100%, 78cqw); background: transparent; border: 0; box-shadow: none; padding: 0; border-radius: 0; text-align: center; gap: .45em;
+  font-size: clamp(12px, 2.5cqmin, 16px); overflow-y: auto; scrollbar-width: none; pointer-events: auto;
+  -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+.ms-hud .ms-log::-webkit-scrollbar { display: none; }
+.ms-hud .ms-log__item:first-child { color: var(--ms-text); font-weight: var(--ms-fw-semibold); }
+
+/* Подсказка при наведении на клетку */
+.ms-tip { position: absolute; z-index: var(--ms-z-overlay); pointer-events: none; display: grid; gap: 2px; max-width: 240px; padding: 8px 10px; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); background: var(--ms-surface); color: var(--ms-text); box-shadow: var(--ms-shadow-2); font-size: var(--ms-fs-13); line-height: 1.35; }
+.ms-tip[hidden] { display: none; }
+.ms-tip b { font-size: var(--ms-fs-14); }
+.ms-tip__type { color: var(--ms-text-2); }
+.ms-tip__owner { display: flex; align-items: center; gap: 6px; }
+.ms-tip__owner i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+
+/* Карточка игрока — кнопка: имущество и обмен */
+button.ms-player { font: inherit; color: inherit; text-align: left; width: 100%; cursor: pointer; transition: border-color var(--ms-dur) var(--ms-ease), box-shadow var(--ms-dur) var(--ms-ease); }
+button.ms-player:hover { border-color: var(--ms-line-strong); box-shadow: var(--ms-shadow-1); }
+button.ms-player:focus-visible { outline: none; box-shadow: var(--ms-focus); }
+.ms-player__meta .ms-pill { font-size: 10.5px; padding: 1px 6px; }
+
+/* Нижняя панель правой колонки: кнопки-попапы */
+.ms-dock { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: auto; }
+.ms-dock__btn { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); background: var(--ms-surface); color: var(--ms-text-2); font: var(--ms-fw-semibold) var(--ms-fs-12)/1.2 var(--ms-font-ui); cursor: pointer; }
+.ms-dock__btn:hover { border-color: var(--ms-line-strong); color: var(--ms-text); }
+.ms-dock__btn.is-active { border-color: var(--ms-indigo); background: var(--ms-indigo-bg); color: var(--ms-indigo-text); }
+.ms-dock__btn:focus-visible { outline: none; box-shadow: var(--ms-focus); }
+.ms-dock__ic { font-size: 18px; line-height: 1; }
+.ms-dock__btn .ms-dot { position: absolute; top: 6px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--ms-error); }
+.ms-dock__extra { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ms-dock__extra .ms-signal__panel { top: auto; bottom: calc(100% + 6px); left: 0; right: auto; }
+
+/* Попапы игрового экрана */
+.ms-pop { padding: 0; width: min(560px, calc(100vw - 24px)); max-height: min(88dvh, 780px); overflow: hidden; }
+.ms-pop[open] { display: flex; flex-direction: column; }
+.ms-pop--trade { width: min(780px, calc(100vw - 24px)); }
+.ms-pop__head { display: flex; align-items: center; gap: 6px; padding: 12px 12px 10px 18px; border-bottom: 1px solid var(--ms-line); }
+.ms-pop__title, .ms .ms-pop__title { margin: 0; flex: 1; text-transform: none; letter-spacing: -0.01em; color: var(--ms-text); display: flex; align-items: center; gap: 8px; font: var(--ms-fw-bold) var(--ms-fs-18)/1.25 var(--ms-font-display); min-width: 0; }
+.ms-pop__dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.ms-pop__back { display: inline-grid; place-items: center; width: 32px; height: 32px; margin-left: -10px; padding: 0; border: 0; border-radius: var(--ms-radius-pill); background: transparent; color: var(--ms-text-2); font: 400 26px/1 var(--ms-font-ui); cursor: pointer; }
+.ms-pop__back[hidden] { display: none; }
+.ms-pop__back:hover { background: var(--ms-surface-2); color: var(--ms-text); }
+.ms-pop__body { padding: 14px 18px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.ms-pop h4 { margin: 0 0 8px; font: var(--ms-fw-semibold) var(--ms-fs-13)/1.3 var(--ms-font-ui); color: var(--ms-text-3); text-transform: uppercase; letter-spacing: .04em; }
+.ms-pop--chat .ms-pop__body { height: min(62dvh, 540px); }
+.ms-pop--rules .ms-pop__body .ms-card { padding: 10px 12px; }
+
+.ms-sheet__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ms-sheet__stats > div { display: grid; gap: 2px; padding: 8px 10px; border-radius: var(--ms-radius-md); background: var(--ms-surface-2); }
+.ms-sheet__stats span { font-size: var(--ms-fs-12); color: var(--ms-text-3); }
+.ms-sheet__stats b { font-size: var(--ms-fs-16); }
+.ms-sheet__list { display: grid; gap: 6px; }
+.ms-prop__sub { display: block; font-size: var(--ms-fs-12); color: var(--ms-text-3); }
+.ms-sheet__acts > .ms-btn { flex: 1; }
+.ms-sheet__report { align-self: flex-start; font-size: var(--ms-fs-13); color: var(--ms-text-3); }
+
+.ms-pick__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.ms-pick__btn { display: grid; grid-template-columns: 14px 1fr; gap: 2px 8px; align-items: center; text-align: left; padding: 10px 12px; border: 1.5px solid var(--ms-line); border-radius: var(--ms-radius-md); background: var(--ms-surface); color: var(--ms-text); font: inherit; cursor: pointer; }
+.ms-pick__btn:hover, .ms-pick__btn:focus-visible { border-color: var(--ms-indigo); background: var(--ms-indigo-bg); outline: none; }
+.ms-pick__name { font-weight: var(--ms-fw-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-pick__meta { grid-column: 2; font-size: var(--ms-fs-12); color: var(--ms-text-3); }
+.ms-pick p { margin: 6px 0 0; }
+.ms-tlist { display: grid; gap: 8px; }
+.ms-tcard { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); background: var(--ms-surface); font-size: var(--ms-fs-13); }
+.ms-tcard.is-incoming { border-color: var(--ms-amber); background: var(--ms-amber-bg); }
+.ms-tcard:not(.is-open) { opacity: .7; }
+.ms-tcard__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ms-tcard__cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ms-tcard__label { margin-bottom: 4px; font-size: var(--ms-fs-11); color: var(--ms-text-3); text-transform: uppercase; letter-spacing: .04em; }
+.ms-tcard ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.ms-tcard li { display: flex; align-items: center; gap: 6px; }
+.ms-tcard li i { width: 4px; height: 14px; border-radius: 2px; flex: none; }
+.ms-tcard__cash { font-weight: var(--ms-fw-bold); }
+.ms-tcard p { margin: 0; }
+
+.ms-deal { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: start; }
+.ms-deal__col { display: grid; gap: 8px; padding: 10px; border-radius: var(--ms-radius-lg); background: var(--ms-surface-2); }
+.ms-deal__col h4 { margin: 0; }
+.ms-deal__col--give h4 { color: var(--ms-amber-ink); }
+.ms-deal__col--get h4 { color: var(--ms-ok-ink); }
+.ms-deal__swap { align-self: center; font-size: 22px; color: var(--ms-text-3); }
+.ms-deal__list { display: grid; gap: 6px; max-height: 320px; overflow-y: auto; }
+.ms-deal__item { display: grid; grid-template-columns: auto 5px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 10px; border: 1.5px solid var(--ms-line); border-radius: var(--ms-radius-md); background: var(--ms-surface); cursor: pointer; }
+.ms-deal__item:has(input:checked) { border-color: var(--ms-indigo); background: var(--ms-indigo-bg); }
+.ms-deal__item.is-off { opacity: .55; cursor: not-allowed; }
+.ms-deal__item input { margin: 0; accent-color: var(--ms-indigo); }
+.ms-deal__bar { align-self: stretch; border-radius: 3px; }
+.ms-deal__name { display: grid; font-weight: var(--ms-fw-semibold); font-size: var(--ms-fs-14); }
+.ms-deal__name small { font-weight: var(--ms-fw-regular); font-size: var(--ms-fs-12); color: var(--ms-text-3); }
+.ms-deal__price { font-size: var(--ms-fs-13); color: var(--ms-text-2); font-variant-numeric: tabular-nums; }
+.ms-deal__cash { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; align-items: center; font-size: var(--ms-fs-13); font-weight: var(--ms-fw-semibold); }
+.ms-deal__cash input { width: 100%; box-sizing: border-box; min-height: var(--ms-control); padding: 0 10px; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-sm); background: var(--ms-surface); color: var(--ms-text); font: inherit; }
+.ms-deal__cash small { grid-column: 2; font-weight: var(--ms-fw-regular); }
+.ms-deal__sum { display: grid; gap: 6px; padding: 10px 12px; border: 1px dashed var(--ms-line-strong); border-radius: var(--ms-radius-md); font-size: var(--ms-fs-14); }
+.ms-deal__sum p { margin: 0; }
+.ms-deal__row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px; }
+.ms-deal__row > span { color: var(--ms-text-3); }
+.ms-deal__bal { font-weight: var(--ms-fw-semibold); }
+.ms-deal__bal.is-up, .ms-deal__notes .is-up { color: var(--ms-ok-ink); }
+.ms-deal__bal.is-down, .ms-deal__notes .is-down { color: var(--ms-error-ink); }
+.ms-deal__notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--ms-fs-13); }
+.ms-deal__gdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.ms-action .ms-tcard { background: var(--ms-amber-bg); }
+
+@media (max-width: 900px) {
+  .ms-room .ms-dock { order: 2; margin: 0; }
+  .ms-room .ms-col--center { order: 3; }
+  .ms-room .ms-action { order: 4; }
+  .ms-room #ms-cellinfo { order: 5; }
+  .ms-room .ms-dock__extra { order: 7; }
+  .ms-room button.ms-player { width: auto; }
+  .ms-dock__btn { flex-direction: row; justify-content: center; padding: 6px 4px; }
+  .ms-dock__ic { font-size: 15px; }
+}
+@media (max-width: 600px) {
+  .ms-deal { grid-template-columns: 1fr; }
+  .ms-deal__swap { justify-self: center; transform: rotate(90deg); }
+  .ms-deal__list { max-height: 220px; }
+  .ms-dock__btn { flex-direction: column; gap: 2px; font-size: 11px; padding: 5px 2px; }
+  .ms-room button.ms-player { width: auto; }
+  .ms-pop { max-height: 92dvh; }
+}
+
+/* Журнал: всплывающие события в левом нижнем углу (не больше трёх) и попап с историей */
+.ms-hudlink { border: 0; background: none; padding: 2px 6px; color: var(--ms-indigo-text); font: var(--ms-fw-semibold) var(--ms-fs-13)/1.3 var(--ms-font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ms-hud .ms-hudlink { font-size: clamp(12px, 2.5cqmin, 16px); margin-top: 1cqmin; }
+.ms-feed { position: fixed; left: 16px; bottom: 16px; z-index: var(--ms-z-toast); display: flex; flex-direction: column; gap: 6px; width: min(220px, calc(100vw - 32px)); pointer-events: none; }
+.ms-feed__item { pointer-events: auto; text-align: left; padding: 9px 12px; border: 1px solid var(--ms-line); border-left: 4px solid var(--ms-line-strong); border-radius: var(--ms-radius-md); background: var(--ms-surface); color: var(--ms-text); box-shadow: var(--ms-shadow-2); font: var(--ms-fw-medium) var(--ms-fs-13)/1.35 var(--ms-font-ui); cursor: pointer; animation: ms-feed-in .25s var(--ms-ease); transition: opacity .3s var(--ms-ease), transform .3s var(--ms-ease); }
+.ms-feed__item.is-gone { opacity: 0; transform: translateX(-12px); }
+.ms-feed__item--auction { border-left-color: var(--ms-amber); }
+.ms-feed__item--buy { border-left-color: var(--ms-ok); }
+.ms-feed__item--pay, .ms-feed__item--debt { border-left-color: var(--ms-error); }
+.ms-feed__item--trade { border-left-color: var(--ms-indigo); }
+.ms-feed__item--card { border-left-color: var(--ms-teal); }
+@keyframes ms-feed-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ms-feed__item { animation: none; transition: none; } }
+@media (max-width: 900px) { .ms-feed { bottom: auto; top: 64px; left: 8px; right: 8px; width: auto; } }
+
+.ms-pop--log { width: min(640px, calc(100vw - 24px)); }
+.ms-jfilter { display: grid; gap: 6px; }
+.ms-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ms-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-pill); background: var(--ms-surface); color: var(--ms-text-2); font: var(--ms-fw-medium) var(--ms-fs-13)/1.2 var(--ms-font-ui); cursor: pointer; }
+.ms-chip i { width: 9px; height: 9px; border-radius: 50%; }
+.ms-chip:hover { border-color: var(--ms-line-strong); }
+.ms-chip.is-on { border-color: var(--ms-indigo); background: var(--ms-indigo-bg); color: var(--ms-indigo-text); }
+.ms-journal { list-style: none; margin: 0; padding: 0; display: grid; }
+.ms-jrow { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; gap: 8px; align-items: baseline; padding: 7px 2px; border-bottom: 1px solid var(--ms-line-faint); font-size: var(--ms-fs-14); }
+.ms-jrow__dot { width: 9px; height: 9px; border-radius: 50%; align-self: center; }
+.ms-jrow__kind { font-size: var(--ms-fs-11); color: var(--ms-text-3); text-transform: uppercase; letter-spacing: .04em; }
+.ms-jrow time { font-size: var(--ms-fs-12); color: var(--ms-text-4); font-variant-numeric: tabular-nums; }
+.ms-jrow--pay .ms-jrow__text { color: var(--ms-error-ink); }
+.ms-jrow--buy .ms-jrow__text { color: var(--ms-ok-ink); }
+.ms-bids { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: var(--ms-fs-13); color: var(--ms-text-2); }
+.ms-bids li:first-child { color: var(--ms-text); font-weight: var(--ms-fw-semibold); }
+@media (min-width: 1680px) { .ms-feed { width: 260px; } }
