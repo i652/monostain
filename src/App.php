@@ -1373,7 +1373,7 @@ final class App
     private function renderGames(): void
     {
         $viewer = $this->requireAuth();
-        $games = $this->gameService->listGamesForUser($viewer);
+        $page = $this->gameService->myGamesPage($viewer);
         $title = 'Мои игры - Моностейн';
         $description = 'Список игр';
         require dirname(__DIR__) . '/templates/game_list.php';

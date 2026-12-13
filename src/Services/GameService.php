@@ -973,6 +973,118 @@ final class GameService
         return $this->games->listGamesForUser((int) $actor['sub']);
     }
 
+    /**
+     * Страница «Мои игры»: карточки партий с тем, что важно игроку — чей ход, соперники,
+     * место и капитал по кругам (для графика), плюс общая статистика.
+     * @return array{live: list<array>, done: list<array>, stats: array}
+     */
+    public function myGamesPage(array $actor): array
+    {
+        $uid = (int) $actor['sub'];
+        $live = [];
+        $done = [];
+        foreach ($this->games->listGamesForUser($uid, 60) as $g) {
+            $card = $this->gameCard($g);
+            if ($card === null) {
+                continue;
+            }
+            if (in_array($card['status'], ['waiting', 'active'], true)) {
+                $live[] = $card;
+            } else {
+                $done[] = $card;
+            }
+        }
+        // Сначала партии, где ждут вашего хода
+        usort($live, static fn(array $a, array $b): int => [$b['my_turn'], $b['status'] === 'active'] <=> [$a['my_turn'], $a['status'] === 'active']);
+        $stats = $this->games->userGameStats($uid);
+        return ['live' => $live, 'done' => array_slice($done, 0, 30), 'stats' => [
+            'played' => (int) $stats['played'],
+            'wins' => (int) $stats['wins'],
+            'win_rate' => $stats['played'] > 0 ? (int) round($stats['wins'] * 100 / $stats['played']) : 0,
+            'best_cash' => (int) $stats['best_cash'],
+        ]];
+    }
+
+    private function gameCard(array $g): ?array
+    {
+        $status = (string) ($g['status'] ?? '');
+        if ($status === 'cancelled') {
+            return null;
+        }
+        $card = [
+            'id' => (string) $g['id'],
+            'status' => $status,
+            'board' => (string) (($g['board_template_name'] ?? '') ?: 'Поле'),
+            'art' => null,
+            'mode' => 'classic',
+            'mode_title' => Engine::MODES['classic']['title'],
+            'round' => 0,
+            'players' => [],
+            'max' => (int) ($g['max_players'] ?? 0),
+            'count' => (int) ($g['players_count'] ?? 0),
+            'my_turn' => false,
+            'turn_name' => null,
+            'place' => null,
+            'won' => false,
+            'worth' => null,
+            'curve' => [],
+            'date' => (string) (($g['finished_at'] ?? null) ?: (($g['started_at'] ?? null) ?: ($g['created_at'] ?? ''))),
+        ];
+        $theme = (string) ($g['board_theme'] ?? '');
+        $card['art'] = $theme !== '' ? self::boardArt($theme) : null;
+        $settings = is_string($g['settings'] ?? null) ? (json_decode($g['settings'], true) ?: []) : (array) ($g['settings'] ?? []);
+        $mode = (string) ($settings['mode'] ?? ($settings['rules']['mode'] ?? 'classic'));
+        if (isset(Engine::MODES[$mode])) {
+            $card['mode'] = $mode;
+            $card['mode_title'] = Engine::MODES[$mode]['title'];
+        }
+        if (($g['state'] ?? null) === null) {
+            return $card;
+        }
+        try {
+            $state = $this->decodeState($g);
+        } catch (\Throwable) {
+            return $card;
+        }
+        $e = new Engine($state, time());
+        $me = $e->playerIndex((int) ($g['my_player_id'] ?? 0));
+        $mode = (string) ($state['rules']['mode'] ?? 'classic');
+        if (isset(Engine::MODES[$mode])) {
+            $card['mode'] = $mode;
+            $card['mode_title'] = Engine::MODES[$mode]['title'];
+        }
+        $theme = (string) ($state['board']['theme'] ?? '');
+        if ($theme !== '') {
+            $card['art'] = self::boardArt($theme);
+        }
+        $card['round'] = (int) ($state['round'] ?? 0);
+        foreach ($state['players'] as $i => $p) {
+            $card['players'][] = ['name' => (string) $p['name'], 'color' => (int) ($p['color'] ?? $i), 'bot' => (bool) ($p['bot'] ?? false),
+                'out' => (bool) ($p['out'] ?? false), 'me' => $i === $me, 'turn' => $status === 'active' && $i === (int) ($state['turn'] ?? -1)];
+        }
+        $card['count'] = count($state['players']);
+        if ($me >= 0) {
+            $card['worth'] = $e->netWorth($me);
+            foreach ($state['history'] ?? [] as $pt) {
+                $card['curve'][] = (int) ($pt['w'][$me] ?? 0);
+            }
+        }
+        if ($status === 'active' && ($state['phase'] ?? '') !== 'finished') {
+            $turn = (int) ($state['turn'] ?? -1);
+            $card['turn_name'] = isset($state['players'][$turn]) ? (string) $state['players'][$turn]['name'] : null;
+            if ($me >= 0 && !$state['players'][$me]['out']) {
+                $card['my_turn'] = array_diff($e->actionsFor($me), ['trade_offer', 'resign']) !== [];
+            }
+        }
+        if (($status === 'finished' || ($state['phase'] ?? '') === 'finished') && $me >= 0) {
+            $card['status'] = 'finished';
+            $place = array_search($me, Engine::placings($state), true);
+            $card['place'] = $place === false ? null : $place + 1;
+            $card['won'] = $card['place'] === 1;
+        }
+        return $card;
+    }
+
     public function adminGamesDashboard(array $actor): array
     {
         $this->requireAdmin($actor);
