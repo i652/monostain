@@ -413,6 +413,16 @@ CREATE TABLE IF NOT EXISTS season_progress (
   PRIMARY KEY (user_id, season)
 );
 
+-- Задания сезона: прогресс по периоду (d:YYYY-MM-DD или w:YYYY-Www, по Москве).
+CREATE TABLE IF NOT EXISTS quest_progress (
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  period_key VARCHAR(16) NOT NULL,
+  quest VARCHAR(24) NOT NULL,
+  progress INT NOT NULL DEFAULT 0,
+  done_at TIMESTAMPTZ,
+  PRIMARY KEY (user_id, period_key, quest)
+);
+
 -- ---------------------------------------------------------------------------
 -- Ограничение частоты запросов (фиксированное окно на ключ).
 CREATE UNLOGGED TABLE IF NOT EXISTS rate_limits (

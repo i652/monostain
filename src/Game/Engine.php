@@ -443,6 +443,7 @@ final class Engine
             throw new GameError('Туда с этой клетки не пройти');
         }
         unset($this->s['pending']['options']);
+        $this->stat($pi, 'forks');
         $this->s['phase'] = 'moving';
         $this->stepTo($pi, $to);
         $this->s['pending']['steps']--;
@@ -596,6 +597,7 @@ final class Engine
         $p['cash'] -= $cell['price'];
         $this->s['props'][$pos] = ['owner' => $pi, 'houses' => 0, 'mortgaged' => false];
         $this->event('buy', ['player' => $pi, 'pos' => $pos, 'price' => $cell['price']]);
+        $this->stat($pi, 'buys');
         $this->log('buy', "{$p['name']} покупает «{$cell['name']}» за {$cell['price']}.");
         unset($p);
         $this->toPhase('act');
@@ -686,6 +688,8 @@ final class Engine
             $this->s['players'][$w]['cash'] -= $a['bid'];
             $this->s['props'][$pos] = ['owner' => $w, 'houses' => 0, 'mortgaged' => false];
             $this->event('buy', ['player' => $w, 'pos' => $pos, 'price' => $a['bid']]);
+            $this->stat($w, 'buys');
+            $this->stat($w, 'auctions');
             $this->log('auction', $this->s['players'][$w]['name'] . " выигрывает аукцион: «{$cell['name']}» за {$a['bid']}.");
         } else {
             $this->log('auction', "Никто не купил «{$cell['name']}».");
@@ -707,6 +711,7 @@ final class Engine
             $p['cash'] -= $amount;
             if ($to !== null) {
                 $this->s['players'][$to]['cash'] += $amount;
+                $this->stat($to, 'earned', $amount);
             }
             $this->event('pay', ['from' => $pi, 'to' => $to, 'amount' => $amount]);
             $this->log('pay', "{$p['name']} платит {$amount}" . ($to !== null ? ' игроку ' . $this->s['players'][$to]['name'] : '') . " ({$reason}).");
@@ -988,6 +993,7 @@ final class Engine
         $this->s['props'][$pos]['houses']++;
         $h = $this->s['props'][$pos]['houses'];
         $this->event('build', ['player' => $pi, 'pos' => $pos, 'houses' => $h]);
+        $this->stat($pi, 'builds');
         $this->log('build', $this->s['players'][$pi]['name'] . ' строит ' . ($h === 5 ? 'отель' : 'дом') . " на «{$cell['name']}» за {$cell['house']}.");
     }
 
@@ -1145,6 +1151,8 @@ final class Engine
         $this->s['players'][$t['from']]['cash'] += $t['get_cash'] - $t['give_cash'];
         $this->s['players'][$t['to']]['cash'] += $t['give_cash'] - $t['get_cash'];
         $this->s['trades'][$id]['status'] = 'accepted';
+        $this->stat($t['from'], 'trades');
+        $this->stat($t['to'], 'trades');
         $this->event('trade', ['id' => $id, 'status' => 'accepted']);
         $this->log('trade', $this->s['players'][$pi]['name'] . ' принимает сделку от ' . $this->s['players'][$t['from']]['name'] . '.');
     }
@@ -1386,6 +1394,12 @@ final class Engine
     private function event(string $type, array $data): void
     {
         $this->events[] = ['type' => $type] + $data;
+    }
+
+    /** Счётчики для заданий сезона: buys, auctions, builds, forks, trades, earned. */
+    private function stat(int $pi, string $key, int $n = 1): void
+    {
+        $this->s['players'][$pi]['stats'][$key] = ($this->s['players'][$pi]['stats'][$key] ?? 0) + $n;
     }
 
     private function log(string $kind, string $text): void

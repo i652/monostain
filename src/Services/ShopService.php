@@ -76,6 +76,7 @@ final class ShopService
             'xp_in_level' => $level >= $s['levels'] ? $s['xp_per_level'] : $xp % $s['xp_per_level'],
             'has_pass' => $this->truthy($p['has_pass']),
             'rewards' => $rewards,
+            'quests' => $this->questsView($userId),
         ];
     }
 
@@ -172,6 +173,56 @@ final class ShopService
             $xp *= 2;
         }
         $this->shop->addSeasonXp($userId, Catalog::SEASON['code'], $xp);
+    }
+
+    /**
+     * Засчитывает партию в задания сезона. $metrics — счётчики игрока (games, wins, buys…).
+     * За выполненное задание сразу начисляется опыт (подписчикам — тоже вдвое).
+     * @return list<string> названия заданий, выполненных этой партией
+     */
+    public function progressQuests(int $userId, array $metrics, ?\DateTimeImmutable $now = null): array
+    {
+        $now ??= new \DateTimeImmutable();
+        $plus = $this->truthy($this->shop->userShopRow($userId)['has_plus'] ?? false);
+        $done = [];
+        foreach (Catalog::activeQuests($userId, $now) as $period => $quests) {
+            foreach ($quests as $code => $q) {
+                $delta = (int) ($metrics[$q['metric']] ?? 0);
+                if ($delta <= 0) {
+                    continue;
+                }
+                if ($this->shop->addQuestProgress($userId, $period, $code, $delta, (int) $q['goal'])) {
+                    $this->shop->addSeasonXp($userId, Catalog::SEASON['code'], $q['xp'] * ($plus ? 2 : 1));
+                    $done[] = $q['title'];
+                }
+            }
+        }
+        return $done;
+    }
+
+    /** Задания для витрины: ежедневные и еженедельные с прогрессом и временем сброса. */
+    public function questsView(int $userId, ?\DateTimeImmutable $now = null): array
+    {
+        $now ??= new \DateTimeImmutable();
+        $active = Catalog::activeQuests($userId, $now);
+        $rows = $this->shop->questRows($userId, array_keys($active));
+        $tz = new \DateTimeZone(Catalog::QUEST_TZ);
+        $local = $now->setTimezone($tz);
+        $resets = [
+            'd' => $local->modify('tomorrow')->format(DATE_ATOM),
+            'w' => $local->modify('next monday')->setTime(0, 0)->format(DATE_ATOM),
+        ];
+        $out = [];
+        foreach ($active as $period => $quests) {
+            $kind = $period[0] === 'd' ? 'daily' : 'weekly';
+            $list = [];
+            foreach ($quests as $code => $q) {
+                $r = $rows[$period . '|' . $code] ?? ['progress' => 0, 'done' => false];
+                $list[] = ['code' => $code, 'title' => $q['title'], 'goal' => $q['goal'], 'xp' => $q['xp'], 'progress' => $r['progress'], 'done' => $r['done']];
+            }
+            $out[$kind] = ['resets_at' => $resets[$period[0]], 'items' => $list];
+        }
+        return $out;
     }
 
     // ------------------------------------------------------------------ заказы

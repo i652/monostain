@@ -406,8 +406,15 @@ final class GameService
         }
         $humans = array_values(array_filter($this->games->listPlayers($gameId), fn(array $r): bool => !$this->truthy($r['is_bot']) && $r['user_id'] !== null));
         $winnerId = $state['winner'] !== null ? (int) $state['players'][$state['winner']]['id'] : null;
+        $statsById = [];
+        foreach ($state['players'] as $p) {
+            $statsById[(int) $p['id']] = $p['stats'] ?? [];
+        }
         foreach ($humans as $row) {
-            $this->shop->awardGameXp((int) $row['user_id'], (int) $row['id'] === $winnerId, count($humans) >= 2);
+            $won = (int) $row['id'] === $winnerId;
+            $this->shop->awardGameXp((int) $row['user_id'], $won, count($humans) >= 2);
+            $metrics = ['games' => 1, 'wins' => $won ? 1 : 0] + array_map('intval', $statsById[(int) $row['id']] ?? []);
+            $this->shop->progressQuests((int) $row['user_id'], $metrics);
         }
     }
 
