@@ -239,7 +239,11 @@ map $http_upgrade $monostain_connection_upgrade {
 server {
   listen 80;
   listen [::]:80;
-  server_name __SERVER_NAME__;
+  server_name __SERVER_NAMES__;
+  # Один адрес сайта: WebSocket сверяет Origin с APP_URL, поэтому www уводим на основной домен.
+  if ($host = www.__SERVER_NAME__) {
+    return 301 $scheme://__SERVER_NAME__$request_uri;
+  }
   root /srv/monostain/current/public;
   index index.php;
   client_max_body_size 14m;
@@ -298,7 +302,9 @@ server {
   }
 }
 EOF
-sed -i "s/__SERVER_NAME__/$SERVER_NAME/" "$VHOST"
+SERVER_NAMES=$SERVER_NAME
+if [[ -n "$DOMAIN" ]]; then SERVER_NAMES="$DOMAIN www.$DOMAIN"; fi
+sed -i "s/__SERVER_NAMES__/$SERVER_NAMES/; s/__SERVER_NAME__/$SERVER_NAME/g" "$VHOST"
 ln -sfn "$VHOST" "/etc/nginx/sites-enabled/$APP.conf"
 nginx -t
 systemctl reload nginx
@@ -323,7 +329,16 @@ if [[ -n "$DOMAIN" && -n "$EMAIL" ]]; then
   say "HTTPS для $DOMAIN"
   RESOLVED=$(getent ahostsv4 "$DOMAIN" | awk 'NR==1 {print $1}')
   if [[ "$RESOLVED" == "$PUBLIC_IP" ]]; then
-    certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "$EMAIL" --redirect --keep-until-expiring
+    CERT_NAMES=(-d "$DOMAIN")
+    if [[ "$(getent ahostsv4 "www.$DOMAIN" | awk 'NR==1 {print $1}')" == "$PUBLIC_IP" ]]; then
+      CERT_NAMES+=(-d "www.$DOMAIN")
+    else
+      warn "www.$DOMAIN не указывает на сервер — сертификат только для $DOMAIN."
+    fi
+    certbot --nginx "${CERT_NAMES[@]}" --cert-name "$DOMAIN" --expand --non-interactive --agree-tos -m "$EMAIL" --redirect --keep-until-expiring
+    # Сайт переехал с IP на домен: адрес и защищённые cookie в .env, WebSocket сверяет Origin с APP_URL.
+    sed -i -E "s|^APP_URL=.*|APP_URL=https://$DOMAIN|; s|^AUTH_COOKIE_SECURE=.*|AUTH_COOKIE_SECURE=1|" "$ENV_FILE"
+    systemctl restart "$APP-ws" 2>/dev/null || true
   else
     warn "Домен $DOMAIN указывает на '${RESOLVED:-никуда}', а сервер — $PUBLIC_IP."
     warn "Настройте DNS (A-запись) и запустите скрипт ещё раз с теми же параметрами — сертификат выпустится."

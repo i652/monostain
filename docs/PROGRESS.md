@@ -185,6 +185,7 @@
 - `deploy/provision.sh` — подготовка Ubuntu 24.04 одним запуском от root: последняя версия PHP из `ppa:ondrej/php`, PostgreSQL 16, nginx, свой пользователь `monostain`, свой пул php-fpm, vhost, база и роль, cron (`tick.php` раз в минуту, `backup.php` ночью), сервис `monostain-ws` под будущий WebSocket, ufw, HTTPS через certbot. Повторный запуск безопасен.
 - `deploy/release.sh` + `.github/workflows/deploy.yml`: на push в `main` тесты, архив коммита по SSH в `/srv/monostain/releases/<sha>`, миграции, переключение `current`, reload php-fpm, проверка `/api/v1/health` и откат на прошлый релиз при ошибке. Пока нет секретов, выкладка пропускается.
 - Доли тика: cron вызывает `deploy/tick-cron.sh`, тот запускает `bin/tick.php 55 <доля>` по `TICK_SHARDS` из `.env` — для второй доли достаточно поменять `.env`.
+- Домен `monostain.ru`: `www` уводится на основной адрес, сертификат на оба имени; после выпуска сертификата `.env` переключается на `https://monostain.ru` автоматически.
 - Инструкция для владельца — `docs/DEPLOY.md`. Проверено на чистой Ubuntu 24.04 в контейнере: подготовка, 7 выкладок подряд, чистка релизов, откат, cron-скрипты.
 
 ## WebSocket (готово, для VPS)
