@@ -31,10 +31,41 @@ final class GameService
     private ?PushService $push = null;
     /** @var (callable(list<int>): array<int,string>)|null */
     private $clubTags = null;
+    private ?\Stain\Repositories\AchievementRepository $achievements = null;
 
     public function setPush(?PushService $push): void
     {
         $this->push = $push;
+    }
+
+    public function setAchievements(?\Stain\Repositories\AchievementRepository $repo): void
+    {
+        $this->achievements = $repo;
+    }
+
+    /** Выдать достижения (с опытом сезона за новые). @return list<string> новые */
+    public function grantAchievements(int $userId, array $codes, ?string $gameId): array
+    {
+        $new = [];
+        foreach (array_unique($codes) as $code) {
+            if (isset(\Stain\Game\Achievements::LIST[$code]) && $this->achievements?->grant($userId, $code, $gameId)) {
+                $new[] = $code;
+                $this->shop?->awardXp($userId, (int) \Stain\Game\Achievements::LIST[$code]['xp']);
+            }
+        }
+        return $new;
+    }
+
+    /** Витрина достижений для профиля. */
+    public function achievementsView(int $userId): array
+    {
+        $got = $this->achievements?->forUser($userId) ?? [];
+        $out = [];
+        foreach (\Stain\Game\Achievements::LIST as $code => $a) {
+            $out[] = ['code' => $code, 'title' => $a['title'], 'desc' => $a['desc'], 'icon' => $a['icon'], 'xp' => $a['xp'], 'at' => $got[$code] ?? null];
+        }
+        usort($out, static fn($x, $y) => [($y['at'] !== null), $y['at'] ?? 0] <=> [($x['at'] !== null), $x['at'] ?? 0]);
+        return $out;
     }
 
     /** Источник тегов клубов: fn(list<int> $userIds): array<userId, TAG>. */
@@ -583,9 +614,26 @@ final class GameService
             $wonById[(int) $p['id']] = self::isWinner($state, $i);
         }
         $game = $this->games->findGameById($gameId);
-        $eventBonus = $game !== null && is_array($this->settings($game)['event'] ?? null) && (int) $state['round'] >= \Stain\Game\WeeklyEvent::MIN_ROUNDS;
+        $gSettings = $game !== null ? $this->settings($game) : [];
+        $eventBonus = is_array($gSettings['event'] ?? null) && (int) $state['round'] >= \Stain\Game\WeeklyEvent::MIN_ROUNDS;
+        $indexById = [];
+        foreach ($state['players'] as $i => $p) {
+            $indexById[(int) $p['id']] = $i;
+        }
         foreach ($humans as $row) {
             $won = $wonById[(int) $row['id']] ?? false;
+            if ($this->achievements !== null && isset($indexById[(int) $row['id']])) {
+                $gs = $this->games->userGameStats((int) $row['user_id']);
+                $codes = \Stain\Game\Achievements::forGame($state, $indexById[(int) $row['id']], [
+                    'ranked' => !empty($gSettings['ranked']), 'humans' => count($humans),
+                    'event' => $gSettings['event']['code'] ?? null, 'played' => (int) $gs['played'], 'wins' => (int) $gs['wins'],
+                ]);
+                try {
+                    $this->grantAchievements((int) $row['user_id'], $codes, $gameId);
+                } catch (\Throwable $e) {
+                    \Stain\Log::exception($e, 'достижения');
+                }
+            }
             $this->shop->awardGameXp((int) $row['user_id'], $won, count($humans) >= 2);
             if ($eventBonus) {
                 $this->shop->awardXp((int) $row['user_id'], \Stain\Game\WeeklyEvent::BONUS_XP);
@@ -696,6 +744,10 @@ final class GameService
             if ($humans === 1) {
                 $out['advice'] = Bot::advice($state, $me);
             }
+        }
+        if ($game['status'] === 'finished' && $self !== null && $this->achievements !== null) {
+            $out['achievements'] = array_map(static fn(string $c): array => ['code' => $c] + \Stain\Game\Achievements::LIST[$c],
+                array_values(array_filter($this->achievements->forGame($userId, (string) $game['id']), static fn($c) => isset(\Stain\Game\Achievements::LIST[$c]))));
         }
         $ev = $this->settings($game)['event'] ?? null;
         if (is_array($ev)) {

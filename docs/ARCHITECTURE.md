@@ -149,6 +149,10 @@ roll → (branch)* → buy | auction | debt | act → act → следующий
 
 `WeeklyEvent::current()` выбирает событие по номеру недели (МСК). `createGame` с `event: true` строит правила через `WeeklyEvent::rules()` → `Engine::normalizeRules(['mode'=>'classic','event'=>код])`; поправка применяется после `fixed` версии правил, поэтому переживает повторную нормализацию. `settings.event` хранит код, неделю и название; `awardSeasonXp` добавляет бонус при `round >= MIN_ROUNDS`.
 
+## Достижения
+
+`Achievements::forGame($state, $pi, $ctx)` — чистая проверка; `GameService::awardSeasonXp` вызывает её для каждого человека и `grantAchievements` (таблица `user_achievements`, PK user+code, опыт только за новое). Турнир выдаёт `champion` из `TournamentService::awardPrizes`. Снимок законченной партии несёт `achievements` — новые для зрителя-участника.
+
 ## Web Push
 
 `GameService::persist` ставит в `push_queue` «ваш ход» для людей с ожидающим действием; `createInvite` — «друг зовёт». `bin/tick.php` вызывает `PushService::deliverDue`, который перед отправкой «вашего хода» ещё раз проверяет, что ход всё ещё за игроком и игрок не онлайн. Включается при заданных `VAPID_PUBLIC_KEY` и `VAPID_PRIVATE_PEM`; клиент видит ключ в `<meta name="ms-push-key">`.

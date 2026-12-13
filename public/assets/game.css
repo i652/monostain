@@ -474,3 +474,11 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-event__title { margin: 0; }
 .ms-event p { margin: 0; }
 
+/* Достижения */
+.ms-ach__grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.ms-ach__item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--ms-line); border-radius: 10px; }
+.ms-ach__item.is-locked { opacity: .5; }
+.ms-ach__item.is-locked .ms-ach__icon { filter: grayscale(1); }
+.ms-ach__icon { font-size: 24px; line-height: 1; }
+.ms-ach-new { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+

@@ -361,6 +361,15 @@
       (extra ? " data-extra='" + esc(JSON.stringify(extra)) + "'" : '') + '>' + label + '</button>';
   }
 
+  // Новые достижения за эту партию.
+  function achievementsLine() {
+    var list = (S.snap && S.snap.achievements) || [];
+    if (!list.length) return '';
+    return '<div class="ms-ach-new"><span class="small muted">Новые достижения:</span> ' + list.map(function (a) {
+      return '<span class="ms-pill ms-pill--amber" title="' + esc(a.desc) + '">' + esc(a.icon) + ' ' + esc(a.title) + ' +' + a.xp + '</span>';
+    }).join(' ') + ' <a class="small" href="/profile">все</a></div>';
+  }
+
   // Итог рейтинговой партии: «+24 → 1024» у себя, ссылка на таблицу.
   function ratingLine(s) {
     if (S.snap && S.snap.event) {
@@ -423,7 +432,7 @@
     if (s.phase === 'finished') {
       var w = s.winner !== null && s.winner !== undefined ? s.players[s.winner] : null;
       out = '<div class="ms-action__title">' + (w ? 'Победил ' + esc(w.name) : 'Партия окончена') + '</div>' +
-        ratingLine(s) +
+        ratingLine(s) + achievementsLine() +
         '<p class="muted small">Перед партией сервер показал отпечаток секрета, из которого считались все броски. Теперь секрет раскрыт — проверьте, что кубики никто не подкручивал.</p>' +
         '<div class="ms-action__row"><a class="ms-btn ms-btn--primary" href="/game/new">Новая партия</a>' +
         (s.history ? '<button type="button" class="ms-btn" data-summary>Итоги партии</button>' : '') +
