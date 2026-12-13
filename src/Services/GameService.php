@@ -57,7 +57,8 @@ final class GameService
         if ($tpl === null) {
             throw new \InvalidArgumentException('Выберите поле для игры');
         }
-        if (!$this->truthy($tpl['is_published'] ?? false) && ($actor['role'] ?? '') !== 'admin') {
+        $ownDraft = $this->truthy($tpl['is_player_board'] ?? false) && (int) $tpl['created_by'] === (int) $actor['sub'];
+        if (!$this->truthy($tpl['is_published'] ?? false) && ($actor['role'] ?? '') !== 'admin' && !$ownDraft) {
             throw new \InvalidArgumentException('Это поле ещё не опубликовано');
         }
         $settings = [
@@ -771,7 +772,7 @@ final class GameService
         if (!isset($actor['sub'])) {
             throw new \RuntimeException('Unauthorized');
         }
-        $rows = ($actor['role'] ?? '') === 'admin' ? $this->games->listBoardTemplates() : $this->games->listPublishedBoardTemplates();
+        $rows = ($actor['role'] ?? '') === 'admin' ? $this->games->listBoardTemplates() : $this->games->listBoardTemplatesForUser((int) $actor['sub']);
         $out = [];
         foreach ($rows as $row) {
             $board = $this->loadBoard((int) $row['id']);
@@ -781,6 +782,7 @@ final class GameService
                 'name' => (string) $row['name'],
                 'description' => (string) ($row['description'] ?? ''),
                 'published' => $this->truthy($row['is_published']),
+                'author' => $this->truthy($row['is_player_board'] ?? false) ? (string) ($row['author'] ?? '') : '',
                 'cells' => count($board['cells']),
                 'branches' => $branches,
                 'valid' => Board::validate($board) === [],
@@ -804,15 +806,79 @@ final class GameService
     /** Данные редактора: поле в формате движка. */
     public function getBoardEditorData(array $actor, ?int $templateId): array
     {
-        $this->requireAdmin($actor);
+        $this->requireBoardAuthor($actor);
         if ($templateId === null) {
             return ['template' => null, 'board' => ['cells' => [], 'links' => []]];
         }
+        $tpl = $this->editableTemplate($actor, $templateId);
+        return ['template' => $tpl, 'board' => $this->loadBoard($templateId)];
+    }
+
+    // ------------------------------------------------------------------ поля игроков
+
+    public const PLAYER_BOARDS_MAX = 5;
+
+    /** Рисовать поля могут админ и подписчики «Моностейн+». */
+    public function canAuthorBoards(array $actor): bool
+    {
+        return ($actor['role'] ?? '') === 'admin' || ($this->shop?->hasPlus((int) $actor['sub']) ?? false);
+    }
+
+    private function requireBoardAuthor(array $actor): void
+    {
+        if (!$this->canAuthorBoards($actor)) {
+            throw new \InvalidArgumentException('Свои поля доступны с подпиской «Моностейн+»');
+        }
+    }
+
+    /** Шаблон, который этот пользователь может править: админ — любой, игрок — только свой. */
+    private function editableTemplate(array $actor, int $templateId): array
+    {
         $tpl = $this->games->findBoardTemplateById($templateId);
         if ($tpl === null) {
             throw new \RuntimeException('Not found');
         }
-        return ['template' => $tpl, 'board' => $this->loadBoard($templateId)];
+        if (($actor['role'] ?? '') !== 'admin' && ((int) $tpl['created_by'] !== (int) $actor['sub'] || !$this->truthy($tpl['is_player_board'] ?? false))) {
+            throw new \RuntimeException('Not found');
+        }
+        return $tpl;
+    }
+
+    /** Мои поля (страница /boards): статус проверки и замечание модератора. */
+    public function myBoards(array $actor): array
+    {
+        return array_map(fn(array $t): array => [
+            'id' => (int) $t['id'],
+            'name' => (string) $t['name'],
+            'published' => $this->truthy($t['is_published']),
+            'review_status' => (string) ($t['review_status'] ?? 'none'),
+            'review_note' => $t['review_note'] ?? null,
+        ], $this->games->listBoardTemplatesByOwner((int) $actor['sub']));
+    }
+
+    public function boardsForReview(array $actor): array
+    {
+        $this->requireAdmin($actor);
+        return $this->games->listBoardsForReview();
+    }
+
+    /** Решение модератора по полю игрока: опубликовать или вернуть с замечанием. */
+    public function reviewBoard(array $actor, int $templateId, bool $approve, string $note): void
+    {
+        $this->requireAdmin($actor);
+        $tpl = $this->games->findBoardTemplateById($templateId);
+        if ($tpl === null || ($tpl['review_status'] ?? '') !== 'pending') {
+            throw new \InvalidArgumentException('Поле не ждёт проверки');
+        }
+        $note = mb_substr(trim($note), 0, 500);
+        if (!$approve && $note === '') {
+            throw new \InvalidArgumentException('Напишите автору, что исправить');
+        }
+        if ($approve && Board::validate($this->loadBoard($templateId)) !== []) {
+            throw new \InvalidArgumentException('В поле есть ошибки проверки — его нельзя опубликовать');
+        }
+        $this->games->setBoardReview($templateId, $approve ? 'approved' : 'rejected', $note !== '' ? $note : null, $approve);
+        \Stain\Log::info('поле игрока: проверка', ['board' => $templateId, 'approve' => $approve, 'by' => (int) $actor['sub']]);
     }
 
     /**
@@ -822,16 +888,30 @@ final class GameService
      */
     public function saveBoard(array $actor, array $data, ?int $templateId): array
     {
-        $this->requireAdmin($actor);
+        $this->requireBoardAuthor($actor);
+        $isAdmin = ($actor['role'] ?? '') === 'admin';
+        if ($templateId !== null) {
+            $this->editableTemplate($actor, $templateId);
+        } elseif (!$isAdmin && count($this->games->listBoardTemplatesByOwner((int) $actor['sub'])) >= self::PLAYER_BOARDS_MAX) {
+            throw new \InvalidArgumentException('Можно держать до ' . self::PLAYER_BOARDS_MAX . ' своих полей');
+        }
         $name = mb_substr(trim((string) ($data['name'] ?? '')), 0, 120);
         if ($name === '') {
             throw new \InvalidArgumentException('Укажите название поля');
         }
+        // У админа флаг — «опубликовать», у игрока — «отправить на проверку»: сам игрок не публикует.
         $published = $this->truthy($data['is_published'] ?? false);
+        $submit = !$isAdmin && $published;
+        if (!$isAdmin) {
+            $published = false;
+            if (preg_match('~https?://|www\.|\.(ru|com|net|org)\b~iu', $name . json_encode($data['board'] ?? [], JSON_UNESCAPED_UNICODE)) === 1) {
+                throw new \InvalidArgumentException('Ссылки и адреса сайтов в поле запрещены');
+            }
+        }
         $board = $this->boardFromInput($data['board'] ?? []);
         $errors = Board::validate($board);
-        if ($published && $errors !== []) {
-            throw new \InvalidArgumentException('Опубликовать нельзя: ' . implode('; ', array_slice($errors, 0, 3)));
+        if (($published || $submit) && $errors !== []) {
+            throw new \InvalidArgumentException(($submit ? 'Отправить на проверку' : 'Опубликовать') . ' нельзя: ' . implode('; ', array_slice($errors, 0, 3)));
         }
         $same = $this->games->findBoardTemplateByName($name);
         if ($same !== null && (int) $same['id'] !== (int) ($templateId ?? 0)) {
@@ -849,6 +929,13 @@ final class GameService
                 $this->games->updateBoardTemplateMeta($templateId, $name, $published);
             }
             $this->writeBoard($templateId, $board);
+            if (!$isAdmin) {
+                // Любая правка поля игрока снимает его с публикации до новой проверки.
+                $this->games->markPlayerBoard($templateId);
+                $this->games->setBoardReview($templateId, $submit ? 'pending' : 'none', null, false);
+            } elseif ($published) {
+                $this->games->setBoardReview($templateId, 'approved', null, true);
+            }
             $pdo->commit();
         } catch (\Throwable $e) {
             if ($pdo->inTransaction()) {
@@ -856,7 +943,7 @@ final class GameService
             }
             throw $e;
         }
-        return ['id' => $templateId, 'name' => $name, 'errors' => $errors];
+        return ['id' => $templateId, 'name' => $name, 'errors' => $errors, 'review_status' => $isAdmin ? null : ($submit ? 'pending' : 'none')];
     }
 
     /** Разбирает поле из JSON редактора: нормализует клетки, отбрасывает битые связи. */
@@ -900,7 +987,7 @@ final class GameService
      */
     public function simulateBoard(array $actor, array $data): array
     {
-        $this->requireAdmin($actor);
+        $this->requireBoardAuthor($actor);
         $board = $this->boardFromInput($data['board'] ?? []);
         $errors = Board::validate($board);
         if ($errors !== []) {

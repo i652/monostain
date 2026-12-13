@@ -12,6 +12,7 @@
     id: data.id,
     name: data.name || '',
     published: !!data.published,
+    base: data.base || '/panel/game-boards',
     cells: {},
     links: {},
     w: 11,
@@ -637,7 +638,7 @@
     var published = $('ed-published').checked;
     var v = validate();
     if (published && v.errors.length) {
-      setStatus('Опубликовать нельзя: сначала исправьте ошибки проверки');
+      setStatus('Сначала исправьте ошибки проверки');
       return;
     }
     var btn = $('ed-save');
@@ -651,9 +652,10 @@
         E.savedJson = boardJson();
         draftKey = 'ms-board-draft-' + E.id;
         try { localStorage.removeItem(oldKey); localStorage.removeItem(draftKey); } catch (e) { /* ignore */ }
-        if (location.pathname.indexOf('/new') >= 0) history.replaceState(null, '', '/panel/game-boards/' + E.id + '/edit');
+        if (location.pathname.indexOf('/new') >= 0) history.replaceState(null, '', E.base + '/' + E.id + '/edit');
         var t = new Date();
-        setStatus('Сохранено в ' + t.toTimeString().slice(0, 5) + (r.errors && r.errors.length ? ' (черновик: есть ошибки проверки)' : ''));
+        setStatus('Сохранено в ' + t.toTimeString().slice(0, 5) + (r.errors && r.errors.length ? ' (черновик: есть ошибки проверки)' : '') +
+          (r.review_status === 'pending' ? ' · отправлено на проверку' : (r.review_status === 'none' ? ' · черновик, в лобби видно только вам' : '')));
       })
       .catch(function (e) { setStatus(e.message); })
       .then(function () { btn.disabled = false; });
