@@ -204,7 +204,7 @@
   }
 
   function renderTop(s) {
-    var MODE = { classic: 'Классика', blitz: 'Блиц', landlord: 'Рантье', auction: 'Торги', teams: 'Команды 2×2' };
+    var MODE = { classic: 'Классика', blitz: 'Блиц', landlord: 'Рантье', auction: 'Торги', teams: 'Команды 2×2', credit: 'Кредит', nojail: 'Без тюрьмы', speed: 'Скорость' };
     els.title.textContent = (MODE[s.rules.mode] || 'Классика') + ' · раунд ' + s.round + (s.rules.max_rounds ? ' из ' + s.rules.max_rounds : '');
     var d = s.dice || [0, 0];
     var rollKey = s.roll_no + ':' + d.join(',');
@@ -237,6 +237,7 @@
       var meta = [];
       if (p.team != null) meta.push('<span class="ms-pill ' + (p.team ? 'ms-pill--amber' : 'ms-pill--indigo') + '">команда ' + (p.team ? 'Б' : 'А') + (s.me >= 0 && i !== s.me && s.players[s.me].team === p.team ? ' · союзник' : '') + '</span>');
       if (p.bot) meta.push('<span class="ms-pill">бот</span>');
+      if (p.loan > 0) meta.push('<span class="ms-pill ms-pill--red">займ ' + money(p.loan) + '</span>');
       if (p.jail > 0) meta.push('<span class="ms-pill ms-pill--red">в тюрьме</span>');
       if (p.jail_cards > 0) meta.push('<span class="ms-pill">карта выхода ×' + p.jail_cards + '</span>');
       if (p.afk > 0 && !p.out) meta.push('<span class="ms-pill ms-pill--red">пропуск ' + p.afk + '/3</span>');
@@ -385,6 +386,13 @@
     } else {
       out = '<div class="ms-action__title">Ходит ' + esc(turnP.name) + '</div><p class="muted small">' +
         (s.phase === 'branch' ? 'Выбирает путь на развилке.' : s.phase === 'buy' ? 'Решает, покупать ли «' + esc(cellOf(s.pending.pos).name) + '».' : 'Ждём хода.') + '</p>';
+    }
+    // «Кредит»: займ и погашение доступны в свой ход и в долгах.
+    if (s.me >= 0 && (can('loan') || can('repay'))) {
+      out += '<div class="ms-action__row">' +
+        (can('loan') ? btn('Займ +' + money(500), 'loan', null, 'ms-btn--sm') : '') +
+        (can('repay') ? btn('Погасить ' + money(Math.min(p.loan || 0, p.cash)), 'repay', { amount: Math.min(p.loan || 0, p.cash) }, 'ms-btn--sm') : '') +
+        (p.loan ? '<span class="small muted">долг банку ' + money(p.loan) + '</span>' : '') + '</div>';
     }
     els.action.innerHTML = out;
     var routes = els.action.querySelectorAll('[data-route]');
@@ -598,6 +606,9 @@
       blitz: 'Блиц: у каждого на старте по две улицы, не больше ' + (r.max_rounds || 25) + ' кругов, затем побеждает самый богатый.',
       landlord: 'Рантье: строить нельзя; аренда — одна улица группы двойная, две — как с домом, вся группа — как с тремя домами.',
       auction: 'Торги: всё продаётся только с аукциона.',
+      credit: 'Кредит: займы у банка по 500, всего до 1500; на каждом проходе «Старта» 10% долга уходит банку.',
+      nojail: 'Без тюрьмы: вместо тюрьмы штраф 100 и конец хода.',
+      speed: 'Скорость: третий кубик 1–3 добавляется к ходу.',
       teams: 'Команды 2×2: союзнику аренду не платят, группы собираются на двоих, деньги можно передать союзнику. Побеждает команда.'
     };
     els.panel.innerHTML = '<div class="ms-card small">' +

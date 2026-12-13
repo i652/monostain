@@ -135,6 +135,24 @@ final class Engine
             'preset' => [],
             'fixed' => ['build' => true, 'buy_direct' => true, 'deal_props' => 0, 'max_rounds' => 0, 'rent_scale' => 'classic', 'teams' => true],
         ],
+        'credit' => [
+            'title' => 'Кредит',
+            'desc' => 'Банк даёт займы по 500, всего до 1500. На каждом проходе «Старта» списывается 10% долга. Займ спасает от банкротства, но уменьшает капитал.',
+            'preset' => [],
+            'fixed' => ['build' => true, 'buy_direct' => true, 'deal_props' => 0, 'max_rounds' => 0, 'rent_scale' => 'classic', 'loans' => true],
+        ],
+        'nojail' => [
+            'title' => 'Без тюрьмы',
+            'desc' => 'Тюрьмы нет: вместо неё штраф 100 в банк и конец хода. Партия без простоев.',
+            'preset' => [],
+            'fixed' => ['build' => true, 'buy_direct' => true, 'deal_props' => 0, 'max_rounds' => 0, 'rent_scale' => 'classic', 'jail' => false],
+        ],
+        'speed' => [
+            'title' => 'Скорость',
+            'desc' => 'Третий кубик от 1 до 3 добавляется к ходу: круги проходятся быстрее, зарплата капает чаще.',
+            'preset' => ['turn_seconds' => 45],
+            'fixed' => ['build' => true, 'buy_direct' => true, 'deal_props' => 0, 'max_rounds' => 0, 'rent_scale' => 'classic', 'speed_die' => true],
+        ],
         'auction' => [
             'title' => 'Торги',
             'desc' => 'Ничего не продаётся по цене с карточки: каждая свободная клетка сразу уходит с аукциона. Капитал на старте 2000.',
@@ -189,6 +207,46 @@ final class Engine
         $this->s['players'][$to]['cash'] += $amount;
         $this->event('pay', ['from' => $pi, 'to' => $to, 'amount' => $amount]);
         $this->log('gift', $this->s['players'][$pi]['name'] . ' передаёт ' . $amount . ' союзнику ' . $this->s['players'][$to]['name'] . '.');
+    }
+
+    public const LOAN_STEP = 500;
+    public const LOAN_MAX = 1500;
+
+    /** «Кредит»: займ 500 в свой ход или когда в долгах. */
+    private function takeLoan(int $pi, bool $isTurn): void
+    {
+        if (empty($this->s['rules']['loans'])) {
+            throw new GameError('Займы есть только в версии «Кредит»');
+        }
+        $debtor = $this->s['phase'] === 'debt' && (int) $this->s['pending']['debtor'] === $pi;
+        if (!$debtor && !($isTurn && in_array($this->s['phase'], ['roll', 'act'], true))) {
+            throw new GameError('Взять займ можно в свой ход или чтобы рассчитаться с долгом');
+        }
+        $loan = (int) ($this->s['players'][$pi]['loan'] ?? 0);
+        if ($loan + self::LOAN_STEP > self::LOAN_MAX) {
+            throw new GameError('Банк больше не даёт: предел займов ' . self::LOAN_MAX);
+        }
+        $this->s['players'][$pi]['loan'] = $loan + self::LOAN_STEP;
+        $this->s['players'][$pi]['cash'] += self::LOAN_STEP;
+        $this->log('loan', $this->s['players'][$pi]['name'] . ' берёт займ ' . self::LOAN_STEP . ' (долг банку ' . ($loan + self::LOAN_STEP) . ').');
+    }
+
+    private function repayLoan(int $pi, int $amount, bool $isTurn): void
+    {
+        $loan = (int) ($this->s['players'][$pi]['loan'] ?? 0);
+        if ($loan <= 0) {
+            throw new GameError('Займа нет');
+        }
+        if (!$isTurn || !in_array($this->s['phase'], ['roll', 'act'], true)) {
+            throw new GameError('Гасить займ можно в свой ход');
+        }
+        $amount = $amount > 0 ? min($amount, $loan) : $loan;
+        if ($amount > $this->s['players'][$pi]['cash']) {
+            throw new GameError('Не хватает денег');
+        }
+        $this->s['players'][$pi]['cash'] -= $amount;
+        $this->s['players'][$pi]['loan'] = $loan - $amount;
+        $this->log('loan', $this->s['players'][$pi]['name'] . " гасит займ на {$amount}" . ($loan - $amount > 0 ? ', осталось ' . ($loan - $amount) : '') . '.');
     }
 
     /** Значение правила с запасным для партий, начатых до появления версий. */
@@ -268,6 +326,12 @@ final class Engine
             case 'pay_debt':
                 $this->requireTurn($pi === ($this->s['pending']['debtor'] ?? -1), 'debt');
                 $this->payDebt();
+                break;
+            case 'loan':
+                $this->takeLoan($pi, $isTurn);
+                break;
+            case 'repay':
+                $this->repayLoan($pi, (int) ($cmd['amount'] ?? 0), $isTurn);
                 break;
             case 'bankrupt':
                 $this->requireTurn($pi === ($this->s['pending']['debtor'] ?? -1), 'debt');
@@ -438,6 +502,11 @@ final class Engine
             return;
         }
 
+        $extra = 0;
+        if (!empty($this->s['rules']['speed_die'])) {
+            $extra = ($this->nextDie() - 1) % 3 + 1; // третий кубик 1–3, на дубль не влияет
+            $this->s['dice'][] = $extra;
+        }
         if ($double) {
             $p['doubles']++;
             if ($p['doubles'] >= 3) {
@@ -452,9 +521,9 @@ final class Engine
         } else {
             $p['doubles'] = 0;
         }
-        $this->log('dice', "{$p['name']} бросает {$d1}+{$d2}" . ($double ? ' — дубль!' : '') . '.');
+        $this->log('dice', "{$p['name']} бросает {$d1}+{$d2}" . ($extra ? "+{$extra}" : '') . ($double ? ' — дубль!' : '') . '.');
         unset($p);
-        $this->startMove($pi, $d1 + $d2, $double);
+        $this->startMove($pi, $d1 + $d2 + $extra, $double);
     }
 
     private function payBail(int $pi): void
@@ -534,6 +603,11 @@ final class Engine
         if ($this->s['board']['cells'][$to]['type'] === 'go' && $this->s['rules']['salary'] > 0) {
             $p['cash'] += $this->s['rules']['salary'];
             $this->log('salary', "{$p['name']} проходит «Старт» и получает {$this->s['rules']['salary']}.");
+            if (($p['loan'] ?? 0) > 0) {
+                $interest = min(max(0, $p['cash']), (int) ceil($p['loan'] / 10));
+                $p['cash'] -= $interest;
+                $this->log('loan', "{$p['name']} платит банку {$interest} процентов по займу.");
+            }
         }
     }
 
@@ -636,6 +710,15 @@ final class Engine
     {
         $jail = Board::findType($this->s['board'], 'jail');
         $p = &$this->s['players'][$pi];
+        if (($this->s['rules']['jail'] ?? true) === false) {
+            // «Без тюрьмы»: штраф сколько есть (до 100), фишка остаётся, ход заканчивается.
+            $fine = min(100, max(0, $p['cash']));
+            $p['cash'] -= $fine;
+            $p['doubles'] = 0;
+            $this->s['pending'] = ['type' => 'turn', 'double' => false];
+            $this->log('jail', "{$p['name']} вместо тюрьмы платит штраф {$fine}.");
+            return;
+        }
         if ($jail < 0) {
             return;
         }
@@ -1053,7 +1136,7 @@ final class Engine
 
     public function netWorth(int $pi): int
     {
-        $w = $this->s['players'][$pi]['cash'];
+        $w = $this->s['players'][$pi]['cash'] - (int) ($this->s['players'][$pi]['loan'] ?? 0);
         foreach ($this->s['props'] as $pos => $prop) {
             if ($prop['owner'] === $pi) {
                 $c = $this->s['board']['cells'][$pos];
@@ -1658,6 +1741,13 @@ final class Engine
                     $a[] = 'end_turn';
                     break;
             }
+        }
+        if (!empty($s['rules']['loans']) && (int) ($p['loan'] ?? 0) + self::LOAN_STEP <= self::LOAN_MAX
+            && (($isTurn && in_array($s['phase'], ['roll', 'act'], true)) || ($s['phase'] === 'debt' && (int) $s['pending']['debtor'] === $pi))) {
+            $a[] = 'loan';
+        }
+        if ((int) ($p['loan'] ?? 0) > 0 && $isTurn && in_array($s['phase'], ['roll', 'act'], true) && $p['cash'] > 0) {
+            $a[] = 'repay';
         }
         if ($s['phase'] === 'debt' && (int) $s['pending']['debtor'] === $pi) {
             $a[] = 'bankrupt';
