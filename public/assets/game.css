@@ -258,11 +258,42 @@ body.is-game .footer, body.is-editor .footer { display: none; }
   .ms-lobby { grid-template-columns: 1fr; }
 }
 @media (max-width: 900px) {
-  .ms-room, .ms-editor { grid-template-columns: 1fr; height: auto; }
-  .ms-boardwrap { aspect-ratio: 1 / 1; }
-  .ms-col--left { order: 3; }
-  .ms-col--right { order: 2; }
-  .ms-log { max-height: 240px; }
+  .ms-room, .ms-editor { grid-template-columns: 1fr; height: auto; min-height: 0; }
+  .ms-editor .ms-col { order: 2; }
   .ms-hero { flex-direction: column; align-items: stretch; }
   .ms-form__row { grid-template-columns: 1fr; }
+
+  /* Комната на телефоне: лента игроков → поле → нижний лист с действием → вкладки → журнал. */
+  .ms-room { gap: var(--ms-space-2, 8px); }
+  .ms-room > .ms-col--left, .ms-room > .ms-col--right { display: contents; }
+  .ms-room .ms-players { order: 1; flex-direction: row; overflow-x: auto; gap: 6px; padding-bottom: 2px; scrollbar-width: none; }
+  .ms-room .ms-players::-webkit-scrollbar { display: none; }
+  .ms-room .ms-player { min-width: 132px; flex: 0 0 auto; padding: 6px 8px; }
+  .ms-room .ms-player__meta { display: none; }
+  .ms-room .ms-col--center { order: 2; }
+  .ms-room .ms-boardwrap { aspect-ratio: 1 / 1; padding: 4px; flex: none; }
+  .ms-room .ms-action {
+    order: 3; position: sticky; bottom: 0; z-index: var(--ms-z-sheet);
+    border-radius: var(--ms-radius-xl) var(--ms-radius-xl) 0 0; box-shadow: var(--ms-shadow-3);
+    margin: 0 calc(-1 * var(--ms-space-2, 8px)); padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+  .ms-room #ms-cellinfo { order: 4; }
+  .ms-room .ms-side { order: 5; min-height: 320px; }
+  .ms-room .ms-log { order: 6; max-height: 220px; flex: none; }
+  .ms-room > .ms-col--right > .ms-action__row:last-child { order: 7; }
+  .ms .ms-btn { min-height: var(--ms-control-lg); }
+  .ms .ms-btn--sm { min-height: 36px; }
+  .ms-kbdhint { display: none; }
+  .ms-route { padding: 12px; }
+  .ms-tabs { overflow-x: auto; }
+}
+@media (max-width: 600px) {
+  body.is-game main.container { padding: 8px; }
+  /* На маленьком поле прячем подписи: остаются полоса группы, иконка и фишки. Подробности — по нажатию. */
+  .ms-room .ms-cell__name, .ms-room .ms-cell__price, .ms-room .ms-fork { display: none; }
+  .ms-room .ms-cell__icon { font-size: 34px; transform: translateY(18px); }
+  .ms-topbar__title { font-size: 14px; }
+  .ms-shop__grid { grid-template-columns: repeat(2, 1fr); }
+  .ms-lobby { gap: 12px; }
+  .ms-boards { grid-template-columns: 1fr 1fr; }
 }
