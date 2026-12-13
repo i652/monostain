@@ -12,6 +12,8 @@ source "$APP_DIR/shared/deploy.env"
 REPO=${REPO:-i652/monostain}
 BRANCH=${BRANCH:-main}
 
+# Запуск из чужой папки (например, /root под sudo) ломает find и php: работаем из своей.
+cd "$APP_DIR"
 exec 9>"$APP_DIR/shared/update.lock"
 flock -n 9 || exit 0
 
