@@ -327,11 +327,11 @@
     return fresh;
   }
 
-  // Раскладка экрана: «solo» — поле и одна колонка справа (по умолчанию), «duo» — игроки слева, ход справа.
+  // Раскладка экрана: «focus» — поле и колонка справа без шапки сайта (по умолчанию, выбор владельца), «solo» — то же с шапкой, «duo» — игроки слева, ход справа.
   function layout() {
     var q = /[?&]layout=(solo|duo|focus)/.exec(location.search);
     if (q) { try { localStorage.setItem('ms_layout', q[1]); } catch (e) { /* приватный режим */ } return q[1]; }
-    try { var v = localStorage.getItem('ms_layout'); return v === 'duo' || v === 'focus' ? v : 'solo'; } catch (e) { return 'solo'; }
+    try { var v = localStorage.getItem('ms_layout'); return v === 'duo' || v === 'solo' ? v : 'focus'; } catch (e) { return 'focus'; }
   }
   function applyLayout(v) {
     try { localStorage.setItem('ms_layout', v); } catch (e) { /* приватный режим */ }
