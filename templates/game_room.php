@@ -15,6 +15,7 @@ ob_start();
   <div class="ms-room" id="ms-room" data-game="<?= $e((string) $room['game']['id']) ?>" data-board="<?= $e((string) $room['board_name']) ?>" data-newbie="<?= !empty($room['newbie']) ? '1' : '0' ?>">
     <aside class="ms-col ms-col--left">
       <div class="ms-players" id="ms-players" aria-label="Игроки"></div>
+      <div class="ms-react" id="ms-react" role="group" aria-label="Быстрые реакции" hidden></div>
       <div class="ms-card ms-log" id="ms-log" aria-label="Журнал" aria-live="polite"></div>
     </aside>
 

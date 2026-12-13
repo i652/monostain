@@ -621,3 +621,6 @@ CREATE TABLE IF NOT EXISTS club_requests (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (club_id, user_id)
 );
+
+-- Быстрые реакции в партии хранятся рядом с чатом: kind = 'react', message — код реакции.
+ALTER TABLE game_chat_messages ADD COLUMN IF NOT EXISTS kind VARCHAR(10) NOT NULL DEFAULT 'text';

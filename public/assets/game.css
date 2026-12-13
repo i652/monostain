@@ -453,3 +453,18 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
   .ms-club-cols { grid-template-columns: 1fr; }
 }
 
+/* Быстрые реакции */
+.ms-react { display: flex; flex-wrap: wrap; gap: 4px; }
+.ms-react__btn { font: inherit; font-size: 18px; line-height: 1; padding: 6px 7px; border: 1px solid var(--ms-line); border-radius: 10px; background: var(--ms-surface); cursor: pointer; }
+.ms-react__btn:hover:not(:disabled) { border-color: var(--ms-line-strong); transform: translateY(-1px); }
+.ms-react__btn:disabled { opacity: .45; cursor: default; }
+.ms-player { position: relative; }
+.ms-react-pop { position: absolute; right: 8px; top: -14px; font-size: 26px; line-height: 1; pointer-events: none; animation: ms-react-pop 2.6s ease-out forwards; z-index: 2; }
+@keyframes ms-react-pop { 0% { transform: scale(.4); opacity: 0; } 12% { transform: scale(1.15); opacity: 1; } 25% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ms-react-pop { animation: none; } }
+@media (max-width: 900px) {
+  .ms-react-pop { top: 2px; font-size: 22px; }
+  .ms-room .ms-react { order: 1; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .ms-react__btn { font-size: 16px; padding: 4px 6px; }
+}
+

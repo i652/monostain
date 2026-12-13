@@ -157,6 +157,7 @@
     api('GET', '/api/v1/game/' + gameId + '/state?v=' + S.version + '&chat=' + S.chatId)
       .then(function (data) {
         if (data.chat && data.chat.length) addChat(data.chat);
+        S.chatPrimed = true;
         if (data.changed) {
           var snap = Object.assign({}, data);
           delete snap.changed; delete snap.chat;
@@ -300,7 +301,8 @@
       }
       meta.push('<span>капитал ' + money(p.worth) + '</span>');
       meta.push('<span>' + propsOf(s, i).length + ' влад.</span>');
-      return '<div class="ms-player' + (s.turn === i && s.phase !== 'finished' ? ' is-turn' : '') + (p.out ? ' is-out' : '') + (s.me === i ? ' is-me' : '') + '">' +
+      var pop = S.pops && S.pops[p.id] && S.pops[p.id].until > Date.now() ? '<span class="ms-react-pop" aria-hidden="true">' + S.pops[p.id].e + '</span>' : '';
+      return '<div class="ms-player' + (s.turn === i && s.phase !== 'finished' ? ' is-turn' : '') + (p.out ? ' is-out' : '') + (s.me === i ? ' is-me' : '') + '">' + pop +
         '<span class="ms-player__dot" style="background:' + playerColor(p) + '"></span>' +
         '<span class="ms-player__name">' + (p.skin && p.skin.club ? '<span class="ms-club-tag" title="Клуб">' + esc(p.skin.club) + '</span> ' : '') + esc(p.name) +
         (s.me >= 0 && i !== s.me && !p.bot ? ' <button type="button" class="ms-report-btn" data-report="' + p.id + '" title="Пожаловаться" aria-label="Пожаловаться на ' + esc(p.name) + '">⚑</button>' : '') + '</span>' +
@@ -308,6 +310,7 @@
         '<span class="ms-player__meta">' + meta.join(' ') + '</span></div>';
     }).join('');
     els.players.innerHTML = html;
+    renderReactBar(s);
   }
 
   function renderLog(s) {
@@ -745,13 +748,37 @@
 
   // ------------------------------------------------------------------ чат
 
+  // Быстрые реакции: эмодзи всплывает над игроком на пару секунд; работают и при запрете чата.
+  var REACTIONS = { like: '👍', clap: '👏', laugh: '😂', wow: '😮', oops: '😅', deal: '🤝', fire: '🔥', money: '💸' };
+  S.pops = {};
+  function popReaction(m) {
+    if (!REACTIONS[m.text] || m.from == null) return;
+    S.pops[m.from] = { e: REACTIONS[m.text], until: Date.now() + 2600 };
+    var s = st();
+    if (s) renderPlayers(s);
+    setTimeout(function () { var s2 = st(); if (s2) renderPlayers(s2); }, 2700);
+  }
+  function renderReactBar(s) {
+    var bar = document.getElementById('ms-react');
+    if (!bar) return;
+    var show = s && s.me >= 0 && !s.players[s.me].out && s.phase !== 'finished';
+    bar.hidden = !show;
+    if (show && !bar.firstChild) {
+      bar.innerHTML = Object.keys(REACTIONS).map(function (k) {
+        return '<button type="button" class="ms-react__btn" data-react="' + k + '" aria-label="Реакция ' + REACTIONS[k] + '">' + REACTIONS[k] + '</button>';
+      }).join('');
+    }
+  }
+
   function addChat(list) {
+    var texts = 0;
     list.forEach(function (m) {
       if (m.id > S.chatId) S.chatId = m.id;
       S.chat.push(m);
+      if (m.kind === 'react') { if (S.chatPrimed) popReaction(m); } else texts++;
     });
     if (S.chat.length > 200) S.chat = S.chat.slice(-200);
-    if (S.tab !== 'chat') S.unreadChat = true;
+    if (S.tab !== 'chat' && texts > 0) S.unreadChat = true;
     if (S.tab === 'chat') renderChat(); else renderTabs();
   }
 
@@ -765,6 +792,7 @@
     }
     var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
     box.innerHTML = S.chat.length ? S.chat.map(function (m) {
+      if (m.kind === 'react') return '<div class="ms-chat__msg muted small">' + esc(m.author || 'Игрок') + ' ' + esc(REACTIONS[m.text] || '') + '</div>';
       return '<div class="ms-chat__msg' + (m.to ? ' ms-chat__msg--private' : '') + '"><b>' + esc(m.author || 'Игрок') + ':</b> ' + esc(m.text) + '</div>';
     }).join('') : '<p class="muted small">Сообщений пока нет. Мат фильтруется автоматически.</p>';
     if (atBottom || !box.dataset.init) { box.scrollTop = box.scrollHeight; box.dataset.init = '1'; }
@@ -978,6 +1006,17 @@
   }
 
   root.addEventListener('click', function (ev) {
+    var rb = ev.target.closest('[data-react]');
+    if (rb) {
+      var bar = rb.parentNode;
+      bar.classList.add('is-cooldown');
+      Array.prototype.forEach.call(bar.children, function (b) { b.disabled = true; });
+      setTimeout(function () { bar.classList.remove('is-cooldown'); Array.prototype.forEach.call(bar.children, function (b) { b.disabled = false; }); }, 3000);
+      api('POST', '/api/v1/game/' + gameId + '/react', { code: rb.getAttribute('data-react') })
+        .then(function () { poll(); })
+        .catch(function (e) { toast(e.message, true); });
+      return;
+    }
     var sm = ev.target.closest('[data-summary]');
     if (sm) {
       openSummary();

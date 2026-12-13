@@ -141,6 +141,10 @@ roll → (branch)* → buy | auction | debt | act → act → следующий
 
 `ClubService` + `ClubRepository` (таблицы `clubs`, `club_members` — PK по `user_id`, то есть один клуб на игрока, `club_requests`). API: `POST /api/v1/clubs` (создать), `/api/v1/clubs/leave`, `/api/v1/clubs/{id}/(join|cancel|update|kick|role|request|delete)`. Тег за столом: `GameService::setClubTags()` добавляет `skin.club` при старте партии (Engine пропускает этот ключ в состояние).
 
+## Быстрые реакции
+
+`POST /api/v1/game/{id}/react {code}` → `GameService::postReaction` (список `REACTIONS`, пауза `REACTION_PAUSE`). Запись — строка чата `kind='react'`; `visibleChat` отдаёт `kind`, клиент показывает всплывающий эмодзи (`S.pops`) и не считает реакцию непрочитанным сообщением.
+
 ## Web Push
 
 `GameService::persist` ставит в `push_queue` «ваш ход» для людей с ожидающим действием; `createInvite` — «друг зовёт». `bin/tick.php` вызывает `PushService::deliverDue`, который перед отправкой «вашего хода» ещё раз проверяет, что ход всё ещё за игроком и игрок не онлайн. Включается при заданных `VAPID_PUBLIC_KEY` и `VAPID_PRIVATE_PEM`; клиент видит ключ в `<meta name="ms-push-key">`.
