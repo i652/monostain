@@ -31,7 +31,11 @@ final class ShopService
         $row = $this->shop->userShopRow($userId);
         $equipped = $this->equippedOf($row);
         $items = [];
+        $currentPass = Catalog::season()['pass_item'];
         foreach (Catalog::items() as $code => $it) {
+            if ($it['kind'] === 'pass' && $code !== $currentPass) {
+                continue; // пропуски прошлых и будущих сезонов не продаются
+            }
             $items[] = [
                 'code' => $code,
                 'kind' => $it['kind'],
@@ -58,20 +62,40 @@ final class ShopService
         ];
     }
 
-    public function seasonView(int $userId): array
+    /** Награды сезона с отметкой «получено» для прогресса $p (xp, has_pass). */
+    private function seasonRewards(array $s, array $p): array
     {
-        $s = Catalog::SEASON;
-        $p = $this->shop->season($userId, $s['code']);
-        $xp = (int) $p['xp'];
-        $level = Catalog::levelFor($xp);
+        $level = Catalog::levelFor((int) $p['xp'], $s);
         $rewards = [];
-        foreach (Catalog::SEASON_REWARDS as $lvl => [$track, $code]) {
+        foreach ($s['rewards'] as $lvl => [$track, $code]) {
             $it = Catalog::item($code);
             $rewards[] = ['level' => $lvl, 'track' => $track, 'code' => $code, 'title' => $it['title'] ?? $code, 'kind' => $it['kind'] ?? '',
                 'glyph' => $it['glyph'] ?? null, 'style' => $it['style'] ?? null,
                 'unlocked' => $level >= $lvl && ($track === 'free' || $this->truthy($p['has_pass']))];
         }
+        return $rewards;
+    }
+
+    public function seasonView(int $userId, ?array $all = null): array
+    {
+        $s = Catalog::season();
+        $all ??= $this->shop->seasonsOf($userId);
+        $p = $all[$s['code']] ?? ['xp' => 0, 'has_pass' => false];
+        $xp = (int) $p['xp'];
+        $level = Catalog::levelFor($xp, $s);
+        $rewards = $this->seasonRewards($s, $p);
+        // Архив: прошлые сезоны, в которых игрок что-то набрал.
+        $archive = [];
+        foreach (Catalog::SEASONS as $code => $old) {
+            if ($code === $s['code'] || $old['starts'] > $s['starts'] || !isset($all[$code])) {
+                continue;
+            }
+            $got = array_values(array_filter($this->seasonRewards($old, $all[$code]), static fn($r) => $r['unlocked']));
+            $archive[] = ['code' => $code, 'title' => $old['title'], 'level' => Catalog::levelFor((int) $all[$code]['xp'], $old), 'levels' => $old['levels'],
+                'has_pass' => $this->truthy($all[$code]['has_pass']), 'rewards' => $got];
+        }
         return [
+            'archive' => $archive,
             'code' => $s['code'], 'title' => $s['title'], 'ends' => $s['ends'],
             'xp' => $xp, 'level' => $level, 'levels' => $s['levels'], 'xp_per_level' => $s['xp_per_level'],
             'xp_in_level' => $level >= $s['levels'] ? $s['xp_per_level'] : $xp % $s['xp_per_level'],
@@ -96,10 +120,15 @@ final class ShopService
                 }
             }
         }
-        $season = $this->seasonView($userId);
-        foreach ($season['rewards'] as $r) {
-            if ($r['unlocked']) {
-                $owned[$r['code']] = true;
+        // Награды всех сезонов, включая прошлые, остаются у игрока.
+        foreach ($this->shop->seasonsOf($userId) as $code => $p) {
+            if (!isset(Catalog::SEASONS[$code])) {
+                continue;
+            }
+            foreach ($this->seasonRewards(Catalog::SEASONS[$code], $p) as $r) {
+                if ($r['unlocked']) {
+                    $owned[$r['code']] = true;
+                }
             }
         }
         return $owned;
@@ -178,7 +207,7 @@ final class ShopService
         if ($this->truthy($row['has_plus'] ?? false)) {
             $xp *= 2;
         }
-        $this->shop->addSeasonXp($userId, Catalog::SEASON['code'], $xp);
+        $this->shop->addSeasonXp($userId, Catalog::season()['code'], $xp);
     }
 
     /** Опыт сезона сверх обычного (событие недели, турнир); подписчикам вдвое. */
@@ -188,7 +217,7 @@ final class ShopService
         if ($this->truthy($row['has_plus'] ?? false)) {
             $xp *= 2;
         }
-        $this->shop->addSeasonXp($userId, Catalog::SEASON['code'], $xp);
+        $this->shop->addSeasonXp($userId, Catalog::season()['code'], $xp);
     }
 
     /** Приз турнира: опыт сезона (подписчикам вдвое) и, победителю, предмет. */
@@ -217,7 +246,7 @@ final class ShopService
                     continue;
                 }
                 if ($this->shop->addQuestProgress($userId, $period, $code, $delta, (int) $q['goal'])) {
-                    $this->shop->addSeasonXp($userId, Catalog::SEASON['code'], $q['xp'] * ($plus ? 2 : 1));
+                    $this->shop->addSeasonXp($userId, Catalog::season()['code'], $q['xp'] * ($plus ? 2 : 1));
                     $done[] = $q['title'];
                 }
             }
@@ -282,7 +311,7 @@ final class ShopService
         }
         $plus = $this->truthy($this->shop->userShopRow($userId)['has_plus'] ?? false);
         $xp = self::streakXp($day) * ($plus ? 2 : 1);
-        $this->shop->addSeasonXp($userId, Catalog::SEASON['code'], $xp);
+        $this->shop->addSeasonXp($userId, Catalog::season()['code'], $xp);
         return ['xp' => $xp, 'day' => $day, 'streak' => $this->streakView($userId, $now)];
     }
 
@@ -326,7 +355,10 @@ final class ShopService
         if (in_array($it['kind'], Catalog::SLOTS, true) && in_array($itemCode, $this->shop->ownedItems($userId), true)) {
             throw new \InvalidArgumentException('Этот предмет у вас уже есть');
         }
-        if ($it['kind'] === 'pass' && $this->truthy($this->shop->season($userId, Catalog::SEASON['code'])['has_pass'])) {
+        if ($it['kind'] === 'pass' && $itemCode !== Catalog::season()['pass_item']) {
+            throw new \InvalidArgumentException('Этот пропуск больше не продаётся');
+        }
+        if ($it['kind'] === 'pass' && $this->truthy($this->shop->season($userId, Catalog::season()['code'])['has_pass'])) {
             throw new \InvalidArgumentException('Пропуск сезона уже куплен');
         }
         $order = $this->shop->createOrder(self::uuid(), $userId, $itemCode, $it['price'], $idempotencyKey);
@@ -459,7 +491,8 @@ final class ShopService
         if ($it['kind'] === 'subscription') {
             $this->shop->extendPlus($userId, (int) $it['days']);
         } elseif ($it['kind'] === 'pass') {
-            $this->shop->grantPass($userId, Catalog::SEASON['code']);
+            // Пропуск — того сезона, для которого куплен (даже если оплата пришла уже после смены сезона).
+            $this->shop->grantPass($userId, (Catalog::seasonByPass($code) ?? Catalog::season())['code']);
         } else {
             $this->shop->grantItem($userId, $code, 'purchase');
         }

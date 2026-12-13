@@ -117,6 +117,8 @@ body.is-game .footer, body.is-editor .footer { display: none; }
 .ms-die--plus { background: var(--ms-die-plus-bg); color: var(--ms-die-plus-ink); border-color: var(--ms-die-plus-bg); }
 .ms-die--season { background: var(--ms-die-season-bg); color: var(--ms-die-season-ink); border-color: var(--ms-amber); }
 .ms-die--route { background: var(--ms-die-route-bg); color: var(--ms-die-route-ink); border-color: var(--ms-die-route-ink); }
+.ms-die--harbor { background: var(--ms-die-harbor-bg); color: var(--ms-die-harbor-ink); border-color: var(--ms-die-harbor-bg); }
+.ms-die--coral { background: var(--ms-die-coral-bg); color: var(--ms-die-coral-ink); border-color: var(--ms-die-coral-ink); }
 @keyframes ms-shake { 0% { transform: rotate(0); } 25% { transform: rotate(-15deg); } 50% { transform: rotate(12deg); } 75% { transform: rotate(-6deg); } 100% { transform: rotate(0); } }
 .ms-timer { font: 600 13px Inter, sans-serif; color: var(--ms-text-2); min-width: 54px; text-align: right; }
 .ms-timer.is-low { color: var(--ms-error); }
@@ -200,6 +202,7 @@ body.is-game .footer, body.is-editor .footer { display: none; }
 .ms-frame-prev { width: 48px; height: 48px; border-radius: 50%; background: var(--ms-surface); border: 3px solid var(--ms-line); }
 .ms-frame--plus { border-color: var(--ms-indigo); box-shadow: 0 0 0 3px var(--ms-indigo-bg); }
 .ms-frame--season { border-color: var(--ms-amber); box-shadow: 0 0 0 3px var(--ms-amber-bg); }
+.ms-frame--harbor { border-color: var(--ms-harbor); box-shadow: 0 0 0 3px var(--ms-die-coral-bg); }
 .ms-frame--friend { border-color: var(--ms-ok); box-shadow: 0 0 0 3px var(--ms-indigo-bg); }
 .ms-frame--cup { border-color: var(--ms-amber); box-shadow: 0 0 0 2px var(--ms-amber), 0 0 0 5px var(--ms-amber-bg); }
 .ms-progress { height: 10px; border-radius: 99px; background: var(--ms-bg); border: 1px solid var(--ms-line); overflow: hidden; }

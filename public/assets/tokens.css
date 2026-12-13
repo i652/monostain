@@ -88,6 +88,11 @@
   --ms-die-season-ink: #8A5A00;
   --ms-die-route-bg: #E8F6F6;
   --ms-die-route-ink: #0E6E70;
+  --ms-die-harbor-bg: #1F4E79;
+  --ms-die-harbor-ink: #FFFFFF;
+  --ms-die-coral-bg: #FFE3DA;
+  --ms-die-coral-ink: #A3402A;
+  --ms-harbor: #1F6FA8;
 
   /* ---------- Цвет: фишки игроков (порядок = TOKEN_COLORS в board-render.js) ---------- */
   --ms-player-1: #3B3FD8;
@@ -216,6 +221,11 @@ html[data-theme="night"] {
   --ms-die-season-ink: #8A5A00;
   --ms-die-route-bg: #E8F6F6;
   --ms-die-route-ink: #0E6E70;
+  --ms-die-harbor-bg: #1F4E79;
+  --ms-die-harbor-ink: #FFFFFF;
+  --ms-die-coral-bg: #FFE3DA;
+  --ms-die-coral-ink: #A3402A;
+  --ms-harbor: #1F6FA8;
 
   --ms-player-empty: #3E4656;
   --ms-grid-slot: #1E232D;
@@ -274,6 +284,10 @@ html[data-theme="night"] .ms-light {
 .ms-theme-crossroads {
   --ms-cell: #F7F7FF; --ms-cell-go: #FFF1C7; --ms-cell-jail: #ECEDF8;
   --ms-cell-go-to-jail: #FBE9E9; --ms-cell-special: #E4E5FB; --ms-cell-tax: #F1F1FD;
+}
+.ms-theme-harbor {
+  --ms-cell: #F2F8FD; --ms-cell-go: #FFF1C7; --ms-cell-jail: #E3ECF4;
+  --ms-cell-go-to-jail: #FBE2DA; --ms-cell-special: #DCEEFA; --ms-cell-tax: #EAF3FA;
 }
 
 @media (prefers-reduced-motion: reduce) {

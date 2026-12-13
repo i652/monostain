@@ -161,6 +161,10 @@ roll → (branch)* → buy | auction | debt | act → act → следующий
 
 `StatusService::snapshot()` — метрики для `/panel/status` и `GET /api/v1/admin/status`; `StatusService::beat()` — пульс в `app_heartbeats` из `bin/tick.php` и `bin/ws.php`; `Log::recentErrors()` читает хвост журнала. `GameRepository::listDueGameIds($limit, $shard, $shards)` делит партии по `hashtext(id) % N`.
 
+## Сезоны
+
+`Catalog::season()` — текущий сезон по дате; `Catalog::SEASONS[code]` — даты, уровни, пропуск и награды. `ShopService::ownedSet` берёт награды всех сезонов из `season_progress` (`ShopRepository::seasonsOf`), `seasonView` отдаёт текущий сезон и `archive`. Новый сезон — новая запись в `SEASONS` и предметы в `items()`; миграции не нужны.
+
 ## Web Push
 
 `GameService::persist` ставит в `push_queue` «ваш ход» для людей с ожидающим действием; `createInvite` — «друг зовёт». `bin/tick.php` вызывает `PushService::deliverDue`, который перед отправкой «вашего хода» ещё раз проверяет, что ход всё ещё за игроком и игрок не онлайн. Включается при заданных `VAPID_PUBLIC_KEY` и `VAPID_PRIVATE_PEM`; клиент видит ключ в `<meta name="ms-push-key">`.

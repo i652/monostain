@@ -107,6 +107,15 @@
       (plus ? '<button type="button" class="ms-btn ms-btn--primary" data-buy="' + esc(plus.code) + '">' + (data.has_plus ? 'Продлить' : 'Оформить') + ' за ' + esc(plus.price_text) + ' / 30 дней</button>' : '') +
       '</div></div>';
     if (s.quests) html += questsHtml(s.quests);
+    if (s.archive && s.archive.length) {
+      html += '<div class="ms-card"><h2>Прошлые сезоны</h2><p class="small muted">Награды прошлых сезонов остаются у вас навсегда.</p>' +
+        s.archive.map(function (a) {
+          return '<div class="ms-archive"><b>' + esc(a.title) + '</b> <span class="small muted">уровень ' + a.level + ' из ' + a.levels + (a.has_pass ? ' · с пропуском' : '') + '</span>' +
+            '<div class="ms-track">' + (a.rewards.length ? a.rewards.map(function (r) {
+              return '<div class="ms-reward' + (r.track === 'pass' ? ' is-pass' : '') + '">' + preview(r) + '<span>' + esc(r.title) + '</span></div>';
+            }).join('') : '<span class="small muted">Наград не получено.</span>') + '</div></div>';
+        }).join('') + '</div>';
+    }
     SECTIONS.forEach(function (sec) {
       var list = data.items.filter(function (i) { return i.kind === sec[0]; });
       html += '<section><h3 style="margin:8px 0">' + esc(sec[1]) + '</h3><div class="ms-shop__grid">' + list.map(function (it) {
