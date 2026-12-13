@@ -190,7 +190,13 @@ final class Engine
             'double_rent' => (bool) ($r['double_rent'] ?? true),
             'bot_level' => in_array($r['bot_level'] ?? 'normal', ['easy', 'normal', 'hard'], true) ? (string) ($r['bot_level'] ?? 'normal') : 'normal',
         ];
-        return self::MODES[$mode]['fixed'] + $rules;
+        $rules = self::MODES[$mode]['fixed'] + $rules;
+        // Событие недели правит классику поверх версии правил.
+        $event = (string) ($r['event'] ?? '');
+        if ($mode === 'classic' && isset(WeeklyEvent::EVENTS[$event])) {
+            $rules = array_merge($rules, WeeklyEvent::EVENTS[$event]['rules'], ['event' => $event]);
+        }
+        return $rules;
     }
 
     /** Один и тот же игрок или союзник по команде. */

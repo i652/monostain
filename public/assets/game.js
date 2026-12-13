@@ -363,6 +363,9 @@
 
   // Итог рейтинговой партии: «+24 → 1024» у себя, ссылка на таблицу.
   function ratingLine(s) {
+    if (S.snap && S.snap.event) {
+      return '<p class="small"><span class="ms-pill ms-pill--amber">событие недели</span> ' + esc(S.snap.event.title) + '</p>';
+    }
     if (S.snap && S.snap.tournament) {
       return '<p class="small"><span class="ms-pill ms-pill--amber">турнир</span> ' + esc(S.snap.tournament.title) + ' · <a href="/tournaments">сетка турнира</a></p>';
     }

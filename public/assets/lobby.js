@@ -7,6 +7,33 @@
   var data = JSON.parse(document.getElementById('ms-lobby-data').textContent || '{}');
   var form = document.getElementById('ms-create');
   // В лобби серия видна, только пока награда дня не забрана.
+  // Событие недели: баннер и две кнопки — с ботами сразу или открытый стол для людей.
+  (function () {
+    var box = document.getElementById('ms-event'), ev = data.event;
+    if (!box || !ev) return;
+    var left = Math.max(0, ev.ends_at - Math.floor(Date.now() / 1000));
+    var d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600);
+    box.innerHTML = '<div class="ms-event__head"><span class="ms-pill ms-pill--amber">событие недели</span><span class="small muted">ещё ' + (d > 0 ? d + ' дн ' : '') + h + ' ч</span></div>' +
+      '<h2 class="ms-event__title"></h2><p class="small"></p>' +
+      '<p class="small muted">За доигранную партию события (от ' + ev.min_rounds + ' кругов) — +' + ev.bonus + ' опыта сезона.</p>' +
+      '<div class="ms-action__row"><button type="button" class="ms-btn ms-btn--amber" data-event-play="bots">Сыграть с ботами</button>' +
+      '<button type="button" class="ms-btn ms-btn--ghost" data-event-play="open">Открыть стол</button></div>';
+    box.querySelector('.ms-event__title').textContent = ev.title;
+    box.querySelector('p').textContent = ev.desc;
+    box.hidden = false;
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-event-play]');
+      if (!b) return;
+      b.disabled = true;
+      var bots = b.getAttribute('data-event-play') === 'bots';
+      fetch('/api/v1/game', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ event: true, max_players: 4, bots: bots ? 3 : 0, is_public: true }) })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Ошибка'); return j; }); })
+        .then(function (j) { location.href = j.url; })
+        .catch(function (err) { b.disabled = false; b.insertAdjacentHTML('afterend', '<span class="ms-error small"></span>'); b.nextSibling.textContent = ' ' + err.message; });
+    });
+  })();
+
   if (window.MSStreak) window.MSStreak.mount(document.getElementById('ms-streak'), data.streak, { hideWhenClaimed: true, compact: true });
   var selectedBoard = null;
 

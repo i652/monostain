@@ -181,14 +181,20 @@ final class ShopService
         $this->shop->addSeasonXp($userId, Catalog::SEASON['code'], $xp);
     }
 
-    /** Приз турнира: опыт сезона (подписчикам вдвое) и, победителю, предмет. */
-    public function awardTournament(int $userId, int $xp, ?string $itemCode): void
+    /** Опыт сезона сверх обычного (событие недели, турнир); подписчикам вдвое. */
+    public function awardXp(int $userId, int $xp): void
     {
         $row = $this->shop->userShopRow($userId);
         if ($this->truthy($row['has_plus'] ?? false)) {
             $xp *= 2;
         }
         $this->shop->addSeasonXp($userId, Catalog::SEASON['code'], $xp);
+    }
+
+    /** Приз турнира: опыт сезона (подписчикам вдвое) и, победителю, предмет. */
+    public function awardTournament(int $userId, int $xp, ?string $itemCode): void
+    {
+        $this->awardXp($userId, $xp);
         if ($itemCode !== null) {
             $this->shop->grantItem($userId, $itemCode, 'tournament');
         }

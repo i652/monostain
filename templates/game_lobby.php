@@ -7,6 +7,7 @@ $lobbyJson = json_encode([
     'boards' => $boardTemplates,
     'open' => $openGames,
     'streak' => $streak ?? null,
+    'event' => isset($weeklyEvent) ? ['title' => $weeklyEvent['title'], 'desc' => $weeklyEvent['desc'], 'ends_at' => $weeklyEvent['ends_at'], 'bonus' => \Stain\Game\WeeklyEvent::BONUS_XP, 'min_rounds' => \Stain\Game\WeeklyEvent::MIN_ROUNDS] : null,
     'isAdmin' => ($viewer['role'] ?? '') === 'admin',
 ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 ob_start();
@@ -27,6 +28,8 @@ ob_start();
           <button type="button" class="ms-btn ms-btn--ghost" data-pwa-install hidden>Установить приложение</button>
         </div>
       </div>
+
+      <div class="ms-card ms-event" id="ms-event" hidden></div>
 
       <div class="ms-card ms-streak" id="ms-streak" hidden></div>
 

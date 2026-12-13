@@ -93,6 +93,12 @@ final class GameService
             // Чего нет в запросе — берётся из версии правил (mode), затем из умолчаний движка.
             'rules' => Engine::normalizeRules(array_intersect_key($data, array_flip(['mode', 'turn_seconds', 'duration_minutes', 'start_cash', 'auction', 'bot_level']))),
         ];
+        // Партия события недели: классика с поправкой события.
+        if ($this->truthy($data['event'] ?? false)) {
+            $event = \Stain\Game\WeeklyEvent::current();
+            $settings['rules'] = \Stain\Game\WeeklyEvent::rules($event['code'], $data);
+            $settings['event'] = ['code' => $event['code'], 'week' => $event['week'], 'title' => $event['title']];
+        }
         $gameId = $this->newUuidV4();
         $isPublic = $this->truthy($data['is_public'] ?? true);
         $pdo = $this->games->pdo();
@@ -576,9 +582,14 @@ final class GameService
             $statsById[(int) $p['id']] = $p['stats'] ?? [];
             $wonById[(int) $p['id']] = self::isWinner($state, $i);
         }
+        $game = $this->games->findGameById($gameId);
+        $eventBonus = $game !== null && is_array($this->settings($game)['event'] ?? null) && (int) $state['round'] >= \Stain\Game\WeeklyEvent::MIN_ROUNDS;
         foreach ($humans as $row) {
             $won = $wonById[(int) $row['id']] ?? false;
             $this->shop->awardGameXp((int) $row['user_id'], $won, count($humans) >= 2);
+            if ($eventBonus) {
+                $this->shop->awardXp((int) $row['user_id'], \Stain\Game\WeeklyEvent::BONUS_XP);
+            }
             $metrics = ['games' => 1, 'wins' => $won ? 1 : 0] + array_map('intval', $statsById[(int) $row['id']] ?? []);
             $this->shop->progressQuests((int) $row['user_id'], $metrics);
         }
@@ -685,6 +696,10 @@ final class GameService
             if ($humans === 1) {
                 $out['advice'] = Bot::advice($state, $me);
             }
+        }
+        $ev = $this->settings($game)['event'] ?? null;
+        if (is_array($ev)) {
+            $out['event'] = ['code' => (string) $ev['code'], 'title' => (string) $ev['title']];
         }
         $tour = $this->settings($game)['tournament'] ?? null;
         if (is_array($tour)) {

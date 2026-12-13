@@ -468,3 +468,9 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
   .ms-react__btn { font-size: 16px; padding: 4px 6px; }
 }
 
+/* Событие недели */
+.ms-event { display: grid; gap: 6px; border-color: var(--ms-amber); }
+.ms-event__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ms-event__title { margin: 0; }
+.ms-event p { margin: 0; }
+
