@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Выкладка релиза на сервере. Запускает GitHub Actions по SSH от пользователя monostain,
+# Выкладка релиза на сервере. Запускает deploy/update.sh (от пользователя monostain),
 # после того как распаковал код в /srv/monostain/releases/<sha>:
 #   bash /srv/monostain/releases/<sha>/deploy/release.sh <sha>
-# Шаги: общие .env и storage → миграции → переключение current → reload php-fpm и WebSocket → проверка → чистка.
+# Шаги: тесты → общие .env и storage → миграции → переключение current → reload php-fpm и WebSocket → проверка → чистка.
 # Если сайт после переключения не отвечает, current возвращается на прошлый релиз.
 set -euo pipefail
 
@@ -15,6 +15,10 @@ REL="$APP_DIR/releases/$SHA"
 source "$APP_DIR/shared/deploy.env"
 
 echo "==> Релиз $SHA"
+if [[ -f "$REL/tests/run.php" ]]; then
+  echo "==> Тесты"
+  (cd "$REL" && php tests/run.php) | tail -1
+fi
 ln -sfn "$APP_DIR/shared/.env" "$REL/.env"
 rm -rf "$REL/storage"
 ln -sfn "$APP_DIR/shared/storage" "$REL/storage"

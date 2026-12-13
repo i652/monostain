@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
-# Подготовка чистого Ubuntu 24.04 под Моностейн. Запускать от root на сервере.
-# Повторный запуск безопасен: уже созданное не пересоздаётся, пароль БД и .env не меняются.
+# Установка Моностейна на чистый Ubuntu 24.04 одной командой (от root):
 #
-#   curl -fsSL https://raw.githubusercontent.com/i652/monostain/main/deploy/provision.sh -o provision.sh
-#   bash provision.sh --domain example.ru --email you@example.ru --deploy-key "ssh-ed25519 AAAA... github-deploy"
+#   curl -fsSL https://raw.githubusercontent.com/i652/monostain/main/deploy/install.sh | bash -s -- ваша@почта.ru
+#
+# Что делает: ставит PHP (последний), PostgreSQL, nginx; создаёт пользователя, базу, пароли и настройки;
+# выкладывает текущую версию из GitHub; создаёт администратора; включает:
+#   - автообновление: раз в минуту сервер сверяется с веткой main на GitHub и сам выкладывает новые коммиты
+#     (тесты → миграции → переключение; если сайт не отвечает — возврат прошлой версии);
+#   - HTTPS: каждые 5 минут проверяет DNS домена и, как только он указывает на сервер, сам выпускает сертификат;
+#   - cron партий, ночные копии базы, WebSocket, файрвол.
+# Повторный запуск безопасен: база, пароли, .env и администратор сохраняются.
 #
 # Параметры:
-#   --domain D       домен сайта (без него сайт откроется по IP сервера, без HTTPS)
-#   --email E        почта для Let's Encrypt (нужна для HTTPS)
-#   --deploy-key K   ПУБЛИЧНЫЙ ключ, с которым GitHub Actions заходит на сервер
+#   первый аргумент или --email E  почта администратора (логин на сайте) и для Let's Encrypt
+#   --domain D       домен (по умолчанию monostain.ru), --no-domain — только по IP
+#   --branch B       ветка для автообновления (по умолчанию main)
 #   --php X.Y        версия PHP (по умолчанию — самая новая из ppa:ondrej/php)
 #   --fpm-children N сколько PHP-процессов держит пул (по умолчанию по памяти)
 #
@@ -18,20 +24,23 @@ set -euo pipefail
 
 APP=monostain
 APP_DIR=/srv/$APP
-DOMAIN=""
+REPO=i652/monostain
+BRANCH=main
+DOMAIN=monostain.ru
 EMAIL=""
-DEPLOY_KEY=""
 PHP_VERSION=""
 FPM_CHILDREN=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --domain) DOMAIN="${2:-}"; shift 2 ;;
+    --no-domain) DOMAIN=""; shift ;;
     --email) EMAIL="${2:-}"; shift 2 ;;
-    --deploy-key) DEPLOY_KEY="${2:-}"; shift 2 ;;
+    --branch) BRANCH="${2:-}"; shift 2 ;;
     --php) PHP_VERSION="${2:-}"; shift 2 ;;
     --fpm-children) FPM_CHILDREN="${2:-}"; shift 2 ;;
-    *) echo "Неизвестный параметр: $1" >&2; exit 1 ;;
+    -*) echo "Неизвестный параметр: $1" >&2; exit 1 ;;
+    *) EMAIL="$1"; shift ;;
   esac
 done
 
@@ -39,13 +48,21 @@ done
 say() { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m!!  %s\033[0m\n' "$*"; }
 
+if [[ -z "$EMAIL" && -f "$APP_DIR/shared/.env" ]]; then
+  EMAIL=$(grep -E '^ADMIN_EMAILS=' "$APP_DIR/shared/.env" | cut -d= -f2- | cut -d, -f1)
+fi
+if [[ -z "$EMAIL" && -r /dev/tty ]]; then
+  read -r -p "Почта администратора (логин на сайте): " EMAIL </dev/tty || true
+fi
+[[ "$EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || { echo "Укажите почту: bash -s -- ваша@почта.ru" >&2; exit 1; }
+
 export DEBIAN_FRONTEND=noninteractive
 PUBLIC_IP=$(curl -fsS4 --max-time 5 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
 SERVER_NAME=${DOMAIN:-$PUBLIC_IP}
 
 say "Пакеты системы"
 apt-get update -q
-apt-get install -yq software-properties-common ca-certificates curl gnupg cron ufw \
+apt-get install -yq software-properties-common ca-certificates curl gnupg cron ufw git \
   nginx postgresql postgresql-client certbot python3-certbot-nginx unattended-upgrades
 
 say "PHP из ppa:ondrej/php"
@@ -88,14 +105,8 @@ fi
 install -d -o "$APP" -g www-data -m 0750 "$APP_DIR"
 install -d -o "$APP" -g "$APP" -m 0755 "$APP_DIR/releases"
 install -d -o "$APP" -g "$APP" -m 0750 "$APP_DIR/shared" "$APP_DIR/shared/storage" \
-  "$APP_DIR/shared/storage/logs" "$APP_DIR/shared/storage/media"
-install -d -o "$APP" -g "$APP" -m 0700 "$APP_DIR/shared/storage/backups" "$APP_DIR/.ssh"
-if [[ -n "$DEPLOY_KEY" ]]; then
-  [[ "$DEPLOY_KEY" == ssh-* ]] || { echo "--deploy-key должен быть публичным ключом (ssh-ed25519 ...)" >&2; exit 1; }
-  touch "$APP_DIR/.ssh/authorized_keys"
-  grep -qF "$DEPLOY_KEY" "$APP_DIR/.ssh/authorized_keys" || echo "restrict $DEPLOY_KEY" >> "$APP_DIR/.ssh/authorized_keys"
-  chown "$APP:$APP" "$APP_DIR/.ssh/authorized_keys"; chmod 600 "$APP_DIR/.ssh/authorized_keys"
-fi
+  "$APP_DIR/shared/storage/logs" "$APP_DIR/shared/storage/media" "$APP_DIR/shared/failed"
+install -d -o "$APP" -g "$APP" -m 0700 "$APP_DIR/shared/storage/backups"
 
 say "PostgreSQL: база и роль $APP"
 ENV_FILE="$APP_DIR/shared/.env"
@@ -114,12 +125,11 @@ fi
 sudo -u postgres psql -qc "REVOKE CONNECT ON DATABASE $APP FROM PUBLIC"
 
 say "Файл настроек $ENV_FILE"
-SCHEME=http
-if [[ -n "$DOMAIN" ]]; then SCHEME=https; fi
+# До выпуска сертификата сайт открывается по http://IP; deploy/https.sh переключит APP_URL на https://домен.
 if [[ ! -f "$ENV_FILE" ]]; then
   cat > "$ENV_FILE" <<EOF
 APP_ENV=prod
-APP_URL=$SCHEME://$SERVER_NAME
+APP_URL=http://$PUBLIC_IP
 APP_DEBUG=0
 SITE_LANG=ru
 
@@ -131,13 +141,13 @@ DB_PASS=$DB_PASS
 
 JWT_SECRET=$(openssl rand -hex 32)
 JWT_TTL_SECONDS=43200
-AUTH_COOKIE_SECURE=$([[ $SCHEME == https ]] && echo 1 || echo 0)
+AUTH_COOKIE_SECURE=0
 AUTH_COOKIE_SAMESITE=Lax
 
 UPLOAD_MAX_BYTES=10485760
 UPLOAD_MAX_IMAGE_BYTES=5242880
 UPLOAD_MAX_VIDEO_BYTES=10485760
-ADMIN_EMAILS=${EMAIL:-admin@example.com}
+ADMIN_EMAILS=$EMAIL
 MAIL_FROM=noreply@${DOMAIN:-example.com}
 PAYMENTS_MODE=emulator
 PAYMENT_WEBHOOK_SECRET=$(openssl rand -hex 32)
@@ -166,6 +176,8 @@ chown "$APP:$APP" "$ENV_FILE"; chmod 600 "$ENV_FILE"
 cat > "$APP_DIR/shared/deploy.env" <<EOF
 FPM_SERVICE=$FPM_SERVICE
 SERVER_NAME=$SERVER_NAME
+REPO=$REPO
+BRANCH=$BRANCH
 EOF
 chown "$APP:$APP" "$APP_DIR/shared/deploy.env"
 
@@ -303,7 +315,7 @@ server {
 }
 EOF
 SERVER_NAMES=$SERVER_NAME
-if [[ -n "$DOMAIN" ]]; then SERVER_NAMES="$DOMAIN www.$DOMAIN"; fi
+if [[ -n "$DOMAIN" ]]; then SERVER_NAMES="$DOMAIN www.$DOMAIN $PUBLIC_IP"; fi
 sed -i "s/__SERVER_NAMES__/$SERVER_NAMES/; s/__SERVER_NAME__/$SERVER_NAME/g" "$VHOST"
 ln -sfn "$VHOST" "/etc/nginx/sites-enabled/$APP.conf"
 nginx -t
@@ -325,42 +337,102 @@ ufw allow 'Nginx Full' >/dev/null
 ufw --force enable >/dev/null
 ufw status | head -8
 
-if [[ -n "$DOMAIN" && -n "$EMAIL" ]]; then
-  say "HTTPS для $DOMAIN"
-  RESOLVED=$(getent ahostsv4 "$DOMAIN" | awk 'NR==1 {print $1}')
-  if [[ "$RESOLVED" == "$PUBLIC_IP" ]]; then
-    CERT_NAMES=(-d "$DOMAIN")
-    if [[ "$(getent ahostsv4 "www.$DOMAIN" | awk 'NR==1 {print $1}')" == "$PUBLIC_IP" ]]; then
-      CERT_NAMES+=(-d "www.$DOMAIN")
-    else
-      warn "www.$DOMAIN не указывает на сервер — сертификат только для $DOMAIN."
-    fi
-    certbot --nginx "${CERT_NAMES[@]}" --cert-name "$DOMAIN" --expand --non-interactive --agree-tos -m "$EMAIL" --redirect --keep-until-expiring
-    # Сайт переехал с IP на домен: адрес и защищённые cookie в .env, WebSocket сверяет Origin с APP_URL.
-    sed -i -E "s|^APP_URL=.*|APP_URL=https://$DOMAIN|; s|^AUTH_COOKIE_SECURE=.*|AUTH_COOKIE_SECURE=1|" "$ENV_FILE"
-    systemctl restart "$APP-ws" 2>/dev/null || true
-  else
-    warn "Домен $DOMAIN указывает на '${RESOLVED:-никуда}', а сервер — $PUBLIC_IP."
-    warn "Настройте DNS (A-запись) и запустите скрипт ещё раз с теми же параметрами — сертификат выпустится."
-  fi
+say "Код из GitHub ($REPO, ветка $BRANCH)"
+SRC=$(mktemp -d /tmp/monostain-src.XXXXXX)
+trap 'rm -rf -- "$SRC"' EXIT
+curl -fsSL --retry 3 "https://codeload.github.com/$REPO/tar.gz/refs/heads/$BRANCH" | tar -xz --strip-components=1 -C "$SRC"
+chmod 755 "$SRC"
+
+say "Автообновление из GitHub раз в минуту"
+cat > "/etc/systemd/system/$APP-update.service" <<EOF
+[Unit]
+Description=Моностейн: выкладка новых коммитов из GitHub
+After=network-online.target postgresql.service
+Wants=network-online.target
+ConditionPathExists=$APP_DIR/current/deploy/update.sh
+
+[Service]
+Type=oneshot
+User=$APP
+Group=$APP
+ExecStart=/bin/bash $APP_DIR/current/deploy/update.sh
+TimeoutStartSec=15min
+EOF
+cat > "/etc/systemd/system/$APP-update.timer" <<EOF
+[Unit]
+Description=Моностейн: проверка обновлений раз в минуту
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+
+[Install]
+WantedBy=timers.target
+EOF
+
+say "HTTPS: сертификат выпустится сам, как только DNS укажет на сервер"
+install -m 0755 "$SRC/deploy/https.sh" "/usr/local/sbin/$APP-https"
+install -d -m 0755 /etc/$APP
+cat > "/etc/$APP/https.env" <<EOF
+DOMAIN=$DOMAIN
+EMAIL=$EMAIL
+PUBLIC_IP=$PUBLIC_IP
+ENV_FILE=$ENV_FILE
+EOF
+cat > "/etc/systemd/system/$APP-https.service" <<EOF
+[Unit]
+Description=Моностейн: выпуск сертификата HTTPS, когда DNS готов
+After=network-online.target nginx.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/$APP-https
+EOF
+cat > "/etc/systemd/system/$APP-https.timer" <<EOF
+[Unit]
+Description=Моностейн: проверка DNS и HTTPS каждые 5 минут
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target
+EOF
+systemctl daemon-reload
+
+say "Первая выкладка"
+sudo -u "$APP" bash "$SRC/deploy/update.sh" || warn "Выкладка не удалась, подробности: $APP_DIR/shared/storage/logs/deploy.log"
+
+ADMIN_FILE=/root/$APP-admin.txt
+ADMIN_PASS=""
+if [[ -L "$APP_DIR/current" && ! -f "$ADMIN_FILE" ]]; then
+  say "Администратор $EMAIL"
+  ADMIN_PASS=$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-16)
+  sudo -u "$APP" php "$APP_DIR/current/bin/seed_admin.php" "$EMAIL" "$ADMIN_PASS"
+  umask 077; printf 'Вход на сайт: %s\nПароль: %s\n' "$EMAIL" "$ADMIN_PASS" > "$ADMIN_FILE"
 fi
+
+systemctl enable --now "$APP-update.timer" >/dev/null 2>&1
+if [[ -n "$DOMAIN" ]]; then
+  systemctl enable --now "$APP-https.timer" >/dev/null 2>&1
+  "/usr/local/sbin/$APP-https" || true
+fi
+systemctl start "$APP-ws" 2>/dev/null || true
 
 say "Готово"
-cat <<EOF
-PHP $PHP_VERSION, пул: $FPM_CHILDREN процессов, сайт: http://$SERVER_NAME
-Каталог: $APP_DIR (релизы в releases/, текущий — current, настройки — shared/.env)
-
-Для секрета DEPLOY_KNOWN_HOSTS в GitHub скопируйте строку ниже целиком:
-----------------------------------------------------------------
-$PUBLIC_IP $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)
-----------------------------------------------------------------
-EOF
-IPV6=$(ip -6 addr show scope global 2>/dev/null | awk '/inet6/ && !/deprecated/ {sub("/.*","",$2); print $2; exit}')
-if [[ -n "$IPV6" ]]; then
-  echo "IPv6 для AAAA-записей домена: $IPV6"
-else
-  warn "Глобального IPv6 на сервере нет — AAAA-записи не добавляйте (или включите IPv6 в панели хостера)."
+SITE=$(grep -E '^APP_URL=' "$ENV_FILE" | cut -d= -f2-)
+echo "Сайт: $SITE"
+if [[ -n "$ADMIN_PASS" ]]; then
+  echo "Администратор: $EMAIL, пароль: $ADMIN_PASS"
+  echo "(пароль сохранён в $ADMIN_FILE — смените его после входа и никому не пересылайте)"
+elif [[ -f "$ADMIN_FILE" ]]; then
+  echo "Данные администратора: cat $ADMIN_FILE"
 fi
-if [[ -z "$DEPLOY_KEY" ]] && ! [[ -s "$APP_DIR/.ssh/authorized_keys" ]]; then
-  warn "Ключ деплоя не задан: перезапустите с --deploy-key \"ssh-ed25519 ...\""
+echo "Автообновление включено: новые коммиты в $BRANCH появятся на сайте в течение пары минут."
+echo "Журнал выкладок: $APP_DIR/shared/storage/logs/deploy.log"
+if [[ -n "$DOMAIN" && "$SITE" != https://* ]]; then
+  echo
+  warn "HTTPS ещё не включён: $DOMAIN пока не указывает на $PUBLIC_IP."
+  warn "Добавьте у регистратора A-записи @ и www → $PUBLIC_IP. Сертификат выпустится сам в течение 5 минут после обновления DNS."
 fi
