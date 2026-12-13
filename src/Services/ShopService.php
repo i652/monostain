@@ -52,6 +52,7 @@ final class ShopService
             'plus_until' => $row['plus_until'] ?? null,
             'has_plus' => $this->truthy($row['has_plus'] ?? false),
             'season' => $this->seasonView($userId),
+            'streak' => $this->streakView($userId),
             'orders' => array_map(fn(array $o): array => $this->orderView($o), $this->shop->listOrders($userId, 10)),
             'test_mode' => $this->mode() === 'emulator',
         ];
@@ -198,6 +199,67 @@ final class ShopService
             }
         }
         return $done;
+    }
+
+    // ------------------------------------------------------------------ серия входов
+
+    /** Награда за n-й день серии (n ≥ 1). */
+    public static function streakXp(int $day): int
+    {
+        return Catalog::STREAK_XP[(max(1, $day) - 1) % count(Catalog::STREAK_XP)];
+    }
+
+    /**
+     * Серия входов для витрины: сколько дней подряд, отмечен ли сегодня, неделя наград.
+     * Серия «живая», если последний отмеченный день — сегодня или вчера.
+     */
+    public function streakView(int $userId, ?\DateTimeImmutable $now = null): array
+    {
+        $now ??= new \DateTimeImmutable();
+        $local = $now->setTimezone(new \DateTimeZone(Catalog::QUEST_TZ));
+        $today = $local->format('Y-m-d');
+        $yesterday = $local->modify('-1 day')->format('Y-m-d');
+        $row = $this->shop->streakRow($userId);
+        $last = $row['last_day'] ?? null;
+        $claimed = $last === $today;
+        $streak = ($last === $today || $last === $yesterday) ? (int) $row['streak'] : 0;
+        $next = $streak + 1; // день, который будет отмечен следующим (сегодня или завтра)
+        $plus = $this->truthy($this->shop->userShopRow($userId)['has_plus'] ?? false);
+        // Неделя наград вокруг текущего дня: начало цикла из 7 дней, куда попадает следующий день.
+        $anchor = $claimed ? $streak : $next;
+        $cycleStart = intdiv($anchor - 1, 7) * 7 + 1;
+        $week = [];
+        for ($d = $cycleStart; $d < $cycleStart + 7; $d++) {
+            $week[] = [
+                'day' => $d,
+                'xp' => self::streakXp($d) * ($plus ? 2 : 1),
+                'state' => $d <= $streak ? 'done' : ($d === $next && !$claimed ? 'today' : 'next'),
+            ];
+        }
+        return [
+            'streak' => $streak,
+            'best' => (int) ($row['best'] ?? 0),
+            'claimed_today' => $claimed,
+            'today_xp' => $claimed ? 0 : self::streakXp($next) * ($plus ? 2 : 1),
+            'week' => $week,
+            'resets_at' => $local->modify('tomorrow')->format(DATE_ATOM),
+        ];
+    }
+
+    /** Забрать награду дня. Повторно в тот же день — ошибка. */
+    public function claimStreak(array $actor, ?\DateTimeImmutable $now = null): array
+    {
+        $userId = (int) $actor['sub'];
+        $now ??= new \DateTimeImmutable();
+        $local = $now->setTimezone(new \DateTimeZone(Catalog::QUEST_TZ));
+        $day = $this->shop->claimStreakDay($userId, $local->format('Y-m-d'), $local->modify('-1 day')->format('Y-m-d'));
+        if ($day === null) {
+            throw new \InvalidArgumentException('Награда за сегодня уже получена — возвращайтесь завтра');
+        }
+        $plus = $this->truthy($this->shop->userShopRow($userId)['has_plus'] ?? false);
+        $xp = self::streakXp($day) * ($plus ? 2 : 1);
+        $this->shop->addSeasonXp($userId, Catalog::SEASON['code'], $xp);
+        return ['xp' => $xp, 'day' => $day, 'streak' => $this->streakView($userId, $now)];
     }
 
     /** Задания для витрины: ежедневные и еженедельные с прогрессом и временем сброса. */

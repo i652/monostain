@@ -172,6 +172,7 @@ final class App
             ['POST', '#^/api/v1/match$#', 20, 60, 'user'],
             ['GET', '#^/api/v1/match$#', 40, 60, 'user'],
             ['POST', '#^/api/v1/reports$#', 10, 3600, 'user'],
+            ['POST', '#^/api/v1/shop/streak$#', 10, 60, 'user'],
             ['POST', '#^/api/v1/moderation/sanctions/[0-9]+/appeal$#', 5, 3600, 'user'],
         ];
         foreach ($rules as $i => [$m, $re, $limit, $window, $scope]) {
@@ -1211,6 +1212,7 @@ final class App
         $viewer = $this->requireAuth();
         $boardTemplates = $this->gameService->listBoardTemplatesForNewGame($viewer);
         $openGames = $this->gameService->listOpenGames((int) $viewer['sub']);
+        $streak = $this->shopService->streakView((int) $viewer['sub']);
         $title = 'Лобби - Моностейн';
         $description = 'Быстрая игра, открытые столы и создание своей игры';
         require dirname(__DIR__) . '/templates/game_lobby.php';

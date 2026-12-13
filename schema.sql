@@ -507,3 +507,11 @@ CREATE TABLE IF NOT EXISTS sanctions (
 );
 CREATE INDEX IF NOT EXISTS idx_sanctions_user ON sanctions (user_id, kind);
 CREATE INDEX IF NOT EXISTS idx_sanctions_appeal ON sanctions (appeal_status);
+
+-- Ежедневная серия входов: награда — опыт сезона, без лутбоксов. День — по Москве.
+CREATE TABLE IF NOT EXISTS login_streaks (
+  user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  streak INT NOT NULL DEFAULT 0,
+  best INT NOT NULL DEFAULT 0,
+  last_day DATE NOT NULL
+);

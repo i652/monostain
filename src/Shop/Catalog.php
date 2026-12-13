@@ -14,6 +14,9 @@ final class Catalog
     /** Предметы по умолчанию есть у всех. */
     public const DEFAULTS = ['token' => 'token_classic', 'dice' => 'dice_classic', 'theme' => 'theme_classic', 'frame' => 'frame_none'];
 
+    /** Опыт сезона за дни серии входов; после 7-го дня цикл повторяется, серия не сбрасывается. */
+    public const STREAK_XP = [20, 30, 40, 50, 60, 80, 150];
+
     public const SEASON = [
         'code' => 's1',
         'title' => 'Сезон 1: Перекрёстки',

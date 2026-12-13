@@ -2,10 +2,11 @@
 declare(strict_types=1);
 $canonical = rtrim(\Stain\Config::get('APP_URL', 'http://localhost:8080'), '/') . '/game/new';
 $pageStyles = ['/assets/game.css'];
-$pageScripts = ['/assets/board-render.js', '/assets/lobby.js'];
+$pageScripts = ['/assets/board-render.js', '/assets/streak.js', '/assets/lobby.js'];
 $lobbyJson = json_encode([
     'boards' => $boardTemplates,
     'open' => $openGames,
+    'streak' => $streak ?? null,
     'isAdmin' => ($viewer['role'] ?? '') === 'admin',
 ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 ob_start();
@@ -24,6 +25,8 @@ ob_start();
           <button type="button" class="ms-btn ms-btn--ghost" data-pwa-install hidden>Установить приложение</button>
         </div>
       </div>
+
+      <div class="ms-card ms-streak" id="ms-streak" hidden></div>
 
       <div class="ms-card">
         <div class="ms-topbar" style="margin-bottom:10px">

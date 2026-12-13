@@ -375,3 +375,16 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-signal__panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 260px; display: grid; gap: 8px; box-shadow: 0 8px 24px var(--ms-scrim); }
 .ms-signal-box { display: grid; gap: 8px; max-width: 360px; }
 .ms-signal__vol input { width: 100%; }
+
+/* ---- серия входов */
+.ms-streak { display: grid; gap: 12px; margin-bottom: 14px; }
+.ms-streak__head { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.ms-streak__days { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.ms-streak__day { position: relative; display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border-radius: 10px; border: 1px solid var(--ms-line); background: var(--ms-surface-2); color: var(--ms-text-2); }
+.ms-streak__day.is-done { background: var(--ms-amber-bg); border-color: var(--ms-amber); color: var(--ms-amber-text); }
+.ms-streak__day.is-today { border: 2px solid var(--ms-amber); background: var(--ms-surface); color: var(--ms-text); }
+.ms-streak__day:last-child b { color: var(--ms-amber-ink); }
+.ms-streak__mark { position: absolute; top: 2px; right: 6px; font-size: 12px; }
+@media (max-width: 480px) {
+  .ms-streak__day .small { font-size: 10px; }
+}

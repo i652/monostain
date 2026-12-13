@@ -121,6 +121,10 @@ roll → (branch)* → buy | auction | debt | act → act → следующий
 
 `Catalog::QUESTS_DAILY/QUESTS_WEEKLY` и `Catalog::activeQuests()` (период `d:YYYY-MM-DD` / `w:YYYY-Www` по Москве, выбор ежедневных — сортировка по md5 дня, игрока и кода). `Engine::stat()` пишет счётчики в `players[i].stats`; `GameService::awardSeasonXp` при завершении партии передаёт их в `ShopService::progressQuests`, который увеличивает `quest_progress` (с потолком на цели) и один раз начисляет опыт.
 
+## Серия входов
+
+`ShopService::streakView()` / `claimStreak()`, `ShopRepository::claimStreakDay()` (upsert с `WHERE last_day < today` — повторная отметка не проходит даже при гонке). Награда `streakXp(day)` по `Catalog::STREAK_XP`, день — `Catalog::QUEST_TZ`.
+
 ## Эксплуатация
 
 - `Stain\Log`: JSON Lines в `storage/logs/app-YYYY-MM-DD.log` (или `error_log`, если каталог недоступен). У каждого запроса `X-Request-Id`; он же в ответе 500 (`request_id`). Ключи вроде password/token/cookie/signature в контексте заменяются на `***`. Пишутся: 500-е ошибки, сбой запуска, сбой шага партии в cron, завершение партии, вебхуки оплаты, неверные подписи, 429 и CSRF-отказы.
