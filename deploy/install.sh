@@ -444,6 +444,10 @@ elif [[ -f "$ADMIN_FILE" ]]; then
 fi
 echo "Автообновление включено: новые коммиты в $BRANCH появятся на сайте в течение 10 минут."
 echo "Журнал выкладок: $APP_DIR/shared/storage/logs/deploy.log"
+IPV6=$(ip -6 addr show scope global 2>/dev/null | awk '/inet6/ && !/deprecated/ {sub("/.*","",$2); print $2; exit}')
+if [[ -n "$IPV6" && -n "$DOMAIN" ]]; then
+  echo "IPv6 сервера для AAAA-записей @ и www (необязательно): $IPV6"
+fi
 if [[ -n "$DOMAIN" && "$SITE" != https://* ]]; then
   echo
   warn "HTTPS ещё не включён: $DOMAIN пока не указывает на $PUBLIC_IP."
