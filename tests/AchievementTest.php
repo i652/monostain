@@ -36,7 +36,7 @@ final class AchievementTest
             self::assertTrue(isset(Achievements::LIST[$c]), "код {$c} описан");
         }
 
-        // Квартал отелей и монополист: рисуем владения вручную.
+        // Квартал отелей и магнат: рисуем владения вручную.
         $t = $s;
         $t['players'][0]['out'] = false;
         $t['props'] = [];
@@ -59,7 +59,7 @@ final class AchievementTest
         $t['top_rent'] = ['pos' => 1, 'amount' => 1200, 'from' => 1, 'to' => 0, 'round' => 9];
         $t['players'][0]['stats'] = ['forks' => 10, 'trades' => 3];
         $a = Achievements::forGame($t, 0, []);
-        foreach (['hotel_block', 'monopolist', 'big_rent', 'pathfinder', 'negotiator'] as $c) {
+        foreach (['hotel_block', 'tycoon', 'big_rent', 'pathfinder', 'negotiator'] as $c) {
             self::assertTrue(in_array($c, $a, true), "нарисованное состояние даёт {$c}");
         }
         $t['props'][$groups[array_key_first($groups)][0]]['houses'] = 4;

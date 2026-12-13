@@ -570,7 +570,7 @@ final class Engine
         }
         $p['jail_cards']--;
         $p['jail'] = 0;
-        $this->log('jail', '{p} использует карточку «Выйти из тюрьмы».', ['p' => $p['name']]);
+        $this->log('jail', '{p} использует карточку освобождения.', ['p' => $p['name']]);
     }
 
     private function startMove(int $pi, int $steps, bool $double): void
@@ -1522,36 +1522,37 @@ final class Engine
 
     public static function deck(string $type): array
     {
+        // «Сюрприз» (chance) и «Фонд» (chest): свои тексты и суммы.
         if ($type === 'chance') {
             return [
-                ['text' => 'Отправляйтесь на «Старт».', 'kind' => 'move_type', 'cell' => 'go'],
-                ['text' => 'Пройдите до ближайшего вокзала.', 'kind' => 'move_type', 'cell' => 'railroad'],
-                ['text' => 'Пройдите до ближайшей коммунальной компании.', 'kind' => 'move_type', 'cell' => 'utility'],
-                ['text' => 'Вернитесь на 3 клетки назад.', 'kind' => 'back', 'n' => 3],
-                ['text' => 'Банк выплачивает дивиденды: 50.', 'kind' => 'money', 'amount' => 50],
-                ['text' => 'Штраф за превышение скорости: 15.', 'kind' => 'money', 'amount' => -15],
-                ['text' => 'Кредит на строительство окупился: 150.', 'kind' => 'money', 'amount' => 150],
-                ['text' => 'Ремонт: по 25 за каждый дом и 100 за отель.', 'kind' => 'repairs', 'house' => 25, 'hotel' => 100],
-                ['text' => 'Вас избрали председателем: заплатите каждому игроку по 50.', 'kind' => 'pay_each', 'amount' => 50],
-                ['text' => 'Отправляйтесь в тюрьму.', 'kind' => 'jail'],
-                ['text' => 'Выйти из тюрьмы бесплатно. Карточку можно сохранить.', 'kind' => 'jail_card'],
-                ['text' => 'Пройдите ещё 4 клетки вперёд.', 'kind' => 'forward', 'n' => 4],
+                ['text' => 'Попутный ветер: перейдите на «Старт».', 'kind' => 'move_type', 'cell' => 'go'],
+                ['text' => 'Успеваете на электричку: пройдите до ближайшего вокзала.', 'kind' => 'move_type', 'cell' => 'railroad'],
+                ['text' => 'Вызвали мастера: пройдите до ближайшей компании.', 'kind' => 'move_type', 'cell' => 'utility'],
+                ['text' => 'Забыли ключи: вернитесь на 3 клетки назад.', 'kind' => 'back', 'n' => 3],
+                ['text' => 'Ваше фото победило в конкурсе: 60.', 'kind' => 'money', 'amount' => 60],
+                ['text' => 'Встали под знаком «Остановка запрещена»: штраф 20.', 'kind' => 'money', 'amount' => -20],
+                ['text' => 'Ваш стартап купили: 140.', 'kind' => 'money', 'amount' => 140],
+                ['text' => 'Капремонт: по 30 за каждый дом и 90 за отель.', 'kind' => 'repairs', 'house' => 30, 'hotel' => 90],
+                ['text' => 'Угощаете всех кофе: заплатите каждому игроку по 40.', 'kind' => 'pay_each', 'amount' => 40],
+                ['text' => 'Попались на камеру: отправляйтесь в тюрьму.', 'kind' => 'jail'],
+                ['text' => 'Хороший адвокат: карточка освобождения из тюрьмы, её можно сохранить.', 'kind' => 'jail_card'],
+                ['text' => 'Зелёная волна: пройдите на 4 клетки вперёд.', 'kind' => 'forward', 'n' => 4],
             ];
         }
         return [
-            ['text' => 'Отправляйтесь на «Старт».', 'kind' => 'move_type', 'cell' => 'go'],
-            ['text' => 'Ошибка банка в вашу пользу: 200.', 'kind' => 'money', 'amount' => 200],
-            ['text' => 'Оплатите визит к врачу: 50.', 'kind' => 'money', 'amount' => -50],
-            ['text' => 'Продажа акций: 50.', 'kind' => 'money', 'amount' => 50],
-            ['text' => 'Отпускной фонд: 100.', 'kind' => 'money', 'amount' => 100],
-            ['text' => 'Возврат налога: 20.', 'kind' => 'money', 'amount' => 20],
-            ['text' => 'Наследство: 100.', 'kind' => 'money', 'amount' => 100],
-            ['text' => 'День рождения: каждый игрок дарит вам 10.', 'kind' => 'collect_each', 'amount' => 10],
-            ['text' => 'Больничный сбор: 100.', 'kind' => 'money', 'amount' => -100],
-            ['text' => 'Оплата учёбы: 50.', 'kind' => 'money', 'amount' => -50],
-            ['text' => 'Ремонт улиц: по 40 за дом и 115 за отель.', 'kind' => 'repairs', 'house' => 40, 'hotel' => 115],
-            ['text' => 'Отправляйтесь в тюрьму.', 'kind' => 'jail'],
-            ['text' => 'Выйти из тюрьмы бесплатно. Карточку можно сохранить.', 'kind' => 'jail_card'],
+            ['text' => 'Годовая премия: перейдите на «Старт».', 'kind' => 'move_type', 'cell' => 'go'],
+            ['text' => 'Нашли клад на даче: 180.', 'kind' => 'money', 'amount' => 180],
+            ['text' => 'Разбили телефон: ремонт 60.', 'kind' => 'money', 'amount' => -60],
+            ['text' => 'Продали старый велосипед: 40.', 'kind' => 'money', 'amount' => 40],
+            ['text' => 'Кешбэк за год: 90.', 'kind' => 'money', 'amount' => 90],
+            ['text' => 'Вернули переплату за свет: 30.', 'kind' => 'money', 'amount' => 30],
+            ['text' => 'Выигрыш в лотерею: 110.', 'kind' => 'money', 'amount' => 110],
+            ['text' => 'Новоселье: каждый игрок дарит вам 15.', 'kind' => 'collect_each', 'amount' => 15],
+            ['text' => 'Штраф за шумную вечеринку: 80.', 'kind' => 'money', 'amount' => -80],
+            ['text' => 'Курсы программирования: 70.', 'kind' => 'money', 'amount' => -70],
+            ['text' => 'Ремонт дорог у ваших домов: по 35 за дом и 120 за отель.', 'kind' => 'repairs', 'house' => 35, 'hotel' => 120],
+            ['text' => 'Неоплаченные штрафы: отправляйтесь в тюрьму.', 'kind' => 'jail'],
+            ['text' => 'Связи в мэрии: карточка освобождения из тюрьмы, её можно сохранить.', 'kind' => 'jail_card'],
         ];
     }
 
@@ -1574,7 +1575,7 @@ final class Engine
         $card = self::deck($type)[$idx];
         $p = &$this->s['players'][$pi];
         $this->event('card', ['player' => $pi, 'deck' => $type, 'text' => $card['text']]);
-        $this->log('card', $type === 'chance' ? 'Шанс для {p}: {text}' : 'Казна для {p}: {text}', ['p' => $p['name'], 'text' => $card['text']]);
+        $this->log('card', $type === 'chance' ? 'Сюрприз для {p}: {text}' : 'Фонд для {p}: {text}', ['p' => $p['name'], 'text' => $card['text']]);
         switch ($card['kind']) {
             case 'money':
                 if ($card['amount'] >= 0) {

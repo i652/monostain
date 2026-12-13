@@ -654,3 +654,11 @@ CREATE TABLE IF NOT EXISTS app_heartbeats (
 
 -- Язык интерфейса игрока (для уведомлений вне страницы): ru | en.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS lang VARCHAR(2) NOT NULL DEFAULT 'ru';
+
+-- Достижение «Монополист» переименовано в «Магнат» (без отсылок к чужому товарному знаку).
+UPDATE user_achievements SET code = 'tycoon' WHERE code = 'monopolist'
+  AND NOT EXISTS (SELECT 1 FROM user_achievements u2 WHERE u2.user_id = user_achievements.user_id AND u2.code = 'tycoon');
+DELETE FROM user_achievements WHERE code = 'monopolist';
+
+-- Версия встроенного поля: при смене bin/migrate.php перезаписывает его клетки.
+ALTER TABLE game_board_templates ADD COLUMN IF NOT EXISTS builtin_version INT NOT NULL DEFAULT 0;

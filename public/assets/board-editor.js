@@ -190,7 +190,7 @@
     var groups = {};
     keys.forEach(function (p) { if (cells[p].type === 'property') groups[cells[p].group] = (groups[cells[p].group] || 0) + 1; });
     Object.keys(groups).forEach(function (g) { if (groups[g] === 1) warnings.push('В группе ' + (Number(g) + 1) + ' одна улица — её сразу «соберут»'); });
-    if (!hasType('chance') && !hasType('chest')) warnings.push('Нет клеток «Шанс» или «Казна» — меньше неожиданностей');
+    if (!hasType('chance') && !hasType('chest')) warnings.push('Нет клеток «Сюрприз» или «Фонд» — меньше неожиданностей');
     var forks = keys.filter(function (p) { return (links[p] || []).length > 1; }).length;
     return { errors: errors.slice(0, 12), warnings: warnings, forks: forks, count: keys.length };
   }
