@@ -95,6 +95,19 @@
   --ms-die-coral-ink: #A3402A;
   --ms-harbor: #1F6FA8;
   --ms-mascot-bg: #FFF1C7;        /* подложка Мишки: «игрушка» одинакова в обеих темах */
+  /* Анимации событий на поле (board-fx.js, fx.css) */
+  --ms-fx-coin: #F2C14E;
+  --ms-fx-coin-edge: #B07F00;
+  --ms-fx-dust: #B9A98F;
+  --ms-fx-beam: #9DF7C8;
+  --ms-fx-ufo: #8E97A8;
+  --ms-fx-ufo-dome: #BDEBFF;
+  --ms-fx-sky: #1B1F3A;
+  --ms-fx-house: #2E8A52;
+  --ms-fx-hotel: #C23B3B;
+  --ms-fx-window: #FFF1C7;
+  --ms-fx-bars: #3D4350;
+  --ms-fx-water: #3A8FD0;
   --ms-die-neon-bg: #1B1240;
   --ms-die-neon-ink: #3EF0E0;
   --ms-die-asphalt-bg: #4A4F57;
@@ -280,6 +293,18 @@
 /* ---------- Тёмная тема ---------- */
 html[data-theme="night"] {
   --ms-mascot-bg: #FFE7A8;
+  --ms-fx-coin: #F5C451;
+  --ms-fx-coin-edge: #A87A00;
+  --ms-fx-dust: #8C8170;
+  --ms-fx-beam: #7FF0B8;
+  --ms-fx-ufo: #A5ADBD;
+  --ms-fx-ufo-dome: #8FD8F5;
+  --ms-fx-sky: #0E1024;
+  --ms-fx-house: #3BA866;
+  --ms-fx-hotel: #E05454;
+  --ms-fx-window: #FFE7A8;
+  --ms-fx-bars: #2A2E38;
+  --ms-fx-water: #2F7BBA;
   color-scheme: dark;
   --ms-indigo: #5B5FEF;
   --ms-indigo-hover: #7377FF;

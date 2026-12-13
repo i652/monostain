@@ -133,7 +133,41 @@ final class Board
                 $errors[] = "С клетки «{$c['name']}» нельзя вернуться к старту";
             }
         }
+        // Ходим только вперёд: любой круг обязан проходить через «Старт». Иначе на сложном маршруте
+        // можно кружить по короткому кольцу и собирать выгоду, минуя «Старт».
+        $loop = self::loopWithoutStart($links, $start);
+        if ($loop !== null) {
+            $errors[] = "Есть круг в обход «Старта» через «{$cells[$loop]['name']}»: все маршруты должны вести вперёд к «Старту»";
+        }
         return array_values(array_unique($errors));
+    }
+
+    /** Клетка на круге, который не проходит через $start, или null. */
+    public static function loopWithoutStart(array $links, int $start): ?int
+    {
+        $color = [];
+        $found = null;
+        $visit = function (int $u) use (&$visit, &$color, &$found, $links, $start): void {
+            $color[$u] = 1;
+            foreach ($links[$u] ?? [] as $v) {
+                $v = (int) $v;
+                if ($found !== null || $v === $start) {
+                    continue;
+                }
+                if (($color[$v] ?? 0) === 1) {
+                    $found = $v;
+                } elseif (($color[$v] ?? 0) === 0) {
+                    $visit($v);
+                }
+            }
+            $color[$u] = 2;
+        };
+        foreach (array_keys($links) as $u) {
+            if ((int) $u !== $start && ($color[(int) $u] ?? 0) === 0 && $found === null) {
+                $visit((int) $u);
+            }
+        }
+        return $found;
     }
 
     private static function reachable(array $links, int $from): array

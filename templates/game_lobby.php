@@ -139,6 +139,7 @@ ob_start();
           <div class="ms-field" style="justify-content:flex-end;gap:6px">
             <label class="ms-check"><input type="checkbox" name="auction" checked> <?= __h('Аукцион при отказе') ?></label>
             <label class="ms-check"><input type="checkbox" name="is_public" checked> <?= __h('Открытый стол') ?></label>
+            <label class="ms-check" title="<?= __h('Очень редко, примерно раз в несколько партий: НЛО, землетрясение, клад Мишки и другие. Итог честный и проверяется по зерну, как кубики.') ?>"><input type="checkbox" name="incidents" checked> <?= __h('Редкие происшествия') ?></label>
           </div>
         </div>
         </div>

@@ -107,6 +107,7 @@
     this.tokenNodes = {};
     this.shown = {}; // показанная позиция фишки игрока
     this.anim = {};
+    this.hopping = {}; // фишка в прыжке: её положение задаёт animate(), а не placeTokens()
     this.board = null;
     this.sx = S; // ширина клетки: на широком экране клетки шире, чем выше (высота всегда S)
   }
@@ -167,6 +168,8 @@
     this.gCells = el('g', { class: 'ms-cells' }, svg);
     this.gMarks = el('g', { class: 'ms-marks' }, svg);
     this.gTokens = el('g', { class: 'ms-tokens' }, svg);
+    // Слой анимаций событий (board-fx.js): поверх фишек, клики проходят насквозь.
+    this.gFx = el('g', { class: 'ms-fx', 'aria-hidden': 'true' }, svg);
 
     // входящие связи — чтобы показать слияния
     var incoming = {};
@@ -436,10 +439,21 @@
         var o = self.slotOffset(k, list.length);
         var node = self.tokenNodes[i];
         // Фишки — в нижней половине клетки, чтобы не закрывать название.
-        if (node) node.setAttribute('transform', 'translate(' + (c.x + o.x) + ',' + (c.y + o.y + TOKEN_DY) + ')');
+        if (node && !self.hopping[i]) node.setAttribute('transform', 'translate(' + (c.x + o.x) + ',' + (c.y + o.y + TOKEN_DY) + ')');
       });
     });
   };
+
+  /** Где сейчас нарисована фишка игрока i (центр кружка) — для анимаций событий. */
+  Board.prototype.tokenXY = function (i) {
+    var pos = this.shown[i];
+    if (pos === undefined || !this.board || !this.board.cells[pos]) return null;
+    var c = this.center(Number(pos));
+    return { x: c.x, y: c.y + TOKEN_DY };
+  };
+
+  /** Фишка ещё идёт по клеткам. */
+  Board.prototype.isMoving = function (i) { return !!this.anim[i]; };
 
   /** Кратчайший путь по связям (для анимации), не длиннее limit шагов. */
   Board.prototype.path = function (from, to, limit) {
@@ -498,18 +512,49 @@
     this.placeTokens(state);
   };
 
+  /** Шаг фишки по клетке (мс) и высота прыжка. Плавно, клетка за клеткой. */
+  var HOP_MS = 300;
+  var HOP_H = 18;
+  var reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
   Board.prototype.animate = function (i, path, state) {
     var self = this;
     self.anim[i] = true;
+    var node = self.tokenNodes[i];
+    var still = reduceMotion && reduceMotion.matches;
+    if (node) node.classList.add('is-hop');
+    self.hopping[i] = !still;
+    var finish = function () {
+      self.anim[i] = false;
+      self.hopping[i] = false;
+      if (node) node.classList.remove('is-hop');
+      self.updateTokens(self.lastState || state);
+    };
     var step = function () {
-      if (!path.length) {
-        self.anim[i] = false;
-        self.updateTokens(self.lastState || state);
+      if (!path.length || self.tokenNodes[i] !== node || !self.board.cells[self.shown[i]]) { finish(); return; }
+      var fromPos = self.shown[i];
+      var to = path.shift();
+      if (still || !node || typeof requestAnimationFrame !== 'function') {
+        self.shown[i] = to;
+        self.placeTokens(self.lastState || state);
+        setTimeout(step, 150);
         return;
       }
-      self.shown[i] = path.shift();
-      self.placeTokens(self.lastState || state);
-      setTimeout(step, 150);
+      var a = self.center(Number(fromPos));
+      var b = self.center(Number(to));
+      var t0 = null;
+      var frame = function (now) {
+        if (t0 === null) t0 = now;
+        var k = Math.min(1, (now - t0) / HOP_MS);
+        var e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; // плавный разгон и торможение
+        var x = a.x + (b.x - a.x) * e;
+        var y = a.y + (b.y - a.y) * e - Math.sin(Math.PI * k) * HOP_H + 6 + TOKEN_DY;
+        node.setAttribute('transform', 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')');
+        if (k < 1) { requestAnimationFrame(frame); return; }
+        self.shown[i] = to;
+        step();
+      };
+      requestAnimationFrame(frame);
     };
     step();
   };

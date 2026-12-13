@@ -467,7 +467,9 @@ final class Bot
                     $ok = false;
                 }
             }
-            if ($ok && $prop['houses'] < $bestHouses) {
+            // Фестиваль (двойная аренда до конца круга): при равенстве строим там.
+            $festival = Engine::festivalGroup($s) === (int) $cell['group'];
+            if ($ok && ($prop['houses'] < $bestHouses || ($festival && $prop['houses'] === $bestHouses))) {
                 $bestHouses = $prop['houses'];
                 $best = (int) $pos;
             }

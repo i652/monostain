@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 $canonical = rtrim(\Stain\Config::get('APP_URL', 'http://localhost:8080'), '/') . '/game/' . (string) $room['game']['id'];
-$pageStyles = ['/assets/game.css'];
-$pageScripts = ['/assets/board-render.js', '/assets/dice-check.js', '/assets/game.js', '/assets/signal-settings.js'];
+$pageStyles = ['/assets/game.css', '/assets/fx.css'];
+$pageScripts = ['/assets/board-render.js', '/assets/board-fx.js', '/assets/dice-check.js', '/assets/game.js', '/assets/signal-settings.js'];
 $initialJson = json_encode(\Stain\I18n::tree($room['snapshot']), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 $e = static fn(string $s): string => htmlspecialchars(__($s), ENT_QUOTES, 'UTF-8');
 $isPlayer = $room['self'] !== null;

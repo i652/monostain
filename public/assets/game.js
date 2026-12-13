@@ -41,6 +41,8 @@
   };
 
   var board = B.create(els.svg, { onCellClick: onCellClick, onCellHover: onCellHover });
+  // События партии отыгрываются на поле (board-fx.js): монеты, домики, штампы, происшествия.
+  var fx = window.MSFx ? window.MSFx.create(board, { stage: els.wrap, text: function (l) { return logText(l); } }) : null;
 
   // ------------------------------------------------------------------ утилиты
 
@@ -382,6 +384,7 @@
     els.log.hidden = true;
     var fresh = mergeLog(s.log || []);
     fresh.slice(-FEED_MAX).forEach(pushFeed);
+    if (fx) fx.play(fresh, s);
     if (S.modal && S.modal.kind === 'log') renderJournal(s);
   }
 
@@ -1175,6 +1178,27 @@
       .map(function (e) { return tradeCard(s, e[0], e[1]); }).join('');
   }
 
+  /** Раздел правил о редких происшествиях: что бывает и как это проверить. */
+  function incidentsRules(s) {
+    var on = !!s.rules.incidents;
+    var list = [
+      ['🛸', T('НЛО украло корову'), T('с одной из улиц; владелец получает страховку 150.')],
+      ['🌋', T('Землетрясение'), T('отели осыпаются до четырёх домов, страховая возвращает цену дома.')],
+      ['🎉', T('Фестиваль'), T('на улицах одной группы до конца круга двойная аренда.')],
+      ['🧸', T('Ярмарка Мишки'), T('каждый игрок получает 100.')],
+      ['🏖️', T('Налоговые каникулы'), T('до конца круга налоги не берутся.')],
+      ['💎', T('Клад'), T('случайный игрок получает 200.')],
+      ['🔍', T('Налоговая проверка'), T('самый богатый по наличным платит банку 10%, не больше 300.')],
+      ['🔌', T('Блэкаут'), T('до конца круга компании не берут плату.')],
+      ['🌊', T('Наводнение'), T('до конца круга вокзалы и порты не берут плату.')]
+    ];
+    var seen = (s.incidents || []).map(function (x) { return T('круг') + ' ' + x.round; }).join(', ');
+    return '<div class="ms-card small"><b>' + T('Редкие происшествия') + ': ' + (on ? T('включены') : T('выключены')) + '</b>' +
+      '<p>' + T('Очень редко, в начале круга (с третьего), что-то случается на поле и вокруг него: шанс 1 из 80 за круг, не больше двух за партию — обычно раз в несколько партий. Что выпало и где, считается из того же секретного зерна, что и кубики, поэтому после партии это можно проверить.') + '</p>' +
+      '<ul class="ms-incidents">' + list.map(function (x) { return '<li><span aria-hidden="true">' + x[0] + '</span> <b>' + x[1] + '</b> — ' + x[2] + '</li>'; }).join('') + '</ul>' +
+      (seen ? '<div class="muted">' + T('В этой партии:') + ' ' + esc(seen) + '</div>' : '') + '</div>';
+  }
+
   function renderRules(s) {
     setModalHead(esc(MODAL_TITLE.rules));
     var r = s.rules;
@@ -1197,6 +1221,7 @@
       ('<div>' + T('Длительность:') + ' <b>') + (r.duration_minutes ? r.duration_minutes + T(' мин, потом победа по капиталу') : T('до последнего игрока')) + '</b></div>' +
       ('<div>' + T('Аукцион при отказе:') + ' <b>') + (r.auction ? T('да') : T('нет')) + ('</b> ' + T('· Двойная рента за группу:') + ' <b>') + (r.double_rent ? T('да') : T('нет')) + '</b></div>' +
       ('<div>' + T('Три пропуска хода подряд — выбывание.') + '</div></div>') +
+      incidentsRules(s) +
       ('<div class="ms-card small"><b>' + T('Честные кубики') + '</b><p>' + T('До первого броска сервер опубликовал отпечаток секретного зерна. Все броски выводятся из этого зерна. После партии зерно раскрывается: SHA-256 от зерна должен совпасть с отпечатком.') + '</p>') +
       ('<div class="muted">' + T('Отпечаток:') + '</div><div class="mono">') + esc(s.seed_hash) + '</div>' +
       (s.seed ? ('<div class="muted" style="margin-top:6px">' + T('Зерно (раскрыто):') + '</div><div class="mono">') + esc(s.seed) + '</div><div id="ms-verify" class="small"></div>' : '') + '</div>' +
@@ -1537,6 +1562,11 @@
           S.diceOut = !r.hashOk ? ('<span class="ms-error">' + T('Отпечаток не совпал с раскрытым секретом.') + '</span>')
             : r.bad === 0 ? ('<span class="ms-pill ms-pill--amber">' + T('Честно') + '</span> ' + T('Отпечаток совпал, все') + ' ') + r.total + T(' значений кубиков пересчитаны и совпали.')
             : ('<span class="ms-error">' + T('Не совпало') + ' ') + r.bad + T(' из ') + r.total + (' ' + T('значений.') + '</span>');
+          if (r.hashOk && r.incidents) {
+            S.diceOut += ' ' + (r.incidents.ok
+              ? (r.incidents.count ? T('Происшествия тоже совпали:') + ' ' + r.incidents.count + '.' : T('Происшествий по зерну не было — и не случилось.'))
+              : '<span class="ms-error">' + T('Происшествия не совпали с зерном.') + '</span>');
+          }
         })
         .catch(function (e) { S.diceOut = esc(e.message || T('Не удалось проверить')); })
         .then(function () { renderAction(st()); });

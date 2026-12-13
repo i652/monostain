@@ -53,6 +53,6 @@ final class WeeklyEvent
         if (self::find($code) === null) {
             throw new \InvalidArgumentException('Неизвестное событие');
         }
-        return Engine::normalizeRules(['mode' => 'classic', 'event' => $code] + array_intersect_key($base, array_flip(['turn_seconds', 'duration_minutes', 'bot_level'])));
+        return Engine::normalizeRules(['mode' => 'classic', 'event' => $code] + array_intersect_key($base, array_flip(['turn_seconds', 'duration_minutes', 'bot_level', 'incidents'])));
     }
 }

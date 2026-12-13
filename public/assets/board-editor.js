@@ -185,6 +185,21 @@
         if (!reach[p]) errors.push('«' + cells[p].name + '» недостижима от старта');
         else if (!back[p]) errors.push('С «' + cells[p].name + '» нельзя вернуться к старту');
       });
+      // Только вперёд: любой круг проходит через «Старт» (как Board::loopWithoutStart).
+      var color = {};
+      var loop = null;
+      var visit = function (u) {
+        color[u] = 1;
+        (links[u] || []).forEach(function (v) {
+          v = Number(v);
+          if (loop !== null || v === start) return;
+          if (color[v] === 1) loop = v;
+          else if (!color[v]) visit(v);
+        });
+        color[u] = 2;
+      };
+      keys.forEach(function (p) { if (p !== start && !color[p] && loop === null) visit(p); });
+      if (loop !== null) errors.push('Круг в обход «Старта» через «' + cells[loop].name + '»: маршруты должны вести вперёд к «Старту»');
     }
     // Подсказки по балансу (не мешают публикации).
     var groups = {};
