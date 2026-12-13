@@ -308,7 +308,16 @@ final class GameService
     {
         $ids = $this->games->listDueGameIds($limit);
         foreach ($ids as $id) {
-            $this->tick($id);
+            try {
+                $this->tick($id);
+            } catch (\Throwable $e) {
+                // Одна сломанная партия не должна останавливать остальные: откладываем её на минуту.
+                \Stain\Log::exception($e, 'сбой шага партии', ['game' => $id]);
+                try {
+                    $this->games->updateTickAt($id, time() + 60);
+                } catch (\Throwable) {
+                }
+            }
         }
         return count($ids);
     }
@@ -353,6 +362,7 @@ final class GameService
             $this->games->insertEvent($gameId, 'engine', $actorUserId, $actorPlayerId, $clientMsgId, ['events' => $events, 'round' => $state['round']]);
         }
         if ($finished) {
+            \Stain\Log::info('партия завершена', ['game' => $gameId, 'round' => $state['round'], 'players' => count($state['players']), 'winner' => $winnerPlayerId]);
             foreach ($state['players'] as $p) {
                 $this->games->updatePlayerFinalCash((int) $p['id'], (int) $p['cash'], (bool) $p['out']);
             }

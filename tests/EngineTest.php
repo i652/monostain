@@ -28,8 +28,34 @@ final class EngineTest
         self::testFairDiceDeterministic();
         self::testBotProposesGroupTrade();
         self::testEloRating();
+        self::testAfkAutopilotIsConservative();
         self::testQuestSelection();
         self::testBotSimulation();
+    }
+
+    private static function testAfkAutopilotIsConservative(): void
+    {
+        // Два человека; первый не отвечает. Автоход не покупает и не строит за него, после трёх пропущенных ходов — выбывает.
+        $e = self::newGame();
+        $t = self::T0;
+        for ($i = 0; $i < 200 && !$e->state()['players'][0]['out']; $i++) {
+            $s = $e->state();
+            if ($s['phase'] === 'finished') {
+                break;
+            }
+            if ($e->responsibleIndex() === 1 && $s['phase'] !== 'auction') {
+                $e->apply(102, \Stain\Game\Bot::fallback($s, 1));
+                continue;
+            }
+            $t = max($t, (int) $s['deadline']) + 1;
+            $e = new Engine($e->state(), $t);
+            $e->tick();
+        }
+        $s = $e->state();
+        self::assertTrue($s['players'][0]['out'], 'выбыл после трёх пропущенных ходов');
+        self::assertTrue(($s['players'][0]['stats']['buys'] ?? 0) === 0 && ($s['players'][0]['stats']['builds'] ?? 0) === 0, 'автоход не тратит деньги игрока');
+        $rolls = count(array_filter($s['log'], static fn($l) => $l['k'] === 'dice' && str_starts_with($l['m'], $s['players'][0]['name'])));
+        self::assertTrue($rolls >= 2, 'до выбывания успел пропустить несколько ходов, а не один');
     }
 
     private static function testQuestSelection(): void

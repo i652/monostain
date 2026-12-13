@@ -30,17 +30,19 @@ final class ApiErrorMapper
 
         if ($e instanceof \Stain\Exceptions\TooManyRequestsException) {
             header('Retry-After: ' . $e->retryAfter);
+            \Stain\Log::warning('превышен лимит запросов', ['ip' => $_SERVER['REMOTE_ADDR'] ?? null, 'retry_after' => $e->retryAfter]);
             return [429, ['error' => $e->getMessage(), 'code' => 'TOO_MANY_REQUESTS', 'retry_after' => $e->retryAfter]];
         }
 
         if ($e instanceof \Stain\Exceptions\CsrfException) {
+            \Stain\Log::warning('запрос с чужого сайта отклонён', ['origin' => $_SERVER['HTTP_ORIGIN'] ?? null]);
             return [403, ['error' => $e->getMessage(), 'code' => 'CSRF']];
         }
 
         if ($e instanceof \PDOException || $e instanceof \Error) {
             // Не раскрываем клиенту текст SQL-ошибок и внутренних сбоев.
-            error_log('[api] ' . $e::class . ': ' . $e->getMessage());
-            return [500, ['error' => 'Внутренняя ошибка сервера, попробуйте ещё раз', 'code' => 'INTERNAL']];
+            \Stain\Log::exception($e, 'ошибка API');
+            return [500, ['error' => 'Внутренняя ошибка сервера, попробуйте ещё раз', 'code' => 'INTERNAL', 'request_id' => \Stain\Log::requestId()]];
         }
 
         $msg = $e->getMessage();

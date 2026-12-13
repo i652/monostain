@@ -63,6 +63,7 @@ final class App
             // No background worker/cron: promote scheduled posts on requests.
             $this->postService->promoteScheduled();
         } catch (Throwable $e) {
+            Log::exception($e, 'сбой запуска приложения');
             $this->bootError = $this->translateErrorMessage($e->getMessage());
         }
     }
@@ -84,6 +85,9 @@ final class App
             return;
         }
 
+        if (!headers_sent()) {
+            header('X-Request-Id: ' . Log::requestId());
+        }
         try {
             $this->guardRequest($method, $path);
             $router = new Router();
@@ -105,6 +109,9 @@ final class App
 
             return;
         } catch (Throwable $e) {
+            if ($e instanceof \PDOException || $e instanceof \Error) {
+                Log::exception($e, 'ошибка страницы');
+            }
             $status = ($e instanceof \InvalidArgumentException) ? 422 : (($e->getMessage() === 'Unauthorized') ? 401 : (($e->getMessage() === 'Forbidden') ? 403 : 400));
             if (str_starts_with($path, '/api/')) {
                 [$apiStatus, $payload] = ApiErrorMapper::fromThrowable($e);
@@ -229,6 +236,19 @@ final class App
         $raw = file_get_contents('php://input');
         $decoded = json_decode($raw ?: '{}', true);
         return is_array($decoded) ? $decoded : [];
+    }
+
+    /** Проверка живости для мониторинга: БД отвечает, cron недавно шагал партии. Без секретов и версий. */
+    private function handleHealthApi(): void
+    {
+        $pdo = Database::pdo();
+        $t = microtime(true);
+        $pdo->query('SELECT 1')->fetchColumn();
+        $dbMs = (int) round((microtime(true) - $t) * 1000);
+        $overdue = (int) $pdo->query("SELECT COUNT(*) FROM games WHERE status = 'active' AND tick_at < NOW() - INTERVAL '2 minutes'")->fetchColumn();
+        $ok = $overdue === 0;
+        header('Cache-Control: no-store');
+        $this->respondJson(['ok' => $ok, 'db_ms' => $dbMs, 'overdue_games' => $overdue, 'time' => gmdate('c')], $ok ? 200 : 503);
     }
 
     private function respondJson(array $payload, int $status = 200): void
