@@ -20,10 +20,25 @@
     return '<div class="ms-streak__head"><div><b>' + esc(head) + '</b>' + (v.best > 1 ? (' <span class="small muted">' + T('рекорд') + ' ') + days(v.best) + '</span>' : '') +
       '<div class="small muted">' + esc(sub) + '</div></div>' +
       (v.claimed_today ? '' : '<button type="button" class="ms-btn ms-btn--amber' + (compact ? ' ms-btn--sm' : '') + T('" data-streak-claim>Забрать +') + v.today_xp + (' ' + T('опыта') + '</button>')) + '</div>' +
-      '<ol class="ms-streak__days">' + v.week.map(function (d) {
-        return '<li class="ms-streak__day is-' + d.state + ('"><span class="small"><span class="ms-streak__word">' + T('день') + ' </span>') + d.day + '</span><b>+' + d.xp + '</b>' +
-          (d.state === 'done' ? ('<span class="ms-streak__mark" aria-label="' + T('получено') + '">✓</span>') : '') + '</li>';
+      '<ol class="ms-streak__days">' + v.week.map(function (d, i) {
+        // Получено: вместо суммы — круглая отметка по центру; седьмой день — сундук недели.
+        var last = i === v.week.length - 1;
+        return '<li class="ms-streak__day is-' + d.state + (last ? ' is-chest' : '') + '"><span class="small"><span class="ms-streak__word">' + T('день') + ' </span>' + d.day + '</span>' +
+          (d.state === 'done' ? '<span class="ms-streak__mark" aria-label="' + T('получено') + ' +' + d.xp + '">✓</span>'
+            : '<b>' + (last ? '<span class="ms-streak__chest" aria-hidden="true">★</span>' : '') + '+' + d.xp + '</b>') + '</li>';
       }).join('') + '</ol>';
+  }
+
+  // Всплывающая награда над серией: «+20 опыта» поднимается и гаснет (без анимации при reduced-motion).
+  function burst(el, text) {
+    var n = document.createElement('span');
+    n.className = 'ms-xpburst';
+    n.textContent = text;
+    n.setAttribute('role', 'status');
+    el.appendChild(n);
+    var days = el.querySelectorAll('.ms-streak__day.is-done');
+    if (days.length) days[days.length - 1].classList.add('is-just');
+    setTimeout(function () { n.remove(); }, 1600);
   }
 
   function mount(el, view, opts) {
@@ -40,6 +55,7 @@
         .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || T('Ошибка')); return d; }); })
         .then(function (d) {
           mount(el, d.streak, Object.assign({}, opts, { hideWhenClaimed: false }));
+          burst(el, '+' + d.xp + ' ' + T('опыта'));
           if (opts.onClaim) opts.onClaim(d);
         })
         .catch(function (e) { b.disabled = false; b.textContent = e.message; });
