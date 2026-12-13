@@ -30,6 +30,7 @@ final class App
     private ?MediaService $mediaService = null;
     private ?GameService $gameService = null;
     private ?ShopService $shopService = null;
+    private ?\Stain\Services\FriendService $friendService = null;
     private ?\Stain\Http\RateLimiter $rateLimiter = null;
     private ?CategoryRepository $categoryRepository = null;
     private ?UserRepository $userRepository = null;
@@ -60,6 +61,7 @@ final class App
             $this->shopService = new ShopService(new ShopRepository($pdo));
             $this->rateLimiter = new \Stain\Http\RateLimiter($pdo);
             $this->gameService = new GameService($gameRepository, $this->userRepository, $this->shopService);
+            $this->friendService = new \Stain\Services\FriendService(new \Stain\Repositories\FriendRepository($pdo), $this->userRepository, $this->gameService);
             // No background worker/cron: promote scheduled posts on requests.
             $this->postService->promoteScheduled();
         } catch (Throwable $e) {
@@ -162,6 +164,7 @@ final class App
             ['POST', '#^/api/v1/pay/emulator/#', 10, 60, 'user'],
             ['POST', '#^/api/v1/boards/simulate$#', 6, 60, 'user'],
             ['POST', '#^/api/v1/payments/webhook/#', 300, 60, 'ip'],
+            ['POST', '#^/api/v1/friends(/|$)#', 20, 60, 'user'],
         ];
         foreach ($rules as $i => [$m, $re, $limit, $window, $scope]) {
             if ($m === $method && preg_match($re, $path) === 1) {
@@ -1223,6 +1226,45 @@ final class App
         require dirname(__DIR__) . '/templates/game_list.php';
     }
 
+    private function renderFriends(): void
+    {
+        $viewer = $this->requireAuth();
+        $friendsData = $this->friendService->list($viewer);
+        $title = 'Друзья - Моностейн';
+        $description = 'Друзья и приглашения за стол';
+        require dirname(__DIR__) . '/templates/friends.php';
+    }
+
+    private function handleFriendsApi(string $method, ?int $id, ?string $sub): void
+    {
+        $actor = $this->requireAuth();
+        $f = $this->friendService;
+        if ($method === 'GET') {
+            $this->respondJson($f->list($actor));
+            return;
+        }
+        if ($method === 'POST' && $id === null) {
+            $in = $this->jsonInput();
+            $this->respondJson($f->request($actor, (string) ($in['nickname'] ?? ''), isset($in['user_id']) ? (int) $in['user_id'] : null), 201);
+            return;
+        }
+        if ($method === 'POST' && $sub === 'accept') {
+            $f->accept($actor, (int) $id);
+            $this->respondJson(['ok' => true]);
+            return;
+        }
+        if ($method === 'POST' && $sub === 'invite') {
+            $this->respondJson($f->invite($actor, (int) $id));
+            return;
+        }
+        if ($method === 'DELETE') {
+            $f->remove($actor, (int) $id);
+            $this->respondJson(['ok' => true]);
+            return;
+        }
+        $this->respondJson(['error' => 'Not found', 'code' => 'NOT_FOUND'], 404);
+    }
+
     private function renderWatch(): void
     {
         $viewer = $this->requireAuth();
@@ -1260,7 +1302,8 @@ final class App
     {
         $actor = $this->requireAuth();
         header('Cache-Control: no-store');
-        $this->respondJson(['games' => $this->gameService->activeGamesFor($actor)]);
+        $this->friendService?->touch((int) $actor['sub']);
+        $this->respondJson(['games' => $this->gameService->activeGamesFor($actor), 'invites' => $this->gameService->pendingInvitesFor($actor)]);
     }
 
     private function handleQuickPlayApi(): void
@@ -1328,6 +1371,7 @@ final class App
     private function handleGameStateApi(string $gameId): void
     {
         $actor = $this->requireAuth();
+        $this->friendService?->touch((int) $actor['sub']);
         $since = (int) ($_GET['v'] ?? -1);
         $chat = max(0, (int) ($_GET['chat'] ?? 0));
         header('Cache-Control: no-store');
