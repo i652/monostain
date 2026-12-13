@@ -48,7 +48,8 @@ roll → (branch)* → buy | auction | debt | act → act → следующий
 - `buy`: свободная собственность; отказ запускает аукцион (если включён).
 - `auction`: ставки от 10, шаг 10; закрывается, когда остался только лидер или никого.
 - `debt`: не хватает денег; игрок продаёт дома, закладывает имущество, платит или объявляет банкротство.
-- `act`: можно строить, закладывать, торговаться; `end_turn` (или повторный бросок за дубль).
+- `act`: можно строить, закладывать, торговаться; `end_turn` (или повторный бросок за дубль). Если живому игроку решать нечего (не на что строить и нечего выкупить из залога), `toPhase('act')` ставит `auto_end` и короткий таймер (`Engine::AUTO_END_SECONDS` = 4 с, после карточки `AUTO_END_CARD_SECONDS` = 7 с); по нему `tick()` завершает ход без пометки «пропуск». Команда `hold` («Не спешить») снимает `auto_end` и возвращает обычный таймер.
+- `last_card`: последняя вытянутая карточка (`n`, `player`, `round`, `deck`, `deck_name`, `text`, `delta` — изменение денег по игрокам, `debt` — если не хватило наличных); клиент показывает её в блоке хода до конца хода.
 - Лимит партии `duration_minutes` (необязательный): по истечении в конце хода побеждает самый богатый по капиталу.
 
 ### Таймеры и боты
@@ -82,7 +83,7 @@ roll → (branch)* → buy | auction | debt | act → act → следующий
 | POST | `/api/v1/boards`, `/api/v1/boards/{id}` | Сохранить поле из редактора (админ). Публикация невалидного поля запрещена. |
 | POST | `/api/v1/boards/simulate` | Тест-прогон поля ботами без БД: длина партий и посещаемость клеток. |
 
-Команды: `roll`, `pay_bail`, `use_jail_card`, `choose_path{to}`, `buy`, `decline`, `bid{amount}`, `pass`, `pay_debt`, `bankrupt`, `build{pos}`, `sell_house{pos}`, `mortgage{pos}`, `unmortgage{pos}`, `end_turn`, `trade_offer{to(player id), give[], get[], give_cash, get_cash}`, `trade_accept{id}`, `trade_decline{id}`, `trade_cancel{id}`, `resign`.
+Команды: `roll`, `pay_bail`, `use_jail_card`, `choose_path{to}`, `buy`, `decline`, `bid{amount}`, `pass`, `pay_debt`, `bankrupt`, `build{pos}`, `sell_house{pos}`, `mortgage{pos}`, `unmortgage{pos}`, `end_turn`, `hold`, `trade_offer{to(player id), give[], get[], give_cash, get_cash}`, `trade_accept{id}`, `trade_decline{id}`, `trade_cancel{id}`, `resign`.
 
 ## Рейтинг
 

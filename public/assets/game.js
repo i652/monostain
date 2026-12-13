@@ -26,6 +26,8 @@
     pollTimer: null,
     seenTrades: {},
     needed: null,
+    cashFx: {},
+    lastCardN: null,
     baseTitle: document.title
   };
 
@@ -124,8 +126,20 @@
     return (s.actions || []).some(function (a) { return a !== 'trade_offer' && a !== 'resign'; });
   }
 
+  // Всплывающие «+40 / −120» у игроков, когда меняются деньги.
+  function trackCash(prev, next) {
+    if (!prev || !next || !prev.players || !next.players) return;
+    var now = Date.now();
+    next.players.forEach(function (p, i) {
+      var was = prev.players[i];
+      if (!was || was.cash === p.cash) return;
+      S.cashFx[i] = { d: p.cash - was.cash, at: now };
+    });
+  }
+
   function applySnapshot(snap) {
     var prevStatus = S.snap ? S.snap.status : null;
+    trackCash(S.snap && S.snap.state, snap.state);
     S.snap = snap;
     S.version = snap.version;
     if (snap.state && typeof snap.state.now === 'number') {
@@ -267,7 +281,8 @@
     S.lastRoll = rollKey;
     var roller = s.players[s.turn] || {};
     var dieStyle = roller.skin && roller.skin.dice && roller.skin.dice !== 'classic' ? ' ms-die--' + roller.skin.dice : '';
-    els.dice.innerHTML = s.dice ? d.map(function (v) { return '<span class="ms-die' + dieStyle + (animate ? ' is-roll' : '') + '" title="' + v + '">' + v + '</span>'; }).join('') : '';
+    // Без броска — пустые места под кубики, чтобы строка над полем не меняла размер.
+    els.dice.innerHTML = !s.dice ? '<span class="ms-die is-empty"></span><span class="ms-die is-empty"></span>' : d.map(function (v) { return '<span class="ms-die' + dieStyle + (animate ? ' is-roll' : '') + '" title="' + v + '">' + v + '</span>'; }).join('');
     var turnP = s.players[s.turn];
     els.phase.innerHTML = s.phase === 'finished'
       ? ('<span class="ms-pill ms-pill--amber">' + T('Партия окончена') + '</span>')
@@ -284,6 +299,8 @@
     var left = Math.max(0, Math.round(s.deadline - nowSec()));
     els.timer.textContent = '⏱ ' + left + T(' с');
     els.timer.classList.toggle('is-low', left <= 10);
+    var ae = els.action.querySelector('[data-autoend-left]');
+    if (ae) ae.textContent = String(left);
   }
   setInterval(tickTimer, 500);
 
@@ -309,12 +326,46 @@
         '<span class="ms-player__dot" style="background:' + playerColor(p) + '"></span>' +
         '<span class="ms-player__name">' + (p.skin && p.skin.club ? ('<span class="ms-club-tag" title="' + T('Клуб') + '">') + esc(p.skin.club) + '</span> ' : '') + esc(p.name) +
         (s.me >= 0 && i !== s.me && !p.bot ? ' <button type="button" class="ms-report-btn" data-report="' + p.id + T('" title="Пожаловаться" aria-label="Пожаловаться на ') + esc(p.name) + '">⚑</button>' : '') + '</span>' +
-        '<span class="ms-player__cash">' + money(p.cash) + '</span>' +
+        '<span class="ms-player__cash' + cashFxClass(i) + '">' + money(p.cash) + cashFxHtml(i) + '</span>' +
         '<span class="ms-player__meta">' + meta.join(' ') + '</span></div>';
     }).join('');
     els.players.innerHTML = html;
     renderReactBar(s);
   }
+
+  var CASH_FX_MS = 2200;
+  function cashFxLive(i) { var f = S.cashFx[i]; return f && Date.now() - f.at < CASH_FX_MS ? f : null; }
+  function cashFxClass(i) { var f = cashFxLive(i); return f ? (f.d > 0 ? ' is-up' : ' is-down') : ''; }
+  function cashFxHtml(i) {
+    var f = cashFxLive(i);
+    if (!f) return '';
+    // Отрицательная задержка — при перерисовке анимация продолжается, а не начинается заново.
+    return '<span class="ms-cash-fx ' + (f.d > 0 ? 'ms-cash-fx--up' : 'ms-cash-fx--down') + '" style="animation-delay:-' + (Date.now() - f.at) + 'ms" aria-hidden="true">' +
+      (f.d > 0 ? '+' : '−') + money(Math.abs(f.d)) + '</span>';
+  }
+
+  /** Вытянутая карточка «Сюрприза»/«Фонда»: текст и кому сколько — видна до конца хода. */
+  function drawnCardHtml(s) {
+    var c = s.last_card;
+    if (!c || c.player !== s.turn || c.round !== s.round || s.phase === 'finished') return '';
+    var isNew = S.lastCardN !== null && S.lastCardN !== c.n;
+    S.lastCardN = c.n;
+    var who = s.players[c.player];
+    var fx = [];
+    B.entries(c.delta || {}).forEach(function (e) {
+      var i = Number(e[0]), d = e[1];
+      var name = i === s.me ? T('Вы') : s.players[i].name;
+      fx.push('<li class="' + (d > 0 ? 'is-up' : 'is-down') + '"><span>' + esc(name) + '</span><b>' + (d > 0 ? '+' : '−') + money(Math.abs(d)) + '</b></li>');
+    });
+    var debt = c.debt ? ('<p class="ms-drawn__note">' + T('Не хватает наличных: нужно') + ' ' + money(c.debt) + T(' — заложите имущество или продайте дома.') + '</p>') : '';
+    var none = !fx.length && !debt ? ('<p class="ms-drawn__note muted">' + T('Деньги не изменились.') + '</p>') : '';
+    return '<div class="ms-drawn ms-drawn--' + esc(c.deck) + (isNew ? ' is-new' : '') + '" role="status">' +
+      '<div class="ms-drawn__head"><span>' + esc(T(c.deck_name)) + '</span><span class="ms-drawn__who">' + (c.player === s.me ? T('ваша карточка') : esc(who.name)) + '</span></div>' +
+      '<p class="ms-drawn__text">' + esc(T(c.text)) + '</p>' +
+      (fx.length ? '<ul class="ms-drawn__fx">' + fx.join('') + '</ul>' : '') + debt + none + '</div>';
+  }
+
+  function autoEndLeft(s) { return Math.max(0, Math.ceil(s.deadline - nowSec())); }
 
   function renderLog(s) {
     els.log.innerHTML = (s.log || []).slice().reverse().map(function (l) {
@@ -322,7 +373,29 @@
     }).join('');
   }
 
-  function deedHtml(pos) {
+  /** Что происходит на спецклетке — простыми словами. */
+  function cellHelpHtml(s, pos) {
+    var c = cellOf(pos);
+    var r = s.rules || {};
+    var jailName = typeLabel('jail');
+    var text = {
+      go: T('Каждый раз, проходя или вставая сюда, получаете') + ' ' + money(r.salary || 200) + '.',
+      chance: T('Вытягиваете карточку: деньги от банка или штраф, переход на другую клетку, тюрьма или карточка освобождения. Текст карточки и итог по деньгам появятся в блоке хода у всех игроков.'),
+      chest: T('Вытягиваете карточку: чаще всего деньги от банка или от других игроков, иногда расходы. Текст карточки и итог по деньгам появятся в блоке хода у всех игроков.'),
+      tax: T('Сбор списывается сразу, решать ничего не нужно. Если наличных не хватает — заложите имущество или продайте дома.'),
+      jail: T('Если просто остановились здесь — вы в гостях, ничего не происходит. Если вас отправили сюда — чтобы выйти, выбросьте дубль, заплатите залог') + ' ' + money(50) + T(' или используйте карточку освобождения.'),
+      go_to_jail: r.jail === false ? T('В этой версии без тюрьмы: штраф до') + ' ' + money(100) + T(', фишка остаётся на месте.') : T('Фишка сразу отправляется на клетку «') + esc(jailName) + T('», ход заканчивается.'),
+      free: T('Передышка: ничего не происходит. Если строить и торговаться не нужно, ход завершится сам.')
+    }[c.type];
+    if (!text) return '';
+    var last = '';
+    if ((c.type === 'chance' || c.type === 'chest') && s.last_card && s.last_card.deck === c.type) {
+      last = '<p class="small muted">' + T('Последняя карточка:') + ' «' + esc(T(s.last_card.text)) + '»</p>';
+    }
+    return '<p class="ms-cellhelp small">' + text + '</p>' + last;
+  }
+
+  function deedHtml(pos, closable) {
     var s = st();
     var c = cellOf(pos);
     var pr = s.props[pos];
@@ -352,8 +425,9 @@
       rows += ('<tr><td>' + T('Залог') + '</td><td>') + money(Math.floor(c.price / 2)) + '</td></tr>';
     }
     var owner = pr ? s.players[pr.owner] : null;
-    return '<div class="ms-deed"><div class="ms-deed__head" style="background:' + color + '">' + esc(c.name) +
-      (c.price ? ' · ' + money(c.price) : '') + '</div><div class="ms-deed__body">' +
+    return '<div class="ms-deed"><div class="ms-deed__head" style="background:' + color + '"><span>' + esc(c.name) +
+      (c.price ? ' · ' + money(c.price) : '') + '</span>' +
+      (closable ? '<button type="button" class="ms-close ms-close--on-color" data-close-cell aria-label="' + T('Закрыть') + '" title="' + T('Закрыть') + '">×</button>' : '') + '</div><div class="ms-deed__body">' +
       '<div class="small muted">' + esc(typeLabel(c.type)) + (owner ? (' ' + T('· владелец:') + ' <b>') + esc(owner.name) + '</b>' : (c.price ? T(' · свободна') : '')) +
       (pr && pr.mortgaged ? (' · <span class="ms-pill ms-pill--red">' + T('заложена') + '</span>') : '') + '</div>' +
       (rows ? '<table>' + rows + '</table>' : '') + '</div></div>';
@@ -410,6 +484,7 @@
   function coachHtml(s) {
     var advice = S.snap && S.snap.advice;
     if (!needsMe(s) || (!advice && !NEWBIE)) return '';
+    if (s.phase === 'act' && s.auto_end) return ''; // ход завершится сам — подсказки не нужны
     if (coachOff()) return ('<p class="small"><button type="button" class="ms-linkbtn" data-coach="on">' + T('Показать подсказки') + '</button></p>');
     var tip = NEWBIE ? TIPS[s.phase] : null;
     if (!tip && !advice) return '';
@@ -512,9 +587,17 @@
           btn(s.rules.auction ? T('На аукцион') : T('Отказаться'), 'decline') + '</div>';
       } else if (s.phase === 'act') {
         var again = s.pending && s.pending.double && p.jail === 0;
-        out = '<div class="ms-action__title">' + (again ? T('Дубль! Ещё бросок') : T('Действия')) + '</div>' +
-          ('<p class="muted small">' + T('Стройте, закладывайте, предлагайте сделки. Потом завершите ход.') + '</p>') +
-          btn(again ? T('Бросить ещё раз') : T('Завершить ход'), 'end_turn', null, (again ? 'ms-btn--amber' : 'ms-btn--primary') + ' ms-btn--big');
+        if (s.auto_end) {
+          // Решать нечего — ход завершится сам после короткой паузы.
+          out = '<div class="ms-action__title">' + (again ? T('Дубль! Ещё бросок') : T('Ход сделан')) + '</div>' +
+            ('<p class="muted small">' + (again ? T('Бросок станет доступен через') : T('Ход перейдёт дальше через')) + ' <b><span data-autoend-left>') + autoEndLeft(s) + ('</span>' + T(' с') + '</b>.</p>') +
+            btn(again ? T('Бросить ещё раз') : T('Завершить сейчас'), 'end_turn', null, (again ? 'ms-btn--amber' : 'ms-btn--primary') + ' ms-btn--big') +
+            (can('hold') ? '<div class="ms-action__row">' + btn(T('Не спешить — хочу поторговаться'), 'hold', null, 'ms-btn--sm ms-btn--ghost') + '</div>' : '');
+        } else {
+          out = '<div class="ms-action__title">' + (again ? T('Дубль! Ещё бросок') : T('Действия')) + '</div>' +
+            ('<p class="muted small">' + (buildable(s, me).length ? T('Можно строить — вкладка «Имущество». Потом завершите ход.') : T('Стройте, закладывайте, предлагайте сделки. Потом завершите ход.')) + '</p>') +
+            btn(again ? T('Бросить ещё раз') : T('Завершить ход'), 'end_turn', null, (again ? 'ms-btn--amber' : 'ms-btn--primary') + ' ms-btn--big');
+        }
       } else {
         out = ('<div class="ms-action__title">' + T('Ход…') + '</div>');
       }
@@ -529,7 +612,7 @@
         (can('repay') ? btn(T('Погасить ') + money(Math.min(p.loan || 0, p.cash)), 'repay', { amount: Math.min(p.loan || 0, p.cash) }, 'ms-btn--sm') : '') +
         (p.loan ? ('<span class="small muted">' + T('долг банку') + ' ') + money(p.loan) + '</span>' : '') + '</div>';
     }
-    out += coachHtml(s);
+    out = drawnCardHtml(s) + out + coachHtml(s);
     els.action.innerHTML = out;
     markAdvised();
     var routes = els.action.querySelectorAll('[data-route]');
@@ -619,11 +702,11 @@
     }
     var pos = S.selected;
     var pr = s.props[pos];
-    var html = deedHtml(pos) + '<div class="ms-action__row" style="margin-top:8px">' + propButtons(s, pos);
+    var html = deedHtml(pos, true) + cellHelpHtml(s, pos) + '<div class="ms-action__row" style="margin-top:8px">' + propButtons(s, pos);
     if (pr && s.me >= 0 && pr.owner !== s.me && !s.players[s.me].out && s.phase !== 'finished') {
       html += '<button type="button" class="ms-btn ms-btn--sm" data-trade-for="' + pos + (T('">Предложить обмен') + '</button>');
     }
-    html += ('<button type="button" class="ms-btn ms-btn--sm ms-btn--ghost" data-close-cell>' + T('Закрыть') + '</button></div>');
+    html += '</div>';
     els.cellinfo.innerHTML = html;
     els.cellinfo.classList.remove('hidden');
   }
@@ -1005,6 +1088,7 @@
     var dlg = document.createElement('dialog');
     dlg.className = 'ms-dialog ms-summary';
     dlg.innerHTML = '<form method="dialog" class="ms-form">' +
+      ('<button type="submit" class="ms-close" value="close" formnovalidate aria-label="' + T('Закрыть') + '" title="' + T('Закрыть') + '">×</button>') +
       ('<h3>' + T('Итоги партии') + '</h3>') +
       '<p class="muted small">' + plural(rounds, T('круг'), T('круга'), T('кругов')) + ' · ' + plural(mins, T('минута'), T('минуты'), T('минут')) + (place > 0 ? (' ' + T('· ваше место:') + ' <b>') + place + '</b>' : '') + '</p>' +
       summaryChart(s) +
@@ -1017,8 +1101,7 @@
           (r.best ? T(' · лучшая улица «') + esc(s.board.cells[r.best.pos].name) + '»' : '') + '</span></li>';
       }).join('') + '</ol>' +
       (d.moments.length ? '<ul class="ms-summary__moments">' + d.moments.map(function (m) { return '<li>' + m + '</li>'; }).join('') + '</ul>' : '') +
-      ('<div class="ms-action__row"><button type="button" class="ms-btn ms-btn--primary" data-share>' + T('Поделиться') + '</button>') +
-      ('<button type="submit" class="ms-btn ms-btn--ghost" value="close">' + T('Закрыть') + '</button></div></form>');
+      ('<div class="ms-action__row"><button type="button" class="ms-btn ms-btn--primary" data-share>' + T('Поделиться') + '</button></div></form>');
     document.body.appendChild(dlg);
     dlg.querySelector('[data-share]').addEventListener('click', function (e) {
       var btnEl = e.currentTarget;
