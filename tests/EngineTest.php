@@ -33,6 +33,7 @@ final class EngineTest
         self::testTeams();
         self::testCreditNoJailSpeed();
         self::testBotLevels();
+        self::testReplayFramesMatchFairDice();
         self::testQuestSelection();
         self::testBotSimulation();
     }
@@ -256,6 +257,37 @@ final class EngineTest
         // Автоход за человека не зависит от уровня ботов.
         $s['players'][0]['bot'] = false;
         self::assertTrue(Bot::level($s, 0) === 'normal', 'за человека — обычный уровень');
+    }
+
+    private static function testReplayFramesMatchFairDice(): void
+    {
+        // Кадры записи: кубики каждого кадра пересчитываются из раскрытого seed по номеру броска.
+        $state = Engine::create(Board::crossroads(), [['id' => 1, 'name' => 'Б1', 'bot' => true], ['id' => 2, 'name' => 'Б2', 'bot' => true]], ['mode' => 'speed'], 'replay-seed', self::T0);
+        $frames = [Engine::frame($state, $state['log'])];
+        $now = self::T0;
+        for ($i = 0; $i < 300 && $state['phase'] !== 'finished'; $i++) {
+            $now += 2;
+            $e = new Engine($state, $now);
+            if ($e->tick()) {
+                $state = $e->state();
+                $frames[] = Engine::frame($state, $e->newLog());
+            }
+        }
+        $prev = 0;
+        $checked = 0;
+        foreach ($frames as $f) {
+            if ($f['rn'] > $prev && $f['dice']) {
+                $from = $f['rn'] - count($f['dice']) + 1;
+                foreach ($f['dice'] as $k => $v) {
+                    $d = \Stain\Game\FairDice::die($state['seed'], $from + $k, 0);
+                    self::assertTrue(($k === 2 ? ($d - 1) % 3 + 1 : $d) === $v, 'кубик кадра совпадает с пересчётом');
+                    $checked++;
+                }
+                self::assertTrue($from === $prev + 1, 'броски в кадрах идут без пропусков');
+            }
+            $prev = max($prev, $f['rn']);
+        }
+        self::assertTrue($checked > 30 && count($frames[0]['p']) === 2 && $frames[0]['log'] !== [], 'кадры содержат игроков, журнал и броски');
     }
 
     private static function testQuestSelection(): void

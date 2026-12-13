@@ -1223,6 +1223,25 @@ final class App
         require dirname(__DIR__) . '/templates/game_list.php';
     }
 
+    private function renderWatch(): void
+    {
+        $viewer = $this->requireAuth();
+        $watch = $this->gameService->watchList();
+        $title = 'Смотреть партии - Моностейн';
+        $description = 'Идущие и недавние партии';
+        require dirname(__DIR__) . '/templates/game_watch.php';
+    }
+
+    private function renderReplay(string $gameId): void
+    {
+        $viewer = $this->requireAuth();
+        $replayUrl = '/api/v1/game/' . $gameId . '/replay';
+        $title = 'Запись партии - Моностейн';
+        $description = 'Повтор партии и проверка кубиков';
+        $bodyClass = 'is-game';
+        require dirname(__DIR__) . '/templates/game_replay.php';
+    }
+
     private function renderGameRoom(string $gameId): void
     {
         $viewer = $this->requireAuth();

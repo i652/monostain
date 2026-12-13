@@ -59,6 +59,7 @@
         <?php if ($viewer !== null): ?>
           <a class="pill-link pill-link--nav" href="/game/new">Играть</a>
           <a class="pill-link pill-link--nav" href="/game">Мои игры</a>
+          <a class="pill-link pill-link--nav" href="/watch">Смотреть</a>
           <a class="pill-link pill-link--nav" href="/game/invites">Приглашения</a>
           <a class="pill-link pill-link--nav" href="/shop">Магазин</a>
           <?php if (($viewer['role'] ?? '') === 'admin'): ?>
