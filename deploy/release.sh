@@ -22,6 +22,12 @@ ln -sfn "$APP_DIR/shared/storage" "$REL/storage"
 echo "==> Проверка синтаксиса PHP"
 find "$REL/src" "$REL/bin" "$REL/public" -name '*.php' -print0 | xargs -0 -n1 -P4 php -l >/dev/null
 
+# Ключи Web Push создаются один раз на сервер: новые ключи отписали бы все браузеры.
+if [[ -f "$REL/bin/vapid.php" ]] && ! grep -qE '^VAPID_PUBLIC_KEY=.+' "$APP_DIR/shared/.env"; then
+  echo "==> Ключи VAPID для Web Push"
+  php "$REL/bin/vapid.php" >> "$APP_DIR/shared/.env"
+fi
+
 echo "==> Миграции"
 php "$REL/bin/migrate.php"
 

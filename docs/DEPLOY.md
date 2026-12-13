@@ -17,6 +17,7 @@
 | PostgreSQL 16 | база и роль `monostain`, доступ только с самого сервера |
 | Cron | `/etc/cron.d/monostain`: `bin/tick.php` раз в минуту, `bin/backup.php` в 04:15 UTC (07:15 МСК) |
 | WebSocket | сервис `monostain-ws` (`bin/ws.php`, 127.0.0.1:8091, в nginx — `/ws`; в `.env` — `WS_ENABLED=1`, `WS_PUBLIC_URL=/ws`). Сервер сверяет Origin с `APP_URL`: при смене домена поправьте `APP_URL` в `.env` и выполните `systemctl restart monostain-ws` |
+| Web Push | ключи VAPID дописываются в `shared/.env` при первой выкладке и дальше не меняются (смена отписала бы все браузеры); рассылку делает тот же `tick.php` |
 | Файрвол | ufw: открыты только SSH, 80 и 443 |
 
 Пользователь `monostain` может через sudo только перезапустить свой пул php-fpm и свой WebSocket-сервис — больше ничего.

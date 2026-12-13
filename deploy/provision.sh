@@ -64,7 +64,7 @@ apt-get install -yq "php$PHP_VERSION-fpm" "php$PHP_VERSION-cli" "php$PHP_VERSION
 # В новых версиях opcache встроен и отдельного пакета нет.
 apt-get install -yq "php$PHP_VERSION-opcache" 2>/dev/null || true
 update-alternatives --set php "/usr/bin/php$PHP_VERSION" >/dev/null 2>&1 || true
-for ext in pdo_pgsql mbstring curl; do
+for ext in pdo_pgsql mbstring curl openssl; do
   "php$PHP_VERSION" -m | grep -qi "^$ext$" || { echo "Нет расширения PHP $ext" >&2; exit 1; }
 done
 FPM_SERVICE="php$PHP_VERSION-fpm"
