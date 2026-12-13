@@ -1161,3 +1161,44 @@ html[data-theme="night"] .ms-club-hero { background: var(--ms-surface); }
   .ms-club-hero .ms-club-badge { width: 80px; height: 80px; font-size: var(--ms-fs-24); }
   .ms-club-hero__actions { align-items: stretch; }
 }
+
+/* ---------- Шапка-открытка страниц сайта (partials/page_hero.php) ---------- */
+.ms-page-hero { flex-direction: row; align-items: stretch; min-height: 0; height: 260px; }
+.ms-page-hero:hover { transform: none; box-shadow: none; }
+.ms-page-hero:hover .ms-promo__art { transform: none; }
+.ms-page-hero .ms-promo__body { flex: 1 1 58%; justify-content: center; padding: var(--ms-space-8) var(--ms-space-10); gap: var(--ms-space-3); }
+.ms .ms-page-hero .ms-promo__title { margin: 0; font-size: var(--ms-fs-display); color: inherit; }
+.ms-page-hero .ms-promo__text { font-size: var(--ms-fs-16); max-width: 46ch; }
+.ms-page-hero__actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
+.ms-page-hero__actions .ms-btn { margin-top: var(--ms-space-1); }
+.ms-page-hero .ms-promo__art { flex: 0 0 42%; width: 42%; height: 100%; aspect-ratio: auto; margin: 0; object-position: 50% 55%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, var(--ms-text) 35%); mask-image: linear-gradient(90deg, transparent, var(--ms-text) 35%); }
+.ms-page-hero__bear { position: absolute; z-index: 2; right: var(--ms-space-8); bottom: calc(-1 * var(--ms-space-2)); width: 150px; }
+.ms-page-hero:has(.ms-page-hero__bear) .ms-promo__art { opacity: .75; }
+@media (max-width: 760px) {
+  .ms-page-hero { flex-direction: column; height: auto; }
+  .ms-page-hero .ms-promo__body { padding: var(--ms-space-6) var(--ms-space-5) var(--ms-space-2); }
+  .ms-page-hero .ms-promo__art { width: 100%; height: 96px; flex-basis: auto; object-position: 50% 50%;
+    -webkit-mask-image: linear-gradient(180deg, transparent, var(--ms-text) 50%); mask-image: linear-gradient(180deg, transparent, var(--ms-text) 50%); }
+  .ms-page-hero__bear { width: 96px; right: var(--ms-space-4); }
+}
+
+/* Обёртка обычной страницы сайта: ширина как у главной */
+.ms-page { max-width: var(--ms-page-max); margin: 0 auto; display: flex; flex-direction: column; gap: var(--ms-space-6); }
+.ms-page + .ms-page { margin-top: var(--ms-space-6); }
+.ms-settings__form { max-width: 560px; }
+.ms-settings__actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); margin-top: var(--ms-space-2); }
+.ms-sitemap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ms-space-5); }
+.ms-sitemap__posts { grid-column: 1 / -1; }
+.ms-sitemap__list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--ms-space-2); }
+.ms-sitemap__list--cols { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--ms-space-2) var(--ms-space-5); }
+.ms-sitemap__list a { color: var(--ms-indigo-text); text-decoration: none; }
+.ms-sitemap__list a:hover { text-decoration: underline; }
+@media (max-width: 760px) { .ms-sitemap { grid-template-columns: 1fr; } }
+.ms-page--feed { margin-bottom: var(--ms-space-6); }
+/* Вход и регистрация отдельной страницей */
+.ms-auth { max-width: 480px; margin: var(--ms-space-6) auto 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--ms-space-3); }
+.ms-auth__bear { width: 120px; }
+.ms .ms-auth__title { margin: 0; font: var(--ms-fw-black) var(--ms-fs-display)/1.08 var(--ms-font-display); letter-spacing: -0.02em; }
+.ms-auth__lead { margin: 0 0 var(--ms-space-3); color: var(--ms-text-2); max-width: 36ch; }
+.ms-auth .auth-wrap { width: 100%; text-align: left; }

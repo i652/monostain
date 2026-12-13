@@ -10,10 +10,7 @@ ob_start();
 ?>
 <div class="ms" id="ms-rating-root">
   <div class="ms-shop">
-    <div class="ms-topbar">
-      <h1 class="ms-topbar__title"><?= __h('Рейтинг') ?></h1>
-      <span class="muted small"><?= __h('Очки дают только рейтинговые партии: соперники подбираются по силе, ботов нет.') ?></span>
-    </div>
+    <?php $hero = ['theme' => 'kingdom', 'chip' => 'Сообщество', 'title' => 'Рейтинг', 'lead' => 'Очки дают только рейтинговые партии: соперники подбираются по силе, ботов нет.', 'mascot' => 'mishka-win']; require __DIR__ . '/partials/page_hero.php'; ?>
 
     <div class="ms-rating-top">
       <div class="ms-card ms-league ms-league--<?= $h($me['league']['code']) ?>">

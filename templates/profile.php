@@ -10,11 +10,8 @@ $statusRu = ['waiting' => __('ждёт игроков'), 'active' => __('идё�
 ob_start();
 ?>
 <?php if ($gs !== null): ?>
-<section class="ms" style="max-width:960px;margin:0 auto 24px">
-  <div class="ms-topbar" style="margin-bottom:12px">
-    <h1 class="ms-topbar__title"><?= htmlspecialchars((string) ($user['nickname'] ?? ''), ENT_QUOTES, 'UTF-8') ?></h1>
-    <a class="ms-btn ms-btn--amber" href="/game/new"><?= __h('Играть') ?></a>
-  </div>
+<section class="ms ms-page">
+  <?php $hero = ['theme' => 'world', 'chip' => 'Профиль', 'title' => (string) ($user['nickname'] ?? ''), 'raw_title' => true, 'lead' => 'Ваша статистика, приглашения друзей и настройки.', 'actions' => '<a class="ms-btn ms-btn--xl ms-btn--amber" href="/game/new">' . __h('Играть') . '</a>', 'mascot' => 'mishka-hello']; require __DIR__ . '/partials/page_hero.php'; ?>
   <div class="ms-stats">
     <a class="ms-card ms-stat ms-league-edge ms-league--<?= htmlspecialchars((string) $gs['league']['code'], ENT_QUOTES, 'UTF-8') ?>" href="/rating" style="text-decoration:none;color:inherit"><span class="ms-stat__v"><?= (int) $gs['rating'] ?></span><span class="muted small"><?= __h('рейтинг ·') ?> <?= __h((string) $gs['league']['title']) ?></span></a>
     <div class="ms-card ms-stat"><span class="ms-stat__v"><?= (int) $gs['played'] ?></span><span class="muted small"><?= __h('партий сыграно') ?></span></div>
@@ -99,7 +96,7 @@ ob_start();
 <?php endif; ?>
 <?php $oauthList = \Stain\Services\OAuthService::enabled(); ?>
 <?php if ($oauthList !== []): ?>
-<section class="ms" style="max-width:960px;margin:0 auto 24px">
+<section class="ms ms-page ms-page--next">
   <div class="ms-card">
     <h3><?= __h('Быстрый вход') ?></h3>
     <p class="small muted"><?= __h('Привяжите аккаунт, чтобы входить в один клик без пароля.') ?></p>
@@ -115,22 +112,22 @@ ob_start();
   </div>
 </section>
 <?php endif; ?>
-<section class="panel-grid">
-  <h1><?= __h('Настройки профиля') ?></h1>
-  <div class="panel-block">
+<section class="ms ms-page ms-page--next">
+  <div class="ms-card ms-settings">
+    <h3><?= __h('Настройки профиля') ?></h3>
     <?php if ($error !== ''): ?>
       <p class="form-error"><?= __h($error) ?></p>
     <?php endif; ?>
     <?php if ($notice !== ''): ?>
       <p class="form-ok"><?= __h($notice) ?></p>
     <?php endif; ?>
-    <form method="post" action="/profile" class="quick-form panel-form">
+    <form method="post" action="/profile" class="quick-form panel-form ms-settings__form">
       <label for="profile_nickname"><?= __h('Никнейм') ?></label>
       <input id="profile_nickname" type="text" name="nickname" required maxlength="32" value="<?= htmlspecialchars((string) ($user['nickname'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
       <label for="profile_email">Email</label>
       <input id="profile_email" type="email" name="email" required value="<?= htmlspecialchars((string) ($user['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-      <a class="btn btn-outline" href="#pwd-profile"><?= __h('Сменить пароль') ?></a>
-      <button class="btn btn-outline" type="submit"><?= __h('Сохранить профиль') ?></button>
+      <span class="ms-settings__actions"><button class="ms-btn ms-btn--primary" type="submit"><?= __h('Сохранить профиль') ?></button>
+      <a class="ms-btn" href="#pwd-profile"><?= __h('Сменить пароль') ?></a></span>
     </form>
   </div>
 </section>

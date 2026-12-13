@@ -8,10 +8,7 @@ ob_start();
 ?>
 <div class="ms" id="ms-friends-root">
   <div class="ms-shop">
-    <div class="ms-topbar">
-      <h1 class="ms-topbar__title"><?= __h('Друзья') ?></h1>
-      <span class="muted small"><?= __h('Видно, кто сейчас на сайте и в какой партии. Пригласить за стол — одна кнопка.') ?></span>
-    </div>
+    <?php $hero = ['theme' => 'resort', 'chip' => 'Сообщество', 'title' => 'Друзья', 'lead' => 'Видно, кто сейчас на сайте и в какой партии. Пригласить за стол — одна кнопка.', 'mascot' => 'mishka-hello']; require __DIR__ . '/partials/page_hero.php'; ?>
     <form class="ms-card ms-form" id="ms-friend-add" autocomplete="off">
       <label class="ms-field"><?= __h('Добавить по нику') ?>
         <input type="text" name="nickname" maxlength="64" required placeholder="<?= __h('Ник игрока') ?>">

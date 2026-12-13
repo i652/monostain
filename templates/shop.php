@@ -8,11 +8,7 @@ ob_start();
 ?>
 <div class="ms" id="ms-shop-root">
   <div class="ms-shop">
-    <div class="ms-topbar">
-      <h1 class="ms-topbar__title"><?= __h('Магазин') ?></h1>
-      <span class="muted small"><?= __h('Только оформление: покупки не влияют на исход партии.') ?></span>
-      <a class="ms-btn ms-btn--sm ms-btn--ghost" href="/trades"><?= __h('Обмен с друзьями') ?></a>
-    </div>
+    <?php $hero = ['theme' => 'ocean', 'chip' => 'Оформление', 'title' => 'Магазин', 'lead' => 'Только оформление: покупки не влияют на исход партии.', 'actions' => '<a class="ms-btn ms-btn--soft" href="/trades">' . __h('Обмен с друзьями') . '</a>']; require __DIR__ . '/partials/page_hero.php'; ?>
     <?php if (!empty($shop['test_mode'])): ?>
       <div class="ms-banner" role="note"><?= __h('Тестовый режим: оплата эмулируется, деньги не списываются.') ?></div>
     <?php endif; ?>
