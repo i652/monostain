@@ -28,6 +28,24 @@ final class GameService
         private readonly ?ModerationService $moderation = null
     ) {}
 
+    private ?PushService $push = null;
+
+    public function setPush(?PushService $push): void
+    {
+        $this->push = $push;
+    }
+
+    /** Для рассылки: ход в партии всё ещё за этим игроком. */
+    public function isUsersTurn(int $userId, string $gameId): bool
+    {
+        foreach ($this->activeGamesFor(['sub' => $userId]) as $g) {
+            if ($g['id'] === $gameId) {
+                return $g['my_turn'];
+            }
+        }
+        return false;
+    }
+
     /** Запрет игр (бан) не пускает за новые столы и в очередь; идущие партии доигрываются. */
     public function assertCanPlay(array $actor): void
     {
@@ -408,6 +426,24 @@ final class GameService
             $winnerPlayerId = (int) $state['players'][$state['winner']]['id'];
         }
         $this->games->saveGameState($gameId, $state, $finished ? null : $this->nextTickAt($state), $finished ? 'finished' : null, $winnerPlayerId);
+        if (!$finished && $this->push?->enabled()) {
+            // Кого из людей теперь ждёт партия — тем через 20 с «ваш ход», если они ушли с сайта.
+            $waiting = [];
+            foreach ($state['players'] as $i => $p) {
+                if (!$p['bot'] && !$p['out'] && array_diff($engine->actionsFor($i), ['trade_offer', 'resign']) !== []) {
+                    $waiting[(int) $p['id']] = true;
+                }
+            }
+            if ($waiting !== []) {
+                $uids = [];
+                foreach ($this->games->listPlayers($gameId) as $row) {
+                    if (isset($waiting[(int) $row['id']]) && $row['user_id'] !== null) {
+                        $uids[] = (int) $row['user_id'];
+                    }
+                }
+                $this->push->queueTurn($uids, $gameId);
+            }
+        }
         $events = $engine->events();
         if ($events !== []) {
             $payload = ['events' => $events, 'round' => $state['round']];
@@ -693,7 +729,11 @@ final class GameService
             $invitedUserId = (int) $user['id'];
         }
         $token = bin2hex(random_bytes(18));
-        return $this->games->createInvite($gameId, $token, (int) $actor['sub'], $invitedUserId);
+        $invite = $this->games->createInvite($gameId, $token, (int) $actor['sub'], $invitedUserId);
+        if ($invitedUserId !== null) {
+            $this->push?->queueInvite($invitedUserId, $gameId, $this->nick($actor), '/game/' . $gameId . '?invite=' . $token);
+        }
+        return $invite;
     }
 
     public function listMyInvites(array $actor): array

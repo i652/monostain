@@ -34,6 +34,7 @@ final class App
     private ?\Stain\Services\MatchService $matchService = null;
     private ?\Stain\Services\ModerationService $moderationService = null;
     private ?\Stain\Services\ItemTradeService $itemTradeService = null;
+    private ?\Stain\Services\PushService $pushService = null;
     private ?\Stain\Http\RateLimiter $rateLimiter = null;
     private ?CategoryRepository $categoryRepository = null;
     private ?UserRepository $userRepository = null;
@@ -65,6 +66,8 @@ final class App
             $this->rateLimiter = new \Stain\Http\RateLimiter($pdo);
             $this->moderationService = new \Stain\Services\ModerationService(new \Stain\Repositories\ModerationRepository($pdo), $gameRepository);
             $this->gameService = new GameService($gameRepository, $this->userRepository, $this->shopService, $this->moderationService);
+            $this->pushService = new \Stain\Services\PushService(new \Stain\Repositories\PushRepository($pdo));
+            $this->gameService->setPush($this->pushService);
             $friendRepository = new \Stain\Repositories\FriendRepository($pdo);
             $this->friendService = new \Stain\Services\FriendService($friendRepository, $this->userRepository, $this->gameService);
             $this->itemTradeService = new \Stain\Services\ItemTradeService(new \Stain\Repositories\ItemTradeRepository($pdo), $friendRepository);
@@ -177,6 +180,7 @@ final class App
             ['POST', '#^/api/v1/reports$#', 10, 3600, 'user'],
             ['POST', '#^/api/v1/shop/streak$#', 10, 60, 'user'],
             ['POST', '#^/api/v1/trades(/|$)#', 20, 60, 'user'],
+            ['POST', '#^/api/v1/push/#', 10, 60, 'user'],
             ['POST', '#^/api/v1/moderation/sanctions/[0-9]+/appeal$#', 5, 3600, 'user'],
         ];
         foreach ($rules as $i => [$m, $re, $limit, $window, $scope]) {
