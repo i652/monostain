@@ -90,7 +90,11 @@
   }
   function ownsGroup(state, pi, g) {
     var cells = groupCells(state, g);
-    return cells.length > 0 && cells.every(function (pos) { return state.props[pos] && state.props[pos].owner === pi; });
+    var team = state.players[pi] && state.players[pi].team;
+    return cells.length > 0 && cells.every(function (pos) {
+      var o = state.props[pos] && state.props[pos].owner;
+      return o === pi || (o != null && team != null && state.players[o].team === team);
+    });
   }
   function can(action) { return st() && (st().actions || []).indexOf(action) >= 0; }
   function isMyTurn() { var s = st(); return s && s.me >= 0 && s.turn === s.me && s.phase !== 'finished'; }
@@ -200,7 +204,7 @@
   }
 
   function renderTop(s) {
-    var MODE = { classic: 'Классика', blitz: 'Блиц', landlord: 'Рантье', auction: 'Торги' };
+    var MODE = { classic: 'Классика', blitz: 'Блиц', landlord: 'Рантье', auction: 'Торги', teams: 'Команды 2×2' };
     els.title.textContent = (MODE[s.rules.mode] || 'Классика') + ' · раунд ' + s.round + (s.rules.max_rounds ? ' из ' + s.rules.max_rounds : '');
     var d = s.dice || [0, 0];
     var rollKey = s.roll_no + ':' + d.join(',');
@@ -231,11 +235,17 @@
   function renderPlayers(s) {
     var html = s.players.map(function (p, i) {
       var meta = [];
+      if (p.team != null) meta.push('<span class="ms-pill ' + (p.team ? 'ms-pill--amber' : 'ms-pill--indigo') + '">команда ' + (p.team ? 'Б' : 'А') + (s.me >= 0 && i !== s.me && s.players[s.me].team === p.team ? ' · союзник' : '') + '</span>');
       if (p.bot) meta.push('<span class="ms-pill">бот</span>');
       if (p.jail > 0) meta.push('<span class="ms-pill ms-pill--red">в тюрьме</span>');
       if (p.jail_cards > 0) meta.push('<span class="ms-pill">карта выхода ×' + p.jail_cards + '</span>');
       if (p.afk > 0 && !p.out) meta.push('<span class="ms-pill ms-pill--red">пропуск ' + p.afk + '/3</span>');
-      if (s.winner === i) meta.push('<span class="ms-pill ms-pill--amber">победитель</span>');
+      if (s.winner === i || (s.winner_team != null && p.team === s.winner_team)) meta.push('<span class="ms-pill ms-pill--amber">победитель</span>');
+      if (p.team != null && s.me >= 0 && i !== s.me && !p.out && !s.players[s.me].out && s.players[s.me].team === p.team && s.phase !== 'finished') {
+        [100, 300].forEach(function (a) {
+          if (s.players[s.me].cash >= a) meta.push(btn('Передать ' + money(a), 'gift', { to: p.id, amount: a }, 'ms-btn--sm'));
+        });
+      }
       meta.push('<span>капитал ' + money(p.worth) + '</span>');
       meta.push('<span>' + propsOf(s, i).length + ' влад.</span>');
       return '<div class="ms-player' + (s.turn === i && s.phase !== 'finished' ? ' is-turn' : '') + (p.out ? ' is-out' : '') + (s.me === i ? ' is-me' : '') + '">' +
@@ -583,7 +593,15 @@
 
   function renderRules(s) {
     var r = s.rules;
+    var MODE_DESC = {
+      classic: 'Классика: дома и отели, аукцион за отказ от покупки, двойная аренда за собранную группу.',
+      blitz: 'Блиц: у каждого на старте по две улицы, не больше ' + (r.max_rounds || 25) + ' кругов, затем побеждает самый богатый.',
+      landlord: 'Рантье: строить нельзя; аренда — одна улица группы двойная, две — как с домом, вся группа — как с тремя домами.',
+      auction: 'Торги: всё продаётся только с аукциона.',
+      teams: 'Команды 2×2: союзнику аренду не платят, группы собираются на двоих, деньги можно передать союзнику. Побеждает команда.'
+    };
     els.panel.innerHTML = '<div class="ms-card small">' +
+      '<div><b>' + esc(MODE_DESC[r.mode || 'classic'] || '') + '</b></div>' +
       '<div>Стартовый капитал: <b>' + money(r.start_cash) + '</b></div>' +
       '<div>За проход «Старта»: <b>' + money(r.salary) + '</b></div>' +
       '<div>Время на ход: <b>' + r.turn_seconds + ' с</b>, на развилку: <b>' + r.branch_seconds + ' с</b></div>' +

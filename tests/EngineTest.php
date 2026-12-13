@@ -30,6 +30,7 @@ final class EngineTest
         self::testEloRating();
         self::testAfkAutopilotIsConservative();
         self::testRuleModes();
+        self::testTeams();
         self::testQuestSelection();
         self::testBotSimulation();
     }
@@ -113,7 +114,7 @@ final class EngineTest
         self::expectError(fn() => $e->apply(101, ['action' => 'buy']), 'Торги: прямая покупка запрещена');
 
         // Каждая версия доигрывается ботами.
-        foreach (array_keys(Engine::MODES) as $mode) {
+        foreach (array_diff(array_keys(Engine::MODES), ['teams']) as $mode) {
             $done = 0;
             for ($g = 0; $g < 6; $g++) {
                 $players = [];
@@ -132,6 +133,61 @@ final class EngineTest
             }
             self::assertTrue($done >= 5, "версия {$mode}: боты доигрывают ({$done} из 6)");
         }
+    }
+
+    private static function testTeams(): void
+    {
+        $pl = [];
+        for ($i = 1; $i <= 4; $i++) {
+            $pl[] = ['id' => 100 + $i, 'name' => "И{$i}"];
+        }
+        self::expectError(fn() => Engine::create(Board::classic(), array_slice($pl, 0, 3), ['mode' => 'teams'], 't', self::T0), 'команды: нужно ровно четверо');
+        $s = Engine::create(Board::classic(), $pl, ['mode' => 'teams'], 'teams-seed', self::T0);
+        self::assertTrue(array_column($s['players'], 'team') === [0, 1, 0, 1], 'команды через одного');
+        // Союзник не платит аренду; группа на двоих считается собранной.
+        $s['props'][1] = ['owner' => 2, 'houses' => 0, 'mortgaged' => false];
+        $s['props'][3] = ['owner' => 0, 'houses' => 0, 'mortgaged' => false];
+        $e = new Engine($s, self::T0 + 1);
+        self::assertTrue($e->ownsGroup(0, 0) && $e->ownsGroup(2, 0) && !$e->ownsGroup(1, 0), 'группа собрана командой');
+        self::assertTrue($e->rent(3) === 8, 'двойная аренда за командную группу');
+        $e->forceDice(1, 2);
+        $e->apply(101, ['action' => 'roll']); // И1 на своей клетке 3
+        $e->apply(101, ['action' => 'end_turn']);
+        $e->forceDice(2, 1);
+        $e->apply(102, ['action' => 'roll']); // И2 (команда Б) на клетке 3 — платит
+        self::assertTrue($e->state()['players'][1]['cash'] === 1500 - 8, 'сопернику аренда');
+        $e->apply(102, ['action' => 'end_turn']);
+        $e->forceDice(1, 2);
+        $e->apply(103, ['action' => 'roll']); // И3 — союзник владельца
+        self::assertTrue($e->state()['players'][2]['cash'] === 1500, 'союзнику аренды нет');
+        // Подарок союзнику, но не сопернику.
+        $before = $e->state()['players'][0]['cash'];
+        $e->apply(103, ['action' => 'gift', 'to' => 101, 'amount' => 200]);
+        self::assertTrue($e->state()['players'][2]['cash'] === 1300 && $e->state()['players'][0]['cash'] === $before + 200, 'деньги переданы союзнику');
+        self::expectError(fn() => $e->apply(103, ['action' => 'gift', 'to' => 102, 'amount' => 10]), 'сопернику дарить нельзя');
+        // Победа команды: выбывает вся команда Б.
+        $s = $e->state();
+        $s['players'][1]['out'] = true;
+        $e = new Engine($s, self::T0 + 9);
+        $e->apply(104, ['action' => 'resign']);
+        $s = $e->state();
+        self::assertTrue($s['phase'] === 'finished' && $s['winner_team'] === 0, 'побеждает команда А');
+        self::assertTrue(\Stain\Services\GameService::isWinner($s, 2) && !\Stain\Services\GameService::isWinner($s, 1), 'союзник победителя тоже победил');
+        // Боты доигрывают командную партию.
+        $done = 0;
+        for ($g = 0; $g < 6; $g++) {
+            $bots = array_map(static fn($p) => $p + ['bot' => true], $pl);
+            $now = self::T0;
+            $st = Engine::create($g % 2 ? Board::crossroads() : Board::classic(), $bots, ['mode' => 'teams'], "tm-{$g}", $now);
+            for ($k = 0; $k < 10000 && $st['phase'] !== 'finished'; $k++) {
+                $now += 2;
+                $x = new Engine($st, $now);
+                $x->tick();
+                $st = $x->state();
+            }
+            $done += $st['phase'] === 'finished' ? 1 : 0;
+        }
+        self::assertTrue($done >= 5, "командные партии ботов доходят до конца ({$done} из 6)");
     }
 
     private static function testQuestSelection(): void

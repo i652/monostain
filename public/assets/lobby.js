@@ -103,6 +103,11 @@
       var sel = form.elements[k];
       if (sel) sel.value = String(preset[k] != null ? preset[k] : BASE[k]);
     });
+    var mp = form.elements.max_players;
+    if (mp) {
+      Array.prototype.forEach.call(mp.options, function (o) { o.disabled = fixed.teams === true && o.value !== '4'; });
+      if (fixed.teams === true && mp.value !== '4') { mp.value = '4'; mp.dispatchEvent(new Event('change')); }
+    }
     var auc = form.elements.auction;
     if (auc) {
       auc.disabled = fixed.auction === true;

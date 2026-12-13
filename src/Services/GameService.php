@@ -35,6 +35,9 @@ final class GameService
     public function createGame(array $actor, array $data): array
     {
         $maxPlayers = max(2, min(8, (int) ($data['max_players'] ?? 4)));
+        if (($data['mode'] ?? '') === 'teams') {
+            $maxPlayers = 4; // две команды по двое
+        }
         $bots = max(0, min($maxPlayers - 1, (int) ($data['bots'] ?? 0)));
         $templateId = (int) ($data['board_template_id'] ?? 0);
         if ($templateId <= 0) {
@@ -386,23 +389,43 @@ final class GameService
         if (count($userByPlayer) < 2) {
             return;
         }
-        $winnerUser = $userByPlayer[(int) $state['players'][$state['winner']]['id']] ?? null;
-        if ($winnerUser === null) {
+        // Победители — игрок-победитель или вся его команда; каждый «выигрывает» у каждого проигравшего человека.
+        $winners = [];
+        $losers = [];
+        foreach ($state['players'] as $i => $p) {
+            $uid = $userByPlayer[(int) $p['id']] ?? null;
+            if ($uid !== null) {
+                self::isWinner($state, $i) ? $winners[] = $uid : $losers[] = $uid;
+            }
+        }
+        if ($winners === [] || $losers === []) {
             return;
         }
         $ratings = $this->games->ratingsFor(array_values($userByPlayer));
         $deltas = [];
-        foreach ($userByPlayer as $userId) {
-            if ($userId === $winnerUser) {
-                continue;
+        foreach ($winners as $w) {
+            foreach ($losers as $l) {
+                [$dw, $dl] = self::eloPair($ratings[$w] ?? 1000, $ratings[$l] ?? 1000);
+                $deltas[$w] = ($deltas[$w] ?? 0) + $dw;
+                $deltas[$l] = ($deltas[$l] ?? 0) + $dl;
             }
-            [$dw, $dl] = self::eloPair($ratings[$winnerUser] ?? 1000, $ratings[$userId] ?? 1000);
-            $deltas[$winnerUser] = ($deltas[$winnerUser] ?? 0) + $dw;
-            $deltas[$userId] = ($deltas[$userId] ?? 0) + $dl;
         }
         foreach ($deltas as $userId => $d) {
             $this->games->addRating($userId, $d);
         }
+    }
+
+    /** Победитель партии или союзник победителя в командной игре. */
+    public static function isWinner(array $state, int $pi): bool
+    {
+        if ($state['winner'] === null) {
+            return false;
+        }
+        if ($pi === (int) $state['winner']) {
+            return true;
+        }
+        $team = $state['players'][$state['winner']]['team'] ?? null;
+        return $team !== null && ($state['players'][$pi]['team'] ?? null) === $team;
     }
 
     /** Опыт сезонного пропуска всем живым участникам законченной партии. */
@@ -412,13 +435,14 @@ final class GameService
             return;
         }
         $humans = array_values(array_filter($this->games->listPlayers($gameId), fn(array $r): bool => !$this->truthy($r['is_bot']) && $r['user_id'] !== null));
-        $winnerId = $state['winner'] !== null ? (int) $state['players'][$state['winner']]['id'] : null;
         $statsById = [];
-        foreach ($state['players'] as $p) {
+        $wonById = [];
+        foreach ($state['players'] as $i => $p) {
             $statsById[(int) $p['id']] = $p['stats'] ?? [];
+            $wonById[(int) $p['id']] = self::isWinner($state, $i);
         }
         foreach ($humans as $row) {
-            $won = (int) $row['id'] === $winnerId;
+            $won = $wonById[(int) $row['id']] ?? false;
             $this->shop->awardGameXp((int) $row['user_id'], $won, count($humans) >= 2);
             $metrics = ['games' => 1, 'wins' => $won ? 1 : 0] + array_map('intval', $statsById[(int) $row['id']] ?? []);
             $this->shop->progressQuests((int) $row['user_id'], $metrics);

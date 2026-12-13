@@ -39,6 +39,14 @@ final class Bot
             case 'debt':
                 return self::raiseCash($s, $pi);
             case 'act':
+                // Командная игра: поддержать союзника, у которого кончаются деньги.
+                if (!empty($s['rules']['teams']) && $p['cash'] > 800) {
+                    foreach ($s['players'] as $ai => $ally) {
+                        if ($ai !== $pi && !$ally['out'] && ($ally['team'] ?? null) === ($p['team'] ?? -1) && $ally['cash'] < 150) {
+                            return ['action' => 'gift', 'to' => (int) $ally['id'], 'amount' => 300];
+                        }
+                    }
+                }
                 $trade = self::tradeMove($s, $pi);
                 if ($trade !== null) {
                     return $trade;
@@ -176,8 +184,11 @@ final class Bot
                 continue;
             }
             $missing = [];
+            $myTeam = $s['players'][$pi]['team'] ?? null;
             foreach ($list as $q) {
-                if (($s['props'][$q]['owner'] ?? null) !== $pi) {
+                $o = $s['props'][$q]['owner'] ?? null;
+                $ally = $o !== null && $myTeam !== null && ($s['players'][$o]['team'] ?? null) === $myTeam;
+                if ($o !== $pi && !$ally) {
                     $missing[] = $q;
                 }
             }
@@ -246,8 +257,13 @@ final class Bot
         if ($cell['type'] !== 'property') {
             return false;
         }
+        $team = $s['players'][$pi]['team'] ?? null;
         foreach ($s['board']['cells'] as $q => $c) {
-            if ($q !== $pos && $c['type'] === 'property' && $c['group'] === $cell['group'] && ($s['props'][$q]['owner'] ?? null) !== $pi) {
+            if ($q === $pos || $c['type'] !== 'property' || $c['group'] !== $cell['group']) {
+                continue;
+            }
+            $o = $s['props'][$q]['owner'] ?? null;
+            if ($o !== $pi && ($o === null || $team === null || ($s['players'][$o]['team'] ?? null) !== $team)) {
                 return false;
             }
         }
