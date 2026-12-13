@@ -843,7 +843,8 @@
     var act = ('<div class="ms-action__title">' + T('Комната ожидания') + '</div>');
     if (snap.self_player_id) {
       act += ('<div class="ms-invite"><input type="text" readonly id="ms-invite-url" placeholder="' + T('Ссылка-приглашение') + '">') +
-        ('<button type="button" class="ms-btn" data-act="invite">' + T('Ссылка') + '</button></div>');
+        ('<button type="button" class="ms-btn" data-act="invite">' + T('Ссылка') + '</button></div>') +
+        '<div class="ms-share" id="ms-share" hidden></div>';
       if (snap.is_creator) act += ('<button type="button" class="ms-btn ms-btn--amber ms-btn--big" data-act="start">' + T('Начать партию') + '</button>');
       else act += ('<p class="muted small">' + T('Ждём, когда создатель начнёт партию.') + '</p>');
       act += ('<button type="button" class="ms-btn ms-btn--danger" data-act="leave">' + T('Покинуть стол') + '</button>');
@@ -858,6 +859,17 @@
     renderTab();
   }
 
+  /** Кнопки «Поделиться» в мессенджерах для ссылки-приглашения. */
+  function shareLinks(box, url, text) {
+    if (!box) return;
+    var u = encodeURIComponent(url), t = encodeURIComponent(text);
+    var links = [['Telegram', 'https://t.me/share/url?url=' + u + '&text=' + t], ['VK', 'https://vk.com/share.php?url=' + u + '&title=' + t], ['WhatsApp', 'https://wa.me/?text=' + t + '%20' + u]];
+    box.innerHTML = '<span class="ms-share__label">' + T('Отправить:') + '</span>' + links.map(function (l) {
+      return '<a class="ms-btn ms-btn--sm" href="' + esc(l[1]) + '" target="_blank" rel="noopener noreferrer">' + l[0] + '</a>';
+    }).join('');
+    box.hidden = false;
+  }
+
   function lobbyAction(act) {
     var base = '/api/v1/game/' + gameId + '/';
     if (act === 'invite') {
@@ -865,6 +877,7 @@
         var input = document.getElementById('ms-invite-url');
         input.value = inv.url;
         input.select();
+        shareLinks(document.getElementById('ms-share'), inv.url, T('Сыграем в Моностейн? Зову за стол.'));
         if (navigator.clipboard) navigator.clipboard.writeText(inv.url).then(function () { toast(T('Ссылка скопирована')); }, function () {});
       }).catch(function (e) { toast(e.message, true); });
     } else if (act === 'start') {

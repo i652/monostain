@@ -3042,3 +3042,17 @@ body:has(#auth-popup:target) {
   }
 }
 
+
+.auth-social { display: grid; gap: 8px; margin: 12px 0 4px; }
+.auth-social__btn { justify-content: center; text-align: center; }
+.auth-social .form-hint { text-align: center; margin: 0; }
+
+/* Гость по ссылке-приглашению */
+.invite-landing__head { margin-bottom: 18px; }
+.invite-landing__head h1 { margin: 0 0 8px; }
+.invite-landing__head p { margin: 0 0 6px; }
+
+/* Кнопки «Поделиться» в мессенджерах */
+.ms-share { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ms-share[hidden] { display: none; }
+.ms-share__label { font-size: 13px; color: var(--ms-text-2, inherit); }

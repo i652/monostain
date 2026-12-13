@@ -369,6 +369,36 @@ final class GameService
     // ------------------------------------------------------------------ партия
 
     /** Данные для страницы комнаты. Участник или зритель публичной игры. */
+    /**
+     * Превью приглашения для гостя и для ботов-превью мессенджеров: только при верном токене.
+     */
+    public function invitePreview(string $gameId, string $token): ?array
+    {
+        $invite = $token !== '' ? $this->games->findInviteByToken($token) : null;
+        if ($invite === null || (string) $invite['game_id'] !== $gameId) {
+            return null;
+        }
+        $game = $this->games->findGameById($gameId);
+        if ($game === null) {
+            return null;
+        }
+        $tpl = $game['board_template_id'] ? $this->games->findBoardTemplateById((int) $game['board_template_id']) : null;
+        $players = $this->games->listPlayers($gameId);
+        $host = '';
+        foreach ($players as $p) {
+            if ((int) ($p['user_id'] ?? 0) === (int) $invite['created_by_user_id']) {
+                $host = (string) $p['nickname_snapshot'];
+            }
+        }
+        return [
+            'board_name' => (string) ($tpl['name'] ?? ''),
+            'host' => $host,
+            'players' => count($players),
+            'max_players' => (int) $game['max_players'],
+            'status' => (string) $game['status'],
+        ];
+    }
+
     public function getRoom(array $actor, string $gameId): array
     {
         $game = $this->games->findGameById($gameId);

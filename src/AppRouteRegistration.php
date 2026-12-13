@@ -72,6 +72,12 @@ trait AppRouteRegistration
             }
             $this->respondJson(['ok' => true]);
         });
+        $r->map('GET', '#^/auth/oauth/(vk|yandex)$#', function (array $m): void {
+            $this->handleOAuthStart((string) $m[1]);
+        });
+        $r->map('GET', '#^/auth/oauth/(vk|yandex)/callback$#', function (array $m): void {
+            $this->handleOAuthCallback((string) $m[1]);
+        });
         $r->map('GET', '#^/lang/(ru|en)$#', function (array $m): void {
             $this->handleLanguage((string) $m[1]);
         });

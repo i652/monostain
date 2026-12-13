@@ -35,6 +35,7 @@ final class App
     private ?\Stain\Services\TournamentService $tournamentService = null;
     private ?\Stain\Services\ClubService $clubService = null;
     private ?\Stain\Services\ReferralService $referralService = null;
+    private ?\Stain\Services\OAuthService $oauthService = null;
     private ?\Stain\Services\ModerationService $moderationService = null;
     private ?\Stain\Services\ItemTradeService $itemTradeService = null;
     private ?\Stain\Services\PushService $pushService = null;
@@ -76,6 +77,7 @@ final class App
             $this->itemTradeService = new \Stain\Services\ItemTradeService(new \Stain\Repositories\ItemTradeRepository($pdo), $friendRepository);
             $clubRepository = new \Stain\Repositories\ClubRepository($pdo);
             $this->clubService = new \Stain\Services\ClubService($clubRepository, $gameRepository, $this->shopService);
+            $this->oauthService = new \Stain\Services\OAuthService($this->userRepository, new \Stain\Repositories\IdentityRepository($pdo), $jwtSecret);
             $this->referralService = new \Stain\Services\ReferralService(new \Stain\Repositories\ReferralRepository($pdo), $this->shopService);
             $this->gameService->setReferrals($this->referralService);
             $this->gameService->setAchievements(new \Stain\Repositories\AchievementRepository($pdo));
@@ -1077,7 +1079,7 @@ final class App
         $password = (string) ($_POST['password'] ?? '');
         $result = $this->authService->login($email, $password);
         $this->setWebAuthCookie($result['token']);
-        header('Location: /');
+        header('Location: ' . $this->postAuthBack());
         exit();
     }
 
@@ -1089,8 +1091,15 @@ final class App
         $result = $this->authService->register($email, $password, $nickname);
         $this->attachReferral((int) $result['user']['id']);
         $this->setWebAuthCookie($result['token']);
-        header('Location: /');
+        header('Location: ' . $this->postAuthBack());
         exit();
+    }
+
+    /** Куда вернуть после входа из формы: только свой путь, иначе на главную. */
+    private function postAuthBack(): string
+    {
+        $back = (string) ($_POST['back'] ?? '');
+        return $back !== '' ? \Stain\Services\OAuthService::safeBack($back) : '/';
     }
 
     /** Новичок по ссылке друга: cookie ms_ref ставит /r/КОД. */
@@ -1135,6 +1144,48 @@ final class App
             $back = '/';
         }
         header('Location: ' . $back, true, 302);
+        exit();
+    }
+
+    /** Вход или привязка через VK ID / Яндекс ID: уводим к провайдеру. */
+    private function handleOAuthStart(string $provider): void
+    {
+        $viewer = $this->getCurrentUser();
+        $link = ($_GET['link'] ?? '') === '1' && $viewer !== null ? (int) $viewer['sub'] : null;
+        try {
+            $r = $this->oauthService->start($provider, $link, (string) ($_GET['back'] ?? '/game/new'));
+        } catch (\InvalidArgumentException $e) {
+            header('Location: /auth?error=' . rawurlencode($e->getMessage()), true, 302);
+            exit();
+        }
+        setcookie(\Stain\Services\OAuthService::COOKIE, $r['cookie'], array_merge($this->webAuthCookieOptions(), ['expires' => time() + 600, 'samesite' => 'Lax']));
+        header('Location: ' . $r['url'], true, 302);
+        exit();
+    }
+
+    private function handleOAuthCallback(string $provider): void
+    {
+        $cookie = (string) ($_COOKIE[\Stain\Services\OAuthService::COOKIE] ?? '');
+        setcookie(\Stain\Services\OAuthService::COOKIE, '', array_merge($this->webAuthCookieOptions(), ['expires' => time() - 3600, 'samesite' => 'Lax']));
+        try {
+            $r = $this->oauthService->finish($provider, $_GET, $cookie);
+        } catch (\InvalidArgumentException $e) {
+            header('Location: /auth?error=' . rawurlencode($e->getMessage()), true, 302);
+            exit();
+        } catch (\Throwable $e) {
+            Log::exception($e, 'oauth: вход');
+            header('Location: /auth?error=' . rawurlencode('Не удалось войти — попробуйте ещё раз'), true, 302);
+            exit();
+        }
+        if ($r['linked']) {
+            header('Location: /profile?notice=' . rawurlencode('Аккаунт привязан'), true, 302);
+            exit();
+        }
+        $this->setWebAuthCookie($this->authService->tokenFor($r['user']));
+        if ($r['created']) {
+            $this->attachReferral((int) $r['user']['id']);
+        }
+        header('Location: ' . \Stain\Services\OAuthService::safeBack($r['back']), true, 302);
         exit();
     }
 
@@ -1225,6 +1276,7 @@ final class App
         $gameStats = $this->gameService->profileStats($actor);
         $achievements = $this->gameService->achievementsView((int) $actor['sub']);
         $invite = $this->referralService?->view((int) $actor['sub'], Config::get('APP_URL', 'http://localhost:8080'));
+        $linkedProviders = $this->oauthService?->linkedProviders((int) $actor['sub']) ?? [];
         $title = 'Профиль - Моностейн';
         $description = 'Управление профилем';
         require dirname(__DIR__) . '/templates/profile.php';
@@ -1515,8 +1567,12 @@ final class App
 
     private function renderGameRoom(string $gameId): void
     {
-        $viewer = $this->requireAuth();
         $invite = trim((string) ($_GET['invite'] ?? ''));
+        if ($invite !== '' && $this->getCurrentUser() === null) {
+            $this->renderInviteLanding($gameId, $invite);
+            return;
+        }
+        $viewer = $this->requireAuth();
         if ($invite !== '') {
             try {
                 $this->gameService->joinByInvite($viewer, $invite);
@@ -1529,6 +1585,26 @@ final class App
         $description = 'Игровая комната';
         $bodyClass = 'is-game';
         require dirname(__DIR__) . '/templates/game_room.php';
+    }
+
+    /** Гость по ссылке-приглашению: превью стола (и og-теги для мессенджеров) + вход с возвратом. */
+    private function renderInviteLanding(string $gameId, string $token): void
+    {
+        $preview = $this->gameService->invitePreview($gameId, $token);
+        if ($preview === null) {
+            throw new \RuntimeException('Unauthorized');
+        }
+        $viewer = null;
+        $base = rtrim(\Stain\Config::get('APP_URL', 'http://localhost:8080'), '/');
+        $authBack = '/game/' . rawurlencode($gameId) . '?invite=' . rawurlencode($token);
+        $canonical = $base . $authBack;
+        $title = __('Вас зовут за стол - Моностейн');
+        $description = $preview['host'] !== ''
+            ? __('{host} зовёт сыграть в Моностейн: поле «{board}», за столом {n} из {max}.', ['host' => $preview['host'], 'board' => __($preview['board_name']), 'n' => $preview['players'], 'max' => $preview['max_players']])
+            : __('Вас зовут сыграть в Моностейн: поле «{board}», за столом {n} из {max}.', ['board' => __($preview['board_name']), 'n' => $preview['players'], 'max' => $preview['max_players']]);
+        $hideAuthPopup = true;
+        header('Cache-Control: no-store');
+        require dirname(__DIR__) . '/templates/invite_landing.php';
     }
 
     private function handleCreateGameApi(): void
