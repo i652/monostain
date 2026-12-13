@@ -251,8 +251,9 @@ map $http_upgrade $monostain_connection_upgrade {
 }
 
 server {
-  listen 80;
-  listen [::]:80;
+  # Сервер выделен под Моностейн: отвечаем на любой адрес, в том числе по IP до обновления DNS.
+  listen 80 default_server;
+  listen [::]:80 default_server;
   server_name __SERVER_NAMES__;
   # Один адрес сайта: WebSocket сверяет Origin с APP_URL, поэтому www уводим на основной домен.
   if ($host = www.__SERVER_NAME__) {
@@ -320,6 +321,8 @@ SERVER_NAMES=$SERVER_NAME
 if [[ -n "$DOMAIN" ]]; then SERVER_NAMES="$DOMAIN www.$DOMAIN $PUBLIC_IP"; fi
 sed -i "s/__SERVER_NAMES__/$SERVER_NAMES/; s/__SERVER_NAME__/$SERVER_NAME/g" "$VHOST"
 ln -sfn "$VHOST" "/etc/nginx/sites-enabled/$APP.conf"
+# Стандартная заглушка nginx тоже претендует на default_server — убираем её (сервер выделенный).
+rm -f /etc/nginx/sites-enabled/default
 nginx -t
 systemctl reload nginx
 
