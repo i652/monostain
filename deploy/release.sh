@@ -57,10 +57,15 @@ APP_URL=$(grep -E '^APP_URL=' "$APP_DIR/shared/.env" | cut -d= -f2-)
 SCHEME=${APP_URL%%://*}
 PORT=80; [[ "$SCHEME" == https ]] && PORT=443
 CODE=000
-for _ in 1 2 3 4 5; do
+for _ in 1 2 3 4 5 6; do
   sleep 2
-  CODE=$(curl -s -o /dev/null -w '%{http_code}' --resolve "$SERVER_NAME:$PORT:127.0.0.1" \
+  CODE=$(curl -sk -o /dev/null -w '%{http_code}' --resolve "$SERVER_NAME:$PORT:127.0.0.1" \
     "$SCHEME://$SERVER_NAME/api/v1/health" || true)
+  # Запасной путь: по http на localhost (если https ещё не настроен или адрес в .env устарел).
+  if ! [[ "$CODE" =~ ^(200|503)$ ]]; then
+    CODE2=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $SERVER_NAME" http://127.0.0.1/api/v1/health || true)
+    [[ "$CODE2" =~ ^(200|503)$ ]] && CODE=$CODE2
+  fi
   # 503 — база жива, но есть зависшие партии (обычно не работает cron): сам код при этом исправен.
   [[ "$CODE" =~ ^(200|503)$ ]] && break
 done
