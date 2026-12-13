@@ -35,6 +35,12 @@ final class Catalog
             'rewards' => [3 => ['pass', 'dice_harbor'], 5 => ['free', 'token_anchor'], 10 => ['pass', 'token_trident'],
                 15 => ['free', 'dice_coral'], 20 => ['pass', 'theme_harbor'], 30 => ['pass', 'frame_harbor']],
         ],
+        's3' => [
+            'code' => 's3', 'title' => 'Сезон 3: Огни мегаполиса', 'starts' => '2027-07-01', 'ends' => '2027-09-30',
+            'xp_per_level' => 200, 'levels' => 30, 'pass_item' => 'pass_s3',
+            'rewards' => [3 => ['pass', 'dice_neon'], 5 => ['free', 'token_beacon'], 10 => ['pass', 'token_tower'],
+                15 => ['free', 'dice_asphalt'], 20 => ['pass', 'theme_metropolis'], 30 => ['pass', 'frame_neon']],
+        ],
     ];
 
     public static function season(?\DateTimeImmutable $now = null): array
@@ -109,6 +115,8 @@ final class Catalog
             'token_snowflake' => ['kind' => 'token', 'title' => 'Снежинка', 'desc' => 'Новогодняя ярмарка: 1 партия', 'price' => null, 'glyph' => '❄'],
             'token_blossom' => ['kind' => 'token', 'title' => 'Цветок', 'desc' => 'Весенняя оттепель: 1 партия', 'price' => null, 'glyph' => '❀'],
             'token_trident' => ['kind' => 'token', 'title' => 'Трезубец', 'desc' => 'Сезон 2, пропуск, 10 уровень', 'price' => null, 'glyph' => '♆'],
+            'token_beacon' => ['kind' => 'token', 'title' => 'Прожектор', 'desc' => 'Сезон 3, бесплатно, 5 уровень', 'price' => null, 'glyph' => '✹'],
+            'token_tower' => ['kind' => 'token', 'title' => 'Башня', 'desc' => 'Сезон 3, пропуск, 10 уровень', 'price' => null, 'glyph' => '♜'],
             // Кубики
             'dice_classic' => ['kind' => 'dice', 'title' => 'Белые', 'desc' => 'Классический пластик', 'price' => 0, 'style' => 'classic'],
             'dice_gold' => ['kind' => 'dice', 'title' => 'Золотые', 'desc' => 'Блестят на каждом броске', 'price' => 9900, 'style' => 'gold'],
@@ -119,6 +127,8 @@ final class Catalog
             'dice_route' => ['kind' => 'dice', 'title' => 'Маршрут', 'desc' => 'Награда сезона, 15 уровень', 'price' => null, 'style' => 'route'],
             'dice_harbor' => ['kind' => 'dice', 'title' => 'Морские', 'desc' => 'Сезон 2, пропуск, 3 уровень', 'price' => null, 'style' => 'harbor'],
             'dice_coral' => ['kind' => 'dice', 'title' => 'Коралловые', 'desc' => 'Сезон 2, бесплатно, 15 уровень', 'price' => null, 'style' => 'coral'],
+            'dice_neon' => ['kind' => 'dice', 'title' => 'Неоновые', 'desc' => 'Сезон 3, пропуск, 3 уровень', 'price' => null, 'style' => 'neon'],
+            'dice_asphalt' => ['kind' => 'dice', 'title' => 'Асфальт', 'desc' => 'Сезон 3, бесплатно, 15 уровень', 'price' => null, 'style' => 'asphalt'],
             'dice_snow' => ['kind' => 'dice', 'title' => 'Снежные', 'desc' => 'Новогодняя ярмарка: 3 партии', 'price' => null, 'style' => 'snow'],
             'dice_thaw' => ['kind' => 'dice', 'title' => 'Оттепель', 'desc' => 'Весенняя оттепель: 3 партии', 'price' => null, 'style' => 'thaw'],
             // Темы поля (видите только вы)
@@ -128,12 +138,14 @@ final class Catalog
             'theme_sunset' => ['kind' => 'theme', 'title' => 'Закат', 'desc' => 'Персиковые и розовые клетки', 'price' => 19900, 'style' => 'sunset'],
             'theme_crossroads' => ['kind' => 'theme', 'title' => 'Перекрёстки', 'desc' => 'Награда пропуска, 20 уровень', 'price' => null, 'style' => 'crossroads'],
             'theme_harbor' => ['kind' => 'theme', 'title' => 'Морской порт', 'desc' => 'Сезон 2, пропуск, 20 уровень', 'price' => null, 'style' => 'harbor'],
+            'theme_metropolis' => ['kind' => 'theme', 'title' => 'Мегаполис', 'desc' => 'Сезон 3, пропуск, 20 уровень', 'price' => null, 'style' => 'metropolis'],
             'theme_winter' => ['kind' => 'theme', 'title' => 'Зима', 'desc' => 'Новогодняя ярмарка: 10 партий', 'price' => null, 'style' => 'winter'],
             // Рамки профиля
             'frame_none' => ['kind' => 'frame', 'title' => 'Без рамки', 'desc' => '', 'price' => 0, 'style' => 'none'],
             'frame_plus' => ['kind' => 'frame', 'title' => 'Рамка «Плюс»', 'desc' => 'Для подписчиков «Моностейн+»', 'price' => null, 'style' => 'plus', 'plus' => true],
             'frame_season' => ['kind' => 'frame', 'title' => 'Рамка сезона', 'desc' => 'Награда пропуска, 30 уровень', 'price' => null, 'style' => 'season'],
             'frame_harbor' => ['kind' => 'frame', 'title' => 'Рамка «Маяк»', 'desc' => 'Сезон 2, пропуск, 30 уровень', 'price' => null, 'style' => 'harbor'],
+            'frame_neon' => ['kind' => 'frame', 'title' => 'Рамка «Неон»', 'desc' => 'Сезон 3, пропуск, 30 уровень', 'price' => null, 'style' => 'neon'],
             'frame_garland' => ['kind' => 'frame', 'title' => 'Рамка «Гирлянда»', 'desc' => 'Новогодняя ярмарка: 6 партий', 'price' => null, 'style' => 'garland'],
             'frame_bloom' => ['kind' => 'frame', 'title' => 'Рамка «Цветение»', 'desc' => 'Весенняя оттепель: 6 партий', 'price' => null, 'style' => 'bloom'],
             'frame_friend' => ['kind' => 'frame', 'title' => 'Рамка «Друг»', 'desc' => 'За приглашённого друга, который доиграл три партии', 'price' => null, 'style' => 'friend'],
@@ -142,6 +154,7 @@ final class Catalog
             'plus_30' => ['kind' => 'subscription', 'title' => 'Моностейн+ на 30 дней', 'desc' => 'Фишка, кубики и рамка «Плюс», двойной опыт сезона, редактор своих полей с публикацией в лобби. Ничего, что влияет на исход партии.', 'price' => 12900, 'days' => 30],
             'pass_s1' => ['kind' => 'pass', 'title' => 'Пропуск «Сезон 1: Перекрёстки»', 'desc' => 'Платная дорожка наград: кубики, фишка «Развилка», тема поля и рамка.', 'price' => 24900],
             'pass_s2' => ['kind' => 'pass', 'title' => 'Пропуск «Сезон 2: Морской порт»', 'desc' => 'Платная дорожка наград: морские кубики, фишка «Трезубец», тема поля «Морской порт» и рамка «Маяк».', 'price' => 24900],
+            'pass_s3' => ['kind' => 'pass', 'title' => 'Пропуск «Сезон 3: Огни мегаполиса»', 'desc' => 'Платная дорожка наград: неоновые кубики, фишка «Башня», тема поля «Мегаполис» и рамка «Неон».', 'price' => 24900],
         ];
     }
 
