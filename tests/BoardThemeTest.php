@@ -37,6 +37,14 @@ final class BoardThemeTest
                 self::assertTrue(isset($en[$n]), "{$code}: перевод клетки «{$n}»");
             }
             self::assertTrue(isset($en[$t['title']]), "{$code}: перевод названия поля");
+            $l = BoardThemes::labels($code);
+            self::assertTrue(($b['labels'] ?? null) === $l && count($l['rail']) === 4, "{$code}: подписи типов в поле");
+            foreach (Board::TYPES as $type) {
+                self::assertTrue(isset($l['types'][$type]), "{$code}: подпись типа {$type}");
+            }
+            foreach (array_merge(array_values($l['types']), $l['rail'], [$l['util_one'], $l['in_jail'], $l['you_jail']]) as $k) {
+                self::assertTrue(isset($en[$k]), "{$code}: перевод подписи «{$k}»");
+            }
 
             // Боты доигрывают, карточки берутся из колоды темы.
             $players = [['id' => 1, 'name' => 'Бот1', 'bot' => true], ['id' => 2, 'name' => 'Бот2', 'bot' => true], ['id' => 3, 'name' => 'Бот3', 'bot' => true]];

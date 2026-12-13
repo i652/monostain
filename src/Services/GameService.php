@@ -996,6 +996,7 @@ final class GameService
         $theme = (string) ($this->games->findBoardTemplateById($templateId)['theme'] ?? '');
         if (BoardThemes::exists($theme)) {
             $board['theme'] = $theme;
+            $board['labels'] = BoardThemes::labels($theme);
             $art = self::boardArt($theme);
             if ($art !== null) {
                 $board['art'] = $art;
