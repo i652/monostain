@@ -129,6 +129,10 @@ roll → (branch)* → buy | auction | debt | act → act → следующий
 
 `bin/ws.php` слушает `WS_HOST:WS_PORT`, держит `LISTEN ms_game` и рассылает `{"t":"game","id":…}` подписчикам партии. `GameRepository::notifyGame()` вызывается из `saveGameState`, `setGameStatus`, `bumpVersion`, `createChatMessage`. Ходы ботов и таймеры по-прежнему делает `bin/tick.php`; их сохранение тоже даёт сигнал. Клиент включает сокет по `<meta name="ms-ws">`.
 
+## Итоги партии
+
+`Engine::recordHistory()` вызывается при создании, на каждом новом круге (`advanceTurn`) и в `finish`; точка — `{r: круг, w: [капитал по игрокам]}`. Аренда копится в `income[владелец][клетка]`, рекорд — `top_rent`. `Engine::view` отдаёт эти поля только для законченной партии. Окно рисует `game.js` (`openSummary`).
+
 ## Web Push
 
 `GameService::persist` ставит в `push_queue` «ваш ход» для людей с ожидающим действием; `createInvite` — «друг зовёт». `bin/tick.php` вызывает `PushService::deliverDue`, который перед отправкой «вашего хода» ещё раз проверяет, что ход всё ещё за игроком и игрок не онлайн. Включается при заданных `VAPID_PUBLIC_KEY` и `VAPID_PRIVATE_PEM`; клиент видит ключ в `<meta name="ms-push-key">`.

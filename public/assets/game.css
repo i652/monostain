@@ -364,6 +364,16 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-dialog__reasons label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .ms-dialog .ms-field { display: grid; gap: 4px; }
 .ms-dialog textarea, .ms-mod-form textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--ms-line); border-radius: 8px; background: var(--ms-bg); color: var(--ms-text); }
+.ms-summary { width: min(560px, calc(100vw - 24px)); }
+.ms-summary__chart { width: 100%; height: auto; display: block; margin: 6px 0 10px; }
+.ms-summary__grid { stroke: var(--ms-line); stroke-width: 1; }
+.ms-summary__axis { fill: var(--ms-text-3); font-size: 11px; }
+.ms-summary__rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ms-summary__row { display: grid; grid-template-columns: 12px 1fr auto; gap: 2px 8px; align-items: center; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--ms-line); }
+.ms-summary__row.is-me { border-color: var(--ms-line-strong); background: var(--ms-bg); }
+.ms-summary__dot { width: 12px; height: 12px; border-radius: 50%; }
+.ms-summary__meta { grid-column: 2 / -1; }
+.ms-summary__moments { margin: 10px 0 4px; padding-left: 18px; display: grid; gap: 4px; }
 .ms-mod-form > select { flex: 0 0 auto; width: auto; }
 .ms-leaders--wrap > li { flex-wrap: wrap; }
 .ms-leaders--wrap .ms-pill { white-space: nowrap; }
