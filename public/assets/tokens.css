@@ -109,6 +109,62 @@
   --ms-garland-2: #2E9E5B;
   --ms-bloom: #E47BB0;
 
+  /* Косметика из магазина (расширенный каталог): кубики и рамки — физические предметы, в обеих темах одинаковы. */
+  --ms-die-ruby-bg: #B8233A;
+  --ms-die-ruby-ink: #FFF1F3;
+  --ms-die-sapphire-bg: #1E4FB8;
+  --ms-die-sapphire-ink: #EAF0FF;
+  --ms-die-emerald-bg: #12805A;
+  --ms-die-emerald-ink: #E9FFF5;
+  --ms-die-honey-bg: #F7C873;
+  --ms-die-honey-ink: #5A3A00;
+  --ms-die-graphite-bg: #3A3F4B;
+  --ms-die-graphite-ink: #E6E8EC;
+  --ms-die-ivory-bg: #FFF8E7;
+  --ms-die-ivory-ink: #6B5A33;
+  --ms-die-cherry-bg: #7A1631;
+  --ms-die-cherry-ink: #FFD6E0;
+  --ms-die-lemon-bg: #FFF27A;
+  --ms-die-lemon-ink: #5C5200;
+  --ms-die-lavender-bg: #E4DAFB;
+  --ms-die-lavender-ink: #4B2F8F;
+  --ms-die-sky-bg: #D7ECFF;
+  --ms-die-sky-ink: #1F5A99;
+  --ms-die-chocolate-bg: #5A3825;
+  --ms-die-chocolate-ink: #F5DFC8;
+  --ms-die-terracotta-bg: #C8643A;
+  --ms-die-terracotta-ink: #FFF3EA;
+  --ms-die-ink-bg: #14183A;
+  --ms-die-ink-ink: #8FA2FF;
+  --ms-die-copper-bg: #B86B3A;
+  --ms-die-copper-ink: #FFF0E2;
+  --ms-die-marble-bg: #FFFFFF;
+  --ms-die-marble-ink: #3D4350;
+  --ms-die-caramel-bg: #F6D19A;
+  --ms-die-caramel-ink: #4A2A05;
+  --ms-die-marble-bg-2: #D7DBE3;
+  --ms-die-caramel-bg-2: #D08A3C;
+  --ms-frame-gold-1: #D9A400;
+  --ms-frame-gold-2: #FFF1C7;
+  --ms-frame-silver-1: #9AA3B2;
+  --ms-frame-silver-2: #ECEFF4;
+  --ms-frame-bronze-1: #B0703A;
+  --ms-frame-bronze-2: #F6E1CF;
+  --ms-frame-ruby-1: #C8283F;
+  --ms-frame-ruby-2: #FBDDE2;
+  --ms-frame-sapphire-1: #1E4FB8;
+  --ms-frame-sapphire-2: #DCE6FB;
+  --ms-frame-emerald-1: #12805A;
+  --ms-frame-emerald-2: #D6F3E6;
+  --ms-frame-mint-1: #2EB88A;
+  --ms-frame-mint-2: #DDF7EC;
+  --ms-frame-lilac-1: #8A5CF0;
+  --ms-frame-lilac-2: #EDE5FF;
+  --ms-frame-sunrise-1: #F2A900;
+  --ms-frame-sunrise-2: #F5A3C7;
+  --ms-frame-sea-1: #159A9C;
+  --ms-frame-sea-2: #1F6FA8;
+
   /*
    * Промо-баннеры: фон совпадает с фоном иллюстрации тематического поля (public/assets/boards/*.svg),
    * поэтому картинка «вплавляется» в баннер. Это «открытки», как поле: одинаковы в обеих темах.
@@ -290,6 +346,62 @@ html[data-theme="night"] {
   --ms-garland-2: #2E9E5B;
   --ms-bloom: #E47BB0;
 
+  /* Косметика из магазина (расширенный каталог): кубики и рамки — физические предметы, в обеих темах одинаковы. */
+  --ms-die-ruby-bg: #B8233A;
+  --ms-die-ruby-ink: #FFF1F3;
+  --ms-die-sapphire-bg: #1E4FB8;
+  --ms-die-sapphire-ink: #EAF0FF;
+  --ms-die-emerald-bg: #12805A;
+  --ms-die-emerald-ink: #E9FFF5;
+  --ms-die-honey-bg: #F7C873;
+  --ms-die-honey-ink: #5A3A00;
+  --ms-die-graphite-bg: #3A3F4B;
+  --ms-die-graphite-ink: #E6E8EC;
+  --ms-die-ivory-bg: #FFF8E7;
+  --ms-die-ivory-ink: #6B5A33;
+  --ms-die-cherry-bg: #7A1631;
+  --ms-die-cherry-ink: #FFD6E0;
+  --ms-die-lemon-bg: #FFF27A;
+  --ms-die-lemon-ink: #5C5200;
+  --ms-die-lavender-bg: #E4DAFB;
+  --ms-die-lavender-ink: #4B2F8F;
+  --ms-die-sky-bg: #D7ECFF;
+  --ms-die-sky-ink: #1F5A99;
+  --ms-die-chocolate-bg: #5A3825;
+  --ms-die-chocolate-ink: #F5DFC8;
+  --ms-die-terracotta-bg: #C8643A;
+  --ms-die-terracotta-ink: #FFF3EA;
+  --ms-die-ink-bg: #14183A;
+  --ms-die-ink-ink: #8FA2FF;
+  --ms-die-copper-bg: #B86B3A;
+  --ms-die-copper-ink: #FFF0E2;
+  --ms-die-marble-bg: #FFFFFF;
+  --ms-die-marble-ink: #3D4350;
+  --ms-die-caramel-bg: #F6D19A;
+  --ms-die-caramel-ink: #4A2A05;
+  --ms-die-marble-bg-2: #D7DBE3;
+  --ms-die-caramel-bg-2: #D08A3C;
+  --ms-frame-gold-1: #D9A400;
+  --ms-frame-gold-2: #FFF1C7;
+  --ms-frame-silver-1: #9AA3B2;
+  --ms-frame-silver-2: #ECEFF4;
+  --ms-frame-bronze-1: #B0703A;
+  --ms-frame-bronze-2: #F6E1CF;
+  --ms-frame-ruby-1: #C8283F;
+  --ms-frame-ruby-2: #FBDDE2;
+  --ms-frame-sapphire-1: #1E4FB8;
+  --ms-frame-sapphire-2: #DCE6FB;
+  --ms-frame-emerald-1: #12805A;
+  --ms-frame-emerald-2: #D6F3E6;
+  --ms-frame-mint-1: #2EB88A;
+  --ms-frame-mint-2: #DDF7EC;
+  --ms-frame-lilac-1: #8A5CF0;
+  --ms-frame-lilac-2: #EDE5FF;
+  --ms-frame-sunrise-1: #F2A900;
+  --ms-frame-sunrise-2: #F5A3C7;
+  --ms-frame-sea-1: #159A9C;
+  --ms-frame-sea-2: #1F6FA8;
+
   --ms-player-empty: #3E4656;
   --ms-glow-1: rgba(91, 95, 239, 0.18);
   --ms-glow-2: rgba(242, 169, 0, 0.08);
@@ -362,6 +474,47 @@ html[data-theme="night"] .ms-light {
 .ms-theme-metropolis {
   --ms-cell: #F5F3FB; --ms-cell-go: #FFF1C7; --ms-cell-jail: #E7E4F2;
   --ms-cell-go-to-jail: #FBE3EE; --ms-cell-special: #E9E1FA; --ms-cell-tax: #F0EDF8;
+}
+
+.ms-theme-sand {
+  --ms-cell: #FBF6E6; --ms-cell-go: #F7E3AE; --ms-cell-jail: #EFE7D2;
+  --ms-cell-go-to-jail: #F4DACB; --ms-cell-special: #F2E6C4; --ms-cell-tax: #F8F0DA;
+}
+.ms-theme-lavender {
+  --ms-cell: #F7F4FD; --ms-cell-go: #E6DCFA; --ms-cell-jail: #ECE8F5;
+  --ms-cell-go-to-jail: #F7DDE8; --ms-cell-special: #E9E1FB; --ms-cell-tax: #F2EEFA;
+}
+.ms-theme-forest {
+  --ms-cell: #F1F7F0; --ms-cell-go: #D4EBCF; --ms-cell-jail: #E2ECDF;
+  --ms-cell-go-to-jail: #F2DDD6; --ms-cell-special: #D9EDD3; --ms-cell-tax: #EAF2E7;
+}
+.ms-theme-ice {
+  --ms-cell: #F4FAFD; --ms-cell-go: #D6EEF8; --ms-cell-jail: #E3EEF3;
+  --ms-cell-go-to-jail: #F5E1E6; --ms-cell-special: #DDF0F7; --ms-cell-tax: #EBF5F9;
+}
+.ms-theme-lemonade {
+  --ms-cell: #FFFCEB; --ms-cell-go: #FFF1A8; --ms-cell-jail: #F2EED8;
+  --ms-cell-go-to-jail: #FBE0D4; --ms-cell-special: #FFF4C2; --ms-cell-tax: #FBF7E1;
+}
+.ms-theme-slate {
+  --ms-cell: #F4F5F7; --ms-cell-go: #E2E5EA; --ms-cell-jail: #E9EBEF;
+  --ms-cell-go-to-jail: #F1DEDE; --ms-cell-special: #E4E7EC; --ms-cell-tax: #EEF0F3;
+}
+.ms-theme-berry {
+  --ms-cell: #FCF3F6; --ms-cell-go: #F6D3E1; --ms-cell-jail: #F0E4EA;
+  --ms-cell-go-to-jail: #F9D5D9; --ms-cell-special: #F3DCEA; --ms-cell-tax: #F8ECF1;
+}
+.ms-theme-turquoise {
+  --ms-cell: #F0FAF9; --ms-cell-go: #CDEFEA; --ms-cell-jail: #DFEDEB;
+  --ms-cell-go-to-jail: #F6DEDB; --ms-cell-special: #D3F0EC; --ms-cell-tax: #E8F6F4;
+}
+.ms-theme-autumn {
+  --ms-cell: #FFF6EC; --ms-cell-go: #FCD9B0; --ms-cell-jail: #F1E5D8;
+  --ms-cell-go-to-jail: #F6D0C2; --ms-cell-special: #F9E0C6; --ms-cell-tax: #FBEEDF;
+}
+.ms-theme-cocoa {
+  --ms-cell: #F8F1EA; --ms-cell-go: #E8D3BF; --ms-cell-jail: #ECE2D8;
+  --ms-cell-go-to-jail: #F0D6CE; --ms-cell-special: #EADBCB; --ms-cell-tax: #F3EAE1;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -191,7 +191,15 @@ body.is-game .site-footer, body.is-editor .site-footer { display: none; }
 /* --- магазин --- */
 .ms-shop { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--ms-space-4, 16px); }
 .ms-shop__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
-.ms-item { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.ms-item { display: flex; flex-direction: column; gap: 8px; align-items: stretch; height: 100%; }
+/* Текст растягивается, кнопка всегда внизу: кнопки соседних карточек на одной высоте. */
+.ms-item__body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; }
+.ms-item__act { margin-top: auto; }
+.ms-item__act .ms-btn { min-height: 40px; white-space: nowrap; }
+.ms-item__prev { position: relative; }
+.ms-item__badge { position: absolute; top: var(--ms-space-2); left: var(--ms-space-2); padding: 2px 8px; border-radius: var(--ms-radius-pill); background: var(--ms-amber); color: var(--ms-on-amber); font: var(--ms-fw-bold) var(--ms-fs-12)/1.4 var(--ms-font-ui); }
+.ms-item__old { margin-top: auto; padding-top: var(--ms-space-1); color: var(--ms-text-4); text-decoration: line-through; font-size: var(--ms-fs-13); }
+.ms-item.is-offer { border-color: var(--ms-amber); }
 .ms-item__prev { height: 84px; display: grid; place-items: center; background: var(--ms-bg); border-radius: var(--ms-radius-sm); }
 .ms-item__title { font-weight: 700; }
 .ms-item .ms-btn { width: 100%; }
@@ -213,6 +221,38 @@ body.is-game .site-footer, body.is-editor .site-footer { display: none; }
 .ms-frame--bloom { border-color: var(--ms-bloom); box-shadow: 0 0 0 3px var(--ms-die-thaw-bg); }
 .ms-frame--friend { border-color: var(--ms-ok); box-shadow: 0 0 0 3px var(--ms-indigo-bg); }
 .ms-frame--cup { border-color: var(--ms-amber); box-shadow: 0 0 0 2px var(--ms-amber), 0 0 0 5px var(--ms-amber-bg); }
+
+/* Кубики расширенного каталога */
+.ms-die--ruby { background: var(--ms-die-ruby-bg); color: var(--ms-die-ruby-ink); border-color: var(--ms-die-ruby-ink); }
+.ms-die--sapphire { background: var(--ms-die-sapphire-bg); color: var(--ms-die-sapphire-ink); border-color: var(--ms-die-sapphire-ink); }
+.ms-die--emerald { background: var(--ms-die-emerald-bg); color: var(--ms-die-emerald-ink); border-color: var(--ms-die-emerald-ink); }
+.ms-die--honey { background: var(--ms-die-honey-bg); color: var(--ms-die-honey-ink); border-color: var(--ms-die-honey-ink); }
+.ms-die--graphite { background: var(--ms-die-graphite-bg); color: var(--ms-die-graphite-ink); border-color: var(--ms-die-graphite-ink); }
+.ms-die--ivory { background: var(--ms-die-ivory-bg); color: var(--ms-die-ivory-ink); border-color: var(--ms-die-ivory-ink); }
+.ms-die--cherry { background: var(--ms-die-cherry-bg); color: var(--ms-die-cherry-ink); border-color: var(--ms-die-cherry-ink); }
+.ms-die--lemon { background: var(--ms-die-lemon-bg); color: var(--ms-die-lemon-ink); border-color: var(--ms-die-lemon-ink); }
+.ms-die--lavender { background: var(--ms-die-lavender-bg); color: var(--ms-die-lavender-ink); border-color: var(--ms-die-lavender-ink); }
+.ms-die--sky { background: var(--ms-die-sky-bg); color: var(--ms-die-sky-ink); border-color: var(--ms-die-sky-ink); }
+.ms-die--chocolate { background: var(--ms-die-chocolate-bg); color: var(--ms-die-chocolate-ink); border-color: var(--ms-die-chocolate-ink); }
+.ms-die--terracotta { background: var(--ms-die-terracotta-bg); color: var(--ms-die-terracotta-ink); border-color: var(--ms-die-terracotta-ink); }
+.ms-die--ink { background: var(--ms-die-ink-bg); color: var(--ms-die-ink-ink); border-color: var(--ms-die-ink-ink); }
+.ms-die--copper { background: var(--ms-die-copper-bg); color: var(--ms-die-copper-ink); border-color: var(--ms-die-copper-ink); }
+.ms-die--marble { background: linear-gradient(135deg, var(--ms-die-marble-bg), var(--ms-die-marble-bg-2)); color: var(--ms-die-marble-ink); border-color: var(--ms-die-marble-bg-2); }
+.ms-die--caramel { background: linear-gradient(135deg, var(--ms-die-caramel-bg), var(--ms-die-caramel-bg-2)); color: var(--ms-die-caramel-ink); border-color: var(--ms-die-caramel-bg-2); }
+/* Рамки расширенного каталога */
+.ms-frame--gold { border-color: var(--ms-frame-gold-1); box-shadow: 0 0 0 3px var(--ms-frame-gold-2); }
+.ms-frame--silver { border-color: var(--ms-frame-silver-1); box-shadow: 0 0 0 3px var(--ms-frame-silver-2); }
+.ms-frame--bronze { border-color: var(--ms-frame-bronze-1); box-shadow: 0 0 0 3px var(--ms-frame-bronze-2); }
+.ms-frame--ruby { border-color: var(--ms-frame-ruby-1); box-shadow: 0 0 0 3px var(--ms-frame-ruby-2); }
+.ms-frame--sapphire { border-color: var(--ms-frame-sapphire-1); box-shadow: 0 0 0 3px var(--ms-frame-sapphire-2); }
+.ms-frame--emerald { border-color: var(--ms-frame-emerald-1); box-shadow: 0 0 0 3px var(--ms-frame-emerald-2); }
+.ms-frame--mint { border-color: var(--ms-frame-mint-1); box-shadow: 0 0 0 3px var(--ms-frame-mint-2); }
+.ms-frame--lilac { border-color: var(--ms-frame-lilac-1); box-shadow: 0 0 0 3px var(--ms-frame-lilac-2); }
+.ms-frame--sunrise { border-color: var(--ms-frame-sunrise-1); box-shadow: 0 0 0 3px var(--ms-frame-sunrise-2); }
+.ms-frame--sea { border-color: var(--ms-frame-sea-1); box-shadow: 0 0 0 3px var(--ms-frame-sea-2); }
+.ms-frame--sea { box-shadow: 0 0 0 2px var(--ms-surface), 0 0 0 5px var(--ms-frame-sea-2); }
+.ms-frame--dashed { border-style: dashed; border-color: var(--ms-indigo); }
+.ms-frame--double { border: 4px double var(--ms-indigo); }
 .ms-progress { height: 10px; border-radius: 99px; background: var(--ms-bg); border: 1px solid var(--ms-line); overflow: hidden; }
 .ms-progress > span { display: block; height: 100%; background: var(--ms-amber); }
 .ms-quests { display: flex; flex-direction: column; gap: 10px; }
@@ -407,13 +447,23 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-streak__day.is-done { background: var(--ms-amber-bg); border-color: var(--ms-amber); color: var(--ms-amber-text); }
 .ms-streak__day.is-today { border: 2px solid var(--ms-amber); background: var(--ms-surface); color: var(--ms-text); }
 .ms-streak__day:last-child b { color: var(--ms-amber-ink); }
-.ms-streak__mark { position: absolute; top: 2px; right: 6px; font-size: 12px; }
+.ms-streak { position: relative; }
+.ms-streak__mark { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ms-amber); color: var(--ms-on-amber); font: var(--ms-fw-bold) 14px/1 var(--ms-font-ui); }
+.ms-streak__day.is-today { animation: ms-today 1.6s ease-in-out infinite alternate; }
+@keyframes ms-today { from { box-shadow: 0 0 0 0 var(--ms-amber-bg); } to { box-shadow: 0 0 0 5px var(--ms-amber-bg); } }
+.ms-streak__chest { margin-right: 2px; color: var(--ms-amber); }
+.ms-streak__day.is-just .ms-streak__mark { animation: ms-pop .5s ease-out; }
+@keyframes ms-pop { 0% { transform: scale(.3); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+.ms-xpburst { position: absolute; right: var(--ms-space-6); top: var(--ms-space-4); padding: 4px 12px; border-radius: var(--ms-radius-pill); background: var(--ms-amber); color: var(--ms-on-amber); font: var(--ms-fw-bold) var(--ms-fs-16)/1.3 var(--ms-font-ui); pointer-events: none; animation: ms-burst 1.6s ease-out forwards; }
+@keyframes ms-burst { 0% { opacity: 0; transform: translateY(10px) scale(.8); } 20% { opacity: 1; transform: translateY(0) scale(1.08); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-28px); } }
+@media (prefers-reduced-motion: reduce) { .ms-streak__day.is-today, .ms-streak__day.is-just .ms-streak__mark { animation: none; } .ms-xpburst { animation-duration: 0s; animation-delay: 1.4s; } }
 @media (max-width: 480px) {
   .ms-streak__days { gap: 4px; }
   .ms-streak__day { padding: 6px 2px; }
   .ms-streak__day .small { font-size: 10px; white-space: nowrap; }
   .ms-streak__day b { font-size: 13px; }
   .ms-streak__word { display: none; }
+  .ms-streak__chest { display: none; }
 }
 
 /* ---- обмен оформлением */
@@ -837,5 +887,88 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 /* Серия входов в узкой колонке лобби: без слова «день», цифры крупнее */
 .ms-play__aside .ms-streak__days { gap: var(--ms-space-1); }
 .ms-play__aside .ms-streak__day { padding: var(--ms-space-2) 2px; }
-.ms-play__aside .ms-streak__word { display: none; }
+.ms-play__aside .ms-streak__word, .ms-play__aside .ms-streak__chest { display: none; }
 @media (max-width: 1000px) { .ms-play__aside .ms-streak__word { display: inline; } }
+
+/* ---------- Магазин: витрина недели, каталог, коллекция ---------- */
+#ms-shop-app { display: grid; gap: var(--ms-space-10); }
+.ms-shophead { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--ms-space-3); flex-wrap: wrap; margin-bottom: var(--ms-space-3); }
+.ms-shophead h2 { margin: 0; }
+.ms-countdown { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--ms-radius-pill); background: var(--ms-amber-bg); color: var(--ms-amber-text); font-size: var(--ms-fs-14); white-space: nowrap; }
+.ms-countdown--sm { padding: 2px 10px; font-size: var(--ms-fs-12); }
+.ms-offers .ms-shop__grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.ms-shop__tabs { margin-bottom: var(--ms-space-4); }
+.ms-shop__tabs button { font-size: var(--ms-fs-14); }
+.ms-shop__more { margin: var(--ms-space-4) auto 0; display: flex; }
+.ms-shop__grid--sm { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.ms-shop__grid--sm .ms-item__prev { height: 64px; }
+.ms-collection .ms-item { background: var(--ms-surface-2); }
+.ms-plus { display: flex; align-items: center; gap: var(--ms-space-4); flex-wrap: wrap; margin-bottom: var(--ms-space-4); border-color: var(--ms-indigo); }
+.ms-plus__badge { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--ms-indigo); color: var(--ms-on-accent); font: var(--ms-fw-black) 26px/1 var(--ms-font-display); flex: none; }
+.ms-plus__body { flex: 1 1 280px; display: grid; gap: var(--ms-space-1); }
+.ms-plus__body h3 { margin: 0; }
+
+/* ---------- Сезон: уровень, следующая награда, дорожка ---------- */
+.ms-season { display: grid; gap: var(--ms-space-4); }
+.ms-season__top { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(220px, 300px); gap: var(--ms-space-5); align-items: center; }
+.ms-season__lvl { width: 92px; height: 92px; border-radius: 50%; display: grid; place-content: center; text-align: center; background: var(--ms-indigo); color: var(--ms-on-accent); box-shadow: 0 0 0 6px var(--ms-indigo-bg); }
+.ms-season__lvl span { font-size: var(--ms-fs-12); opacity: .85; }
+.ms-season__lvl b { font: var(--ms-fw-black) 36px/1 var(--ms-font-display); }
+.ms-season__main { display: grid; gap: var(--ms-space-2); }
+.ms-season__main h2 { margin: 0; }
+.ms-progress--lg { height: 14px; }
+.ms-next { display: flex; gap: var(--ms-space-3); align-items: center; padding: var(--ms-space-3); border-radius: var(--ms-radius); background: var(--ms-amber-bg); color: var(--ms-amber-text); }
+.ms-next__prev { width: 64px; height: 64px; flex: none; display: grid; place-items: center; border-radius: var(--ms-radius-sm); background: var(--ms-surface); }
+.ms-next__prev .ms-die { width: 24px; height: 24px; font-size: 13px; }
+.ms-howxp { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ms-space-2); }
+.ms-howxp__title { font-weight: var(--ms-fw-bold); margin-right: var(--ms-space-1); }
+.ms-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--ms-radius-pill); background: var(--ms-surface-2); border: 1px solid var(--ms-line); font-size: var(--ms-fs-13); }
+.ms-chip b { color: var(--ms-amber-ink); }
+.ms-road { list-style: none; margin: 0; padding: var(--ms-space-2) 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--ms-space-2); position: relative; }
+.ms-road__step { position: relative; display: grid; justify-items: center; gap: 4px; padding: var(--ms-space-3) var(--ms-space-2); border-radius: var(--ms-radius); border: 1px solid var(--ms-line); background: var(--ms-surface); text-align: center; font-size: var(--ms-fs-13); }
+.ms-road__step.is-pass { border-color: var(--ms-amber); }
+.ms-road__step:not(.is-got) .ms-road__prev { filter: grayscale(.7); opacity: .6; }
+.ms-road__step.is-got { background: var(--ms-ok-bg); border-color: var(--ms-ok); }
+.ms-road__lvl { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); min-width: 26px; height: 22px; padding: 0 6px; border-radius: var(--ms-radius-pill); background: var(--ms-text); color: var(--ms-surface); font: var(--ms-fw-bold) var(--ms-fs-12)/22px var(--ms-font-ui); }
+.ms-road__step.is-pass .ms-road__lvl { background: var(--ms-amber); color: var(--ms-on-amber); }
+.ms-road__prev { height: 52px; display: grid; place-items: center; }
+.ms-road__prev .ms-die { width: 24px; height: 24px; font-size: 13px; }
+.ms-road__title { font-weight: var(--ms-fw-semibold); }
+.ms-road__tag { font-size: var(--ms-fs-11); color: var(--ms-text-3); }
+.ms-road__step.is-got .ms-road__tag { color: var(--ms-ok-ink); font-weight: var(--ms-fw-bold); }
+.ms-season__foot { display: flex; gap: var(--ms-space-3); align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+
+/* ---------- Задания: карточки-квесты ---------- */
+.ms-qboards { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--ms-space-4); }
+.ms-qboard { display: grid; gap: var(--ms-space-3); align-content: start; }
+.ms-qboard__head { display: flex; align-items: center; gap: var(--ms-space-2); }
+.ms-qboard__head h3 { margin: 0 auto 0 0; }
+.ms-qlist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ms-space-2); }
+.ms-qcard { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--ms-space-3); align-items: center; padding: var(--ms-space-3) var(--ms-space-4); border-radius: var(--ms-radius-lg); border: 1px solid var(--ms-line); background: var(--ms-surface); transition: transform var(--ms-dur-fast) ease, box-shadow var(--ms-dur-fast) ease; }
+.ms-qcard:hover { transform: translateY(-1px); box-shadow: var(--ms-shadow-2); }
+.ms-qcard__icon { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--ms-indigo-bg); color: var(--ms-indigo-text); font: var(--ms-fw-bold) 22px/1 var(--ms-font-ui); }
+.ms-qcard__body { display: grid; gap: 6px; }
+.ms-qcard__side { display: grid; justify-items: end; gap: 6px; }
+.ms-xpcoin { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: var(--ms-radius-pill); background: var(--ms-amber-bg); color: var(--ms-amber-text); font: var(--ms-fw-bold) var(--ms-fs-14)/1.5 var(--ms-font-ui); white-space: nowrap; }
+.ms-qsteps { display: flex; gap: 4px; }
+.ms-qsteps i { flex: 1; height: 8px; border-radius: var(--ms-radius-pill); background: var(--ms-surface-2); border: 1px solid var(--ms-line); }
+.ms-qsteps i.is-on { background: var(--ms-amber); border-color: var(--ms-amber); }
+.ms-qcard.is-done { background: var(--ms-ok-bg); border-color: var(--ms-ok); }
+.ms-qcard.is-done .ms-qcard__icon { background: var(--ms-ok); color: var(--ms-on-accent); }
+.ms-qcard.is-done .ms-qsteps i { background: var(--ms-ok); border-color: var(--ms-ok); }
+.ms-qcard__stamp { padding: 2px 10px; border-radius: var(--ms-radius-sm); border: 2px solid var(--ms-ok); color: var(--ms-ok-ink); font: var(--ms-fw-bold) var(--ms-fs-12)/1.5 var(--ms-font-ui); transform: rotate(-4deg); text-transform: uppercase; }
+@media (prefers-reduced-motion: reduce) { .ms-qcard, .ms-qcard:hover { transition: none; transform: none; } }
+
+@media (max-width: 760px) {
+  .ms-season__top { grid-template-columns: auto minmax(0, 1fr); }
+  .ms-season__top .ms-next { grid-column: 1 / -1; }
+  .ms-season__lvl { width: 72px; height: 72px; }
+  .ms-season__lvl b { font-size: 28px; }
+  .ms-road { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ms-qboards { grid-template-columns: 1fr; }
+  .ms-qcard { grid-template-columns: auto minmax(0, 1fr); }
+  .ms-qcard__side { grid-column: 1 / -1; grid-auto-flow: column; justify-content: space-between; align-items: center; }
+  .ms-offers .ms-shop__grid, .ms-shop__grid--sm { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* На узком экране в кнопке остаётся только цена: «Купить за» не помещается в одну строку. */
+@media (max-width: 480px) { .ms-item__buyword { display: none; } }
