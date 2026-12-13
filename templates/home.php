@@ -16,7 +16,7 @@ ob_start();
 ?>
 <div class="ms ms-landing">
   <section class="ms-hero ms-landing__hero">
-    <img class="ms-mascot ms-mascot--hero" src="/assets/mascot/tepa-hello.svg" alt="<?= __h('Медвежонок Тёпа машет лапой') ?>" width="190" height="207">
+    <img class="ms-mascot ms-mascot--hero" src="/assets/mascot/mishka-hello.svg" alt="<?= __h('Мишка машет лапой') ?>" width="190" height="207">
     <div>
       <h1><?= __h('Моностейн — экономическая игра онлайн') ?></h1>
       <p><?= __h('Покупайте улицы, стройте дома и отели, договаривайтесь с соперниками. А на перекрёстках выбирайте путь сами: короткий или выгодный.') ?></p>

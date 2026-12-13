@@ -439,7 +439,7 @@
       var w = s.winner !== null && s.winner !== undefined ? s.players[s.winner] : null;
       var mine = me >= 0 && w && (s.winner === me || (w.team != null && p && w.team === p.team));
       var pose = mine ? 'win' : (me >= 0 ? 'bankrupt' : '');
-      out = (pose ? '<img class="ms-mascot ms-mascot--end" src="/assets/mascot/tepa-' + pose + '.svg" alt="" width="120" height="131">' : '') +
+      out = (pose ? '<img class="ms-mascot ms-mascot--end" src="/assets/mascot/mishka-' + pose + '.svg" alt="" width="120" height="131">' : '') +
         '<div class="ms-action__title">' + (w ? T('Победил ') + esc(w.name) : T('Партия окончена')) + '</div>' +
         ratingLine(s) + achievementsLine() +
         ('<p class="muted small">' + T('Перед партией сервер показал отпечаток секрета, из которого считались все броски. Теперь секрет раскрыт — проверьте, что кубики никто не подкручивал.') + '</p>') +
@@ -769,7 +769,7 @@
 
   // ------------------------------------------------------------------ чат
 
-  // Быстрые реакции: стикер Тёпы всплывает над игроком на пару секунд; работают и при запрете чата.
+  // Быстрые реакции: стикер Мишки всплывает над игроком на пару секунд; работают и при запрете чата.
   // На кнопках и в журнале чата — эмодзи: в 30 px они различаются лучше мордочек.
   function sticker(k, size) { return '<img class="ms-sticker" src="/assets/mascot/sticker-' + k + '.svg" alt="" width="' + size + '" height="' + size + '">'; }
   var REACTIONS = { like: '👍', clap: '👏', laugh: '😂', wow: '😮', oops: '😅', deal: '🤝', fire: '🔥', money: '💸' };
