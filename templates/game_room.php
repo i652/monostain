@@ -45,7 +45,7 @@ ob_start();
       </div>
       <?php if ($isPlayer): ?>
         <div class="ms-action__row">
-          <span class="muted small">Пробел — главное действие, 1/2 — маршрут</span>
+          <span class="muted small ms-kbdhint">Пробел — главное действие, 1/2 — маршрут</span>
           <button type="button" class="ms-btn ms-btn--sm ms-btn--ghost ms-btn--danger" id="ms-resign">Сдаться</button>
         </div>
       <?php endif; ?>
