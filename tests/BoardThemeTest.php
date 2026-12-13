@@ -96,11 +96,40 @@ final class BoardThemeTest
             }
             self::assertTrue(count(array_filter($b['links'], fn($o) => count($o) > 1)) >= 3, "{$code}: три развилки");
             // Самый короткий круг не короче 20 клеток — зарплата за «Старт» не чаще, чем в «Городе с развилками».
-            self::assertTrue(self::shortestLap($b['links']) >= 20, "{$code}: круг через короткие пути не короче 20 клеток");
+            self::assertTrue(Board::shortestLap($b['links'], 0) >= 20, "{$code}: круг через короткие пути не короче 20 клеток");
+            self::assertTrue(Board::routeErrors($b) === [], "{$code}: по часовой, без петель в обход старта: " . implode('; ', Board::routeErrors($b)));
             $shapes[$code] = self::shape($b);
         }
         self::assertTrue(count(array_unique($shapes)) === count($shapes), 'все тематические поля разной формы');
         self::assertTrue(!in_array(self::shape($base), $shapes, true), 'тематические поля не повторяют «+»');
+        self::routeRules();
+    }
+
+    /** Правила маршрута: только по часовой, без петель в обход «Старта», без слишком короткого круга. */
+    private static function routeRules(): void
+    {
+        foreach (['classic' => Board::classic(), 'crossroads' => Board::crossroads()] as $name => $b) {
+            self::assertTrue(Board::routeErrors($b) === [], "{$name}: правила маршрута");
+        }
+        $has = static fn(array $errors, string $needle): bool => array_filter($errors, static fn($e) => str_contains($e, $needle)) !== [];
+        // Против часовой: то же кольцо, связи развёрнуты.
+        $ccw = Board::classic();
+        foreach ($ccw['links'] as $from => $outs) {
+            $ccw['links'][$from] = [($from + 39) % 40];
+        }
+        self::assertTrue(Board::validate($ccw) === [] && $has(Board::routeErrors($ccw), 'против часовой'), 'кольцо против часовой не публикуется');
+        // Петля в обход старта: с улицы 12 можно вернуться на 11 и ходить кругами.
+        $loop = Board::classic();
+        $loop['links'][12][] = 11;
+        self::assertTrue($has(Board::publishErrors($loop), 'Петля в обход'), 'петля в обход старта не публикуется');
+        // Слишком короткий круг: с вокзала 5 сразу на 35 — круг 11 клеток из 40.
+        $cut = Board::classic();
+        $cut['links'][5][] = 35;
+        self::assertTrue(Board::validate($cut) === [] && $has(Board::routeErrors($cut), 'короткий путь'), 'слишком короткий круг не публикуется');
+        // Развилка «вперёд» с кругом не короче половины — можно.
+        $ok = Board::classic();
+        $ok['links'][5][] = 25;
+        self::assertTrue(Board::routeErrors($ok) === [], 'короткий путь в половину круга разрешён');
     }
 
     private static function shape(array $b): string
@@ -108,25 +137,6 @@ final class BoardThemeTest
         $xy = array_map(static fn($c) => $c['x'] . ':' . $c['y'], $b['cells']);
         sort($xy);
         return implode(',', $xy);
-    }
-
-    private static function shortestLap(array $links): int
-    {
-        $dist = [0 => 0];
-        $queue = [0];
-        while ($queue !== []) {
-            $v = array_shift($queue);
-            foreach ($links[$v] as $to) {
-                if ($to === 0) {
-                    return $dist[$v] + 1;
-                }
-                if (!isset($dist[$to])) {
-                    $dist[$to] = $dist[$v] + 1;
-                    $queue[] = $to;
-                }
-            }
-        }
-        return PHP_INT_MAX;
     }
 
     private static function assertTrue(bool $cond, string $msg): void
