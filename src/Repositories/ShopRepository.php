@@ -158,4 +158,41 @@ final class ShopRepository
         );
         $stmt->execute(['u' => $userId, 's' => $season]);
     }
+
+    /** @return array<string, array{progress:int, done:bool}> ключ — "period|quest" */
+    public function questRows(int $userId, array $periodKeys): array
+    {
+        if ($periodKeys === []) {
+            return [];
+        }
+        $in = implode(',', array_fill(0, count($periodKeys), '?'));
+        $stmt = $this->pdo->prepare("SELECT period_key, quest, progress, done_at FROM quest_progress WHERE user_id = ? AND period_key IN ($in)");
+        $stmt->execute([$userId, ...array_values($periodKeys)]);
+        $out = [];
+        foreach ($stmt->fetchAll() as $r) {
+            $out[$r['period_key'] . '|' . $r['quest']] = ['progress' => (int) $r['progress'], 'done' => $r['done_at'] !== null];
+        }
+        return $out;
+    }
+
+    /**
+     * Добавляет прогресс и, если цель достигнута впервые, отмечает выполнение.
+     * @return bool задание выполнено именно этим вызовом
+     */
+    public function addQuestProgress(int $userId, string $period, string $quest, int $delta, int $goal): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO quest_progress (user_id, period_key, quest, progress) VALUES (:u, :p, :q, LEAST(CAST(:d AS INT), CAST(:g AS INT)))
+             ON CONFLICT (user_id, period_key, quest) DO UPDATE SET progress = LEAST(quest_progress.progress + EXCLUDED.progress, CAST(:g2 AS INT))
+             RETURNING progress, done_at'
+        );
+        $stmt->execute(['u' => $userId, 'p' => $period, 'q' => $quest, 'd' => $delta, 'g' => $goal, 'g2' => $goal]);
+        $row = $stmt->fetch();
+        if ($row === false || $row['done_at'] !== null || (int) $row['progress'] < $goal) {
+            return false;
+        }
+        $upd = $this->pdo->prepare('UPDATE quest_progress SET done_at = NOW() WHERE user_id = :u AND period_key = :p AND quest = :q AND done_at IS NULL');
+        $upd->execute(['u' => $userId, 'p' => $period, 'q' => $quest]);
+        return $upd->rowCount() === 1;
+    }
 }

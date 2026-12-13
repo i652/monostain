@@ -28,7 +28,19 @@ final class EngineTest
         self::testFairDiceDeterministic();
         self::testBotProposesGroupTrade();
         self::testEloRating();
+        self::testQuestSelection();
         self::testBotSimulation();
+    }
+
+    private static function testQuestSelection(): void
+    {
+        $now = new \DateTimeImmutable('2026-12-13 20:59:00 UTC'); // 23:59 по Москве, воскресенье
+        $a = \Stain\Shop\Catalog::activeQuests(7, $now);
+        self::assertTrue(array_keys($a) === ['d:2026-12-13', 'w:2026-W50'], 'период по Москве');
+        self::assertTrue(count($a['d:2026-12-13']) === \Stain\Shop\Catalog::DAILY_PICK, 'три ежедневных');
+        self::assertTrue($a === \Stain\Shop\Catalog::activeQuests(7, $now), 'выбор детерминирован');
+        $b = \Stain\Shop\Catalog::activeQuests(7, $now->modify('+2 minutes'));
+        self::assertTrue(array_keys($b) === ['d:2026-12-14', 'w:2026-W51'], 'после полуночи — новый день и неделя');
     }
 
     private static function testEloRating(): void
@@ -134,6 +146,7 @@ final class EngineTest
         $e->apply(102, ['action' => 'roll']);
         $s = $e->state();
         self::assertTrue($s['players'][1]['cash'] === 1496 && $s['players'][0]['cash'] === 1444, 'рента 4 списана автоматически');
+        self::assertTrue($s['players'][0]['stats'] === ['buys' => 1, 'earned' => 4], 'счётчики: покупка и полученная аренда');
         self::assertTrue($s['phase'] === 'act', 'после ренты можно закончить ход');
     }
 
@@ -151,6 +164,7 @@ final class EngineTest
         $e->apply(101, ['action' => 'choose_path', 'to' => 40]);
         $s = $e->state();
         self::assertTrue($s['players'][0]['pos'] === 40 && $s['phase'] === 'buy', 'свернул в центр и встал на «Проспект Мира»');
+        self::assertTrue(($s['players'][0]['stats']['forks'] ?? 0) === 1, 'выбор пути засчитан для заданий');
     }
 
     private static function testBranchDirections(): void

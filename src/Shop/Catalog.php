@@ -23,6 +23,30 @@ final class Catalog
         'pass_item' => 'pass_s1',
     ];
 
+    /**
+     * Задания сезона. metric — счётчик партии: games, wins, buys, auctions, builds, forks, trades, earned.
+     * Ежедневных в день выдаётся DAILY_PICK штук из пула (детерминированно по дню и игроку),
+     * еженедельные — все. Граница суток и недели — по Москве.
+     */
+    public const QUEST_TZ = 'Europe/Moscow';
+    public const DAILY_PICK = 3;
+    public const QUESTS_DAILY = [
+        'd_play' => ['title' => 'Сыграть 2 партии', 'metric' => 'games', 'goal' => 2, 'xp' => 120],
+        'd_win' => ['title' => 'Победить в партии', 'metric' => 'wins', 'goal' => 1, 'xp' => 200],
+        'd_buys' => ['title' => 'Купить 6 участков', 'metric' => 'buys', 'goal' => 6, 'xp' => 120],
+        'd_forks' => ['title' => 'Выбрать путь на развилке 5 раз', 'metric' => 'forks', 'goal' => 5, 'xp' => 150],
+        'd_build' => ['title' => 'Построить 3 дома', 'metric' => 'builds', 'goal' => 3, 'xp' => 150],
+        'd_auction' => ['title' => 'Выиграть аукцион', 'metric' => 'auctions', 'goal' => 1, 'xp' => 120],
+        'd_trade' => ['title' => 'Заключить сделку', 'metric' => 'trades', 'goal' => 1, 'xp' => 120],
+        'd_earn' => ['title' => 'Получить 1500 от других игроков', 'metric' => 'earned', 'goal' => 1500, 'xp' => 150],
+    ];
+    public const QUESTS_WEEKLY = [
+        'w_play' => ['title' => 'Сыграть 10 партий', 'metric' => 'games', 'goal' => 10, 'xp' => 600],
+        'w_win' => ['title' => 'Победить 3 раза', 'metric' => 'wins', 'goal' => 3, 'xp' => 800],
+        'w_build' => ['title' => 'Построить 15 домов', 'metric' => 'builds', 'goal' => 15, 'xp' => 600],
+        'w_forks' => ['title' => 'Выбрать путь на развилке 30 раз', 'metric' => 'forks', 'goal' => 30, 'xp' => 600],
+    ];
+
     /** Награды сезона: уровень => [дорожка free|pass, предмет]. */
     public const SEASON_REWARDS = [
         3 => ['pass', 'dice_season'],
@@ -83,6 +107,24 @@ final class Catalog
     public static function levelFor(int $xp): int
     {
         return min(self::SEASON['levels'], intdiv(max(0, $xp), self::SEASON['xp_per_level']));
+    }
+
+    /**
+     * Активные задания на момент $now: [period_key => [code => quest]].
+     * @return array<string, array<string, array>>
+     */
+    public static function activeQuests(int $userId, \DateTimeImmutable $now): array
+    {
+        $local = $now->setTimezone(new \DateTimeZone(self::QUEST_TZ));
+        $day = 'd:' . $local->format('Y-m-d');
+        $week = 'w:' . $local->format('o-\\WW');
+        $codes = array_keys(self::QUESTS_DAILY);
+        usort($codes, static fn(string $a, string $b): int => strcmp(md5($day . $userId . $a), md5($day . $userId . $b)));
+        $daily = [];
+        foreach (array_slice($codes, 0, self::DAILY_PICK) as $c) {
+            $daily[$c] = self::QUESTS_DAILY[$c];
+        }
+        return [$day => $daily, $week => self::QUESTS_WEEKLY];
     }
 
     public static function rub(int $kop): string

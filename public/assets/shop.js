@@ -59,6 +59,30 @@
 
   var SECTIONS = [['token', 'Фишки'], ['dice', 'Кубики'], ['theme', 'Темы поля (видите только вы)'], ['frame', 'Рамки профиля']];
 
+  function resetText(iso) {
+    var ms = new Date(iso) - Date.now();
+    if (!(ms > 0)) return 'скоро';
+    var h = Math.floor(ms / 3600000);
+    return h >= 24 ? Math.floor(h / 24) + ' д ' + (h % 24) + ' ч' : h + ' ч ' + Math.floor(ms % 3600000 / 60000) + ' мин';
+  }
+
+  function questList(title, block) {
+    if (!block) return '';
+    return '<div class="ms-card ms-form"><h3>' + esc(title) + '</h3><div class="small muted">обновятся через ' + esc(resetText(block.resets_at)) + '</div>' +
+      '<div class="ms-quests">' + block.items.map(function (q) {
+        var pct = Math.round(Math.min(q.progress, q.goal) * 100 / q.goal);
+        return '<div class="ms-quest' + (q.done ? ' is-done' : '') + '"><div class="ms-quest__head"><span>' + esc(q.title) + '</span>' +
+          '<span class="ms-pill' + (q.done ? ' ms-pill--amber' : '') + '">' + (q.done ? 'выполнено' : '+' + q.xp + ' опыта') + '</span></div>' +
+          '<div class="ms-progress" aria-label="' + esc(q.title) + '"><span style="width:' + pct + '%"></span></div>' +
+          '<div class="small muted">' + Math.min(q.progress, q.goal) + ' из ' + q.goal + '</div></div>';
+      }).join('') + '</div></div>';
+  }
+
+  function questsHtml(q) {
+    return '<section><h3 style="margin:8px 0">Задания сезона</h3><div class="ms-form__row" style="align-items:stretch">' +
+      questList('Ежедневные', q.daily) + questList('Еженедельные', q.weekly) + '</div></section>';
+  }
+
   function render() {
     var s = data.season;
     var pct = Math.round(s.xp_in_level * 100 / s.xp_per_level);
@@ -68,7 +92,7 @@
       '<div class="ms-card ms-form"><h2>' + esc(s.title) + '</h2>' +
       '<div class="small muted">до ' + esc(s.ends) + ' · уровень <b>' + s.level + '</b> из ' + s.levels + ' · ' + s.xp + ' опыта</div>' +
       '<div class="ms-progress" aria-label="Прогресс уровня"><span style="width:' + pct + '%"></span></div>' +
-      '<div class="small muted">Опыт за партии: 40 за участие, +60 за победу, +20 за игру с людьми. С подпиской — вдвое больше.</div>' +
+      '<div class="small muted">Опыт за партии: 40 за участие, +60 за победу, +20 за игру с людьми, плюс задания ниже. С подпиской — вдвое больше.</div>' +
       '<div class="ms-track">' + s.rewards.map(function (r) {
         return '<div class="ms-reward' + (r.track === 'pass' ? ' is-pass' : '') + (r.unlocked ? '' : ' is-locked') + '">' +
           '<span class="small muted">ур. ' + r.level + ' · ' + (r.track === 'pass' ? 'пропуск' : 'бесплатно') + '</span>' +
@@ -82,6 +106,7 @@
       (data.has_plus ? '<span class="ms-pill ms-pill--indigo">Активна до ' + esc(String(data.plus_until).slice(0, 10)) + '</span>' : '') +
       (plus ? '<button type="button" class="ms-btn ms-btn--primary" data-buy="' + esc(plus.code) + '">' + (data.has_plus ? 'Продлить' : 'Оформить') + ' за ' + esc(plus.price_text) + ' / 30 дней</button>' : '') +
       '</div></div>';
+    if (s.quests) html += questsHtml(s.quests);
     SECTIONS.forEach(function (sec) {
       var list = data.items.filter(function (i) { return i.kind === sec[0]; });
       html += '<section><h3 style="margin:8px 0">' + esc(sec[1]) + '</h3><div class="ms-shop__grid">' + list.map(function (it) {
