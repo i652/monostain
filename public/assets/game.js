@@ -25,6 +25,7 @@
     trade: { to: null, give: {}, get: {}, give_cash: 0, get_cash: 0 },
     pollTimer: null,
     seenTrades: {},
+    needed: null,
     baseTitle: document.title
   };
 
@@ -110,6 +111,16 @@
 
   // ------------------------------------------------------------------ сеть
 
+  function signal(kind) {
+    if (window.MSTurnSignal) window.MSTurnSignal.notify(kind);
+  }
+
+  // Как на сервере: есть действия, кроме «предложить сделку» и «сдаться».
+  function needsMe(s) {
+    if (!s || s.me < 0 || s.phase === 'finished') return false;
+    return (s.actions || []).some(function (a) { return a !== 'trade_offer' && a !== 'resign'; });
+  }
+
   function applySnapshot(snap) {
     var prevStatus = S.snap ? S.snap.status : null;
     S.snap = snap;
@@ -119,14 +130,22 @@
     }
     if (prevStatus === 'waiting' && snap.status === 'active') {
       toast('Партия началась!');
+      signal('start');
     }
+    // Сигнал, когда от меня снова ждут действия (ход, ставка, долг).
+    var need = needsMe(snap.state);
+    if (need && S.needed === false) signal('turn');
+    S.needed = need;
     if (snap.state) {
       var me = snap.state.me;
       B.entries(snap.state.trades).forEach(function (e) {
         var t = e[1];
         if (t.status === 'open' && t.to === me && !S.seenTrades[e[0]]) {
           S.seenTrades[e[0]] = true;
-          if (prevStatus !== null) toast(snap.state.players[t.from].name + ' предлагает сделку — вкладка «Сделки»');
+          if (prevStatus !== null) {
+            toast(snap.state.players[t.from].name + ' предлагает сделку — вкладка «Сделки»');
+            signal('trade');
+          }
         }
       });
     }

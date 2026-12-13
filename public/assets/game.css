@@ -367,3 +367,11 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-mod-form > select { flex: 0 0 auto; width: auto; }
 .ms-leaders--wrap > li { flex-wrap: wrap; }
 .ms-leaders--wrap .ms-pill { white-space: nowrap; }
+
+/* ---- сигналы хода */
+.ms-signal { position: relative; }
+.ms-signal > summary { list-style: none; }
+.ms-signal > summary::-webkit-details-marker { display: none; }
+.ms-signal__panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 260px; display: grid; gap: 8px; box-shadow: 0 8px 24px var(--ms-scrim); }
+.ms-signal-box { display: grid; gap: 8px; max-width: 360px; }
+.ms-signal__vol input { width: 100%; }
