@@ -55,6 +55,7 @@ ob_start();
       </ol>
     </div>
   </div>
+  <p class="small" style="margin-top:12px"><a href="/boards">Мои поля</a> — свои поля с развилками (с «Моностейн+»).</p>
   <div class="ms-card" style="margin-top:14px">
     <h3 style="margin-bottom:8px">Сигналы хода</h3>
     <p class="small muted">Звук и мигающая вкладка, когда наступил ваш ход, пришла сделка или друг зовёт за стол. Настройки хранятся в этом браузере.</p>

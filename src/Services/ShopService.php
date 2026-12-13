@@ -165,6 +165,11 @@ final class ShopService
         return $out;
     }
 
+    public function hasPlus(int $userId): bool
+    {
+        return $this->truthy($this->shop->userShopRow($userId)['has_plus'] ?? false);
+    }
+
     /** Опыт сезона за законченную партию; подписчикам — вдвое больше. */
     public function awardGameXp(int $userId, bool $won, bool $online): void
     {

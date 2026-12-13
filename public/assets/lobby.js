@@ -50,6 +50,7 @@
     var meta = document.createElement('div');
     meta.innerHTML = '<div class="ms-board-pick__name">' + esc(b.name) + '</div><div class="small muted">' + b.cells + ' ' + plural(b.cells, 'клетка', 'клетки', 'клеток') +
       (b.branches ? ' · ' + b.branches + ' ' + plural(b.branches, 'развилка', 'развилки', 'развилок') : ' · по кругу') +
+      (b.author ? ' · автор ' + esc(b.author) : '') +
       (!b.published ? ' · <span class="ms-pill ms-pill--red">черновик</span>' : '') + '</div>';
     btn.appendChild(meta);
     btn.addEventListener('click', function () { pick(b.id); });

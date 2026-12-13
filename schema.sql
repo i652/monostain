@@ -515,3 +515,8 @@ CREATE TABLE IF NOT EXISTS login_streaks (
   best INT NOT NULL DEFAULT 0,
   last_day DATE NOT NULL
 );
+
+-- Поля игроков («Моностейн+»): проверка модератором перед публикацией.
+ALTER TABLE game_board_templates ADD COLUMN IF NOT EXISTS review_status VARCHAR(10) NOT NULL DEFAULT 'none';
+ALTER TABLE game_board_templates ADD COLUMN IF NOT EXISTS review_note VARCHAR(500);
+ALTER TABLE game_board_templates ADD COLUMN IF NOT EXISTS is_player_board BOOLEAN NOT NULL DEFAULT FALSE;

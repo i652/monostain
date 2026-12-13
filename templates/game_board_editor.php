@@ -7,16 +7,27 @@ $pageScripts = ['/assets/board-render.js', '/assets/board-editor.js'];
 $editorJson = json_encode([
     'id' => $tpl !== null ? (int) $tpl['id'] : null,
     'name' => $tpl !== null ? (string) $tpl['name'] : '',
-    'published' => $tpl !== null && in_array($tpl['is_published'], [true, 't', '1', 1, 'true'], true),
+    // Игроку флажок означает «отправить на проверку»: отмечен, пока поле ждёт модератора.
+    'published' => $tpl !== null && (($viewer['role'] ?? '') === 'admin'
+        ? in_array($tpl['is_published'], [true, 't', '1', 1, 'true'], true)
+        : ($tpl['review_status'] ?? '') === 'pending'),
     'board' => $editor['board'],
+    'base' => $editorBase,
 ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 ob_start();
 ?>
 <div class="ms" id="ms-editor-root">
   <div class="ms-topbar" style="margin-bottom:12px">
-    <a class="ms-btn ms-btn--sm ms-btn--ghost" href="/panel/game-boards">← Поля</a>
+    <a class="ms-btn ms-btn--sm ms-btn--ghost" href="<?= htmlspecialchars($editorBase, ENT_QUOTES, 'UTF-8') ?>">← Поля</a>
     <input type="text" id="ed-name" maxlength="120" placeholder="Название поля" style="max-width:320px">
-    <label class="ms-check"><input type="checkbox" id="ed-published"> Опубликовано</label>
+    <?php if (($viewer['role'] ?? '') === 'admin'): ?>
+      <label class="ms-check"><input type="checkbox" id="ed-published"> Опубликовано</label>
+    <?php else: ?>
+      <label class="ms-check" title="Модератор проверит поле и опубликует его в лобби"><input type="checkbox" id="ed-published"> Отправить на проверку</label>
+      <?php if ($tpl !== null && ($tpl['review_status'] ?? '') === 'rejected' && !empty($tpl['review_note'])): ?>
+        <span class="ms-pill ms-pill--red" title="<?= htmlspecialchars((string) $tpl['review_note'], ENT_QUOTES, 'UTF-8') ?>">вернули: <?= htmlspecialchars(mb_strimwidth((string) $tpl['review_note'], 0, 60, '…'), ENT_QUOTES, 'UTF-8') ?></span>
+      <?php endif; ?>
+    <?php endif; ?>
     <span class="muted small" id="ed-status" style="margin-right:auto"></span>
     <button type="button" class="ms-btn" id="ed-sim">Тест-прогон ботами</button>
     <button type="button" class="ms-btn ms-btn--primary" id="ed-save">Сохранить</button>

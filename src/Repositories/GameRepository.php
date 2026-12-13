@@ -397,6 +397,51 @@ final class GameRepository
         return $row ? (array) $row : null;
     }
 
+    public function listBoardTemplatesByOwner(int $userId): array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM game_board_templates WHERE created_by = :u AND is_player_board = TRUE ORDER BY created_at DESC');
+        $stmt->execute(['u' => $userId]);
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /** Опубликованные и свои поля игрока (свои черновики можно опробовать с ботами и друзьями). */
+    public function listBoardTemplatesForUser(int $userId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT t.*, u.nickname AS author FROM game_board_templates t JOIN users u ON u.id = t.created_by
+             WHERE t.is_published = TRUE OR (t.created_by = :u AND t.is_player_board = TRUE)
+             ORDER BY t.created_at DESC'
+        );
+        $stmt->execute(['u' => $userId]);
+        return $stmt->fetchAll() ?: [];
+    }
+
+    public function listBoardsForReview(): array
+    {
+        return $this->pdo->query(
+            "SELECT t.*, u.nickname AS author FROM game_board_templates t JOIN users u ON u.id = t.created_by
+             WHERE t.review_status = 'pending' ORDER BY t.updated_at"
+        )->fetchAll() ?: [];
+    }
+
+    public function setBoardReview(int $templateId, string $status, ?string $note, ?bool $published = null): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE game_board_templates SET review_status = :s, review_note = :n,
+                 is_published = COALESCE(CAST(:p AS BOOLEAN), is_published), updated_at = NOW() WHERE id = :id'
+        );
+        $stmt->bindValue(':s', $status);
+        $stmt->bindValue(':n', $note, $note === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+        $stmt->bindValue(':p', $published, $published === null ? PDO::PARAM_NULL : PDO::PARAM_BOOL);
+        $stmt->bindValue(':id', $templateId, PDO::PARAM_INT);
+        $stmt->execute();
+    }
+
+    public function markPlayerBoard(int $templateId): void
+    {
+        $this->pdo->prepare('UPDATE game_board_templates SET is_player_board = TRUE WHERE id = :id')->execute(['id' => $templateId]);
+    }
+
     public function findBoardTemplateById(int $templateId): ?array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM game_board_templates WHERE id = :id LIMIT 1');

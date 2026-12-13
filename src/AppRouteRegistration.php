@@ -131,6 +131,21 @@ trait AppRouteRegistration
         $r->map('GET', '#^/panel/media$#', function (): void {
             $this->renderMediaLibrary();
         });
+        $r->map('GET', '#^/boards$#', function (): void {
+            $this->renderPlayerBoards();
+        });
+        $r->map('GET', '#^/boards/new$#', function (): void {
+            $this->renderBoardTemplateEditor(null, '/boards');
+        });
+        $r->map('GET', '#^/boards/([0-9]+)/edit$#', function (array $m): void {
+            $this->renderBoardTemplateEditor((int) $m[1], '/boards');
+        });
+        $r->map('POST', '#^/api/v1/boards/([0-9]+)/review$#', function (array $m): void {
+            $actor = $this->requireAuth();
+            $in = $this->jsonInput();
+            $this->gameService->reviewBoard($actor, (int) $m[1], ($in['approve'] ?? false) === true, (string) ($in['note'] ?? ''));
+            $this->respondJson(['ok' => true]);
+        });
         $r->map('GET', '#^/panel/game-boards$#', function (): void {
             $this->renderBoardTemplatesAdmin();
         });
@@ -438,7 +453,7 @@ trait AppRouteRegistration
 
         $r->map('GET', '#^/([a-z0-9-]+)$#', function (array $m): ?bool {
             $seg = $m[1];
-            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile', 'shop', 'pay', 'watch', 'friends', 'rating', 'moderation'];
+            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile', 'shop', 'pay', 'watch', 'friends', 'rating', 'moderation', 'boards'];
             if (in_array($seg, $reservedSingle, true)) {
                 return false;
             }

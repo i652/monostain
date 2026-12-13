@@ -1459,6 +1459,7 @@ final class App
     {
         $viewer = $this->requireAuth();
         $templates = $this->gameService->listBoardTemplates($viewer);
+        $review = $this->gameService->boardsForReview($viewer);
         $title = 'Поля игры - Моностейн';
         $description = 'Конструктор полей';
         require dirname(__DIR__) . '/templates/game_boards.php';
@@ -1470,7 +1471,17 @@ final class App
         exit();
     }
 
-    private function renderBoardTemplateEditor(?int $templateId): void
+    private function renderPlayerBoards(): void
+    {
+        $viewer = $this->requireAuth();
+        $canAuthor = $this->gameService->canAuthorBoards($viewer);
+        $myBoards = $this->gameService->myBoards($viewer);
+        $title = 'Мои поля - Моностейн';
+        $description = 'Свои поля с развилками для «Моностейн+»';
+        require dirname(__DIR__) . '/templates/player_boards.php';
+    }
+
+    private function renderBoardTemplateEditor(?int $templateId, string $editorBase = '/panel/game-boards'): void
     {
         $viewer = $this->requireAuth();
         $editor = $this->gameService->getBoardEditorData($viewer, $templateId);
