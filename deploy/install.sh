@@ -77,12 +77,13 @@ fi
 [[ -n "$PHP_VERSION" ]] || { echo "Не нашёл пакет php-fpm" >&2; exit 1; }
 echo "PHP $PHP_VERSION"
 apt-get install -yq "php$PHP_VERSION-fpm" "php$PHP_VERSION-cli" "php$PHP_VERSION-pgsql" \
-  "php$PHP_VERSION-mbstring" "php$PHP_VERSION-curl"
+  "php$PHP_VERSION-mbstring" "php$PHP_VERSION-curl" "php$PHP_VERSION-sqlite3"
 # В новых версиях opcache встроен и отдельного пакета нет.
 apt-get install -yq "php$PHP_VERSION-opcache" 2>/dev/null || true
 # Системный `php` не переключаем: на сервере может жить второй проект со своей версией.
 PHP_BIN="/usr/bin/php$PHP_VERSION"
-for ext in pdo_pgsql mbstring curl openssl; do
+# pdo_sqlite нужен тестам, которые сервер гоняет перед каждой выкладкой.
+for ext in pdo_pgsql pdo_sqlite mbstring curl openssl; do
   "php$PHP_VERSION" -m | grep -qi "^$ext$" || { echo "Нет расширения PHP $ext" >&2; exit 1; }
 done
 FPM_SERVICE="php$PHP_VERSION-fpm"
@@ -418,6 +419,8 @@ EOF
 systemctl daemon-reload
 
 say "Выкладка последней версии из GitHub"
+# Повторный запуск установки — явная просьба попробовать снова, поэтому забываем прошлые неудачи.
+find "$APP_DIR/shared/failed" -type f -delete 2>/dev/null || true
 sudo -u "$APP" bash "$SRC/deploy/update.sh" || warn "Выкладка не удалась, подробности: $APP_DIR/shared/storage/logs/deploy.log"
 
 ADMIN_FILE=/root/$APP-admin.txt
