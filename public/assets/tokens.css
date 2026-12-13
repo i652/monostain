@@ -47,6 +47,7 @@
   --ms-error-ink: #8A2E2E;       /* строки журнала: платежи и долги */
   --ms-ok: #2E8A52;
   --ms-ok-ink: #1F6A3E;          /* строки журнала: покупки и аукционы */
+  --ms-ok-bg: #E3F4EA;            /* плашка «оплачен», «возвращено» */
   --ms-teal: #159A9C;            /* спецклетки: Казна, иконки */
   --ms-teal-bg: #E8F6F6;
   --ms-violet: #6B2E8A;          /* личные сообщения в чате */
@@ -219,6 +220,7 @@ html[data-theme="night"] {
   --ms-error-ink: #F09A9A;
   --ms-ok: #5CC98A;
   --ms-ok-ink: #7FD9A3;
+  --ms-ok-bg: #173A26;            /* плашка «оплачен», «возвращено» */
   --ms-teal: #2FB8BA;
   --ms-teal-bg: #12302F;
   --ms-violet: #C99BE0;

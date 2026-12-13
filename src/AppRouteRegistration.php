@@ -466,6 +466,20 @@ trait AppRouteRegistration
         $r->map('POST', '#^/api/v1/pay/emulator/([a-f0-9-]{36})$#', function (array $m): void {
             $this->handlePaymentEmulatorApi($m[1]);
         });
+        $r->map('POST', '#^/api/v1/shop/orders/([a-f0-9-]{36})/refund$#', function (array $m): void {
+            $actor = $this->requireAuth();
+            $data = $this->jsonInput();
+            $this->respondJson($this->shopService->requestRefund($actor, $m[1], (string) ($data['reason'] ?? '')));
+        });
+        $r->map('GET', '#^/shop/receipt/([a-f0-9-]{36})/(income|income_return)$#', function (array $m): void {
+            $this->renderReceipt($m[1], $m[2]);
+        });
+        $r->map('GET', '#^/panel/payments$#', function (): void {
+            $this->renderPaymentsAdmin();
+        });
+        $r->map('POST', '#^/panel/payments/([a-f0-9-]{36})/refund$#', function (array $m): void {
+            $this->handleRefundDecision($m[1]);
+        });
         $r->map('GET', '#^/panel/analytics$#', function (): void {
             $this->renderAnalytics();
         });

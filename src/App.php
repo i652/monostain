@@ -1820,7 +1820,35 @@ final class App
     {
         $actor = $this->requireAuth();
         $data = $this->jsonInput();
-        $this->respondJson($this->shopService->emulatorComplete($actor, $orderId, (bool) ($data['success'] ?? false)));
+        $this->respondJson($this->shopService->emulatorComplete($actor, $orderId, $data));
+    }
+
+    private function renderReceipt(string $orderId, string $kind): void
+    {
+        $viewer = $this->requireAuth();
+        $receipt = $this->shopService->receipt($viewer, $orderId, $kind);
+        $title = 'Чек - Моностейн';
+        $description = 'Чек по заказу в магазине';
+        require dirname(__DIR__) . '/templates/receipt.php';
+    }
+
+    private function renderPaymentsAdmin(): void
+    {
+        $viewer = $this->requireAuth();
+        $orders = $this->shopService->adminOrders($viewer);
+        $flash = (string) ($_GET['done'] ?? '');
+        $title = 'Платежи - Моностейн';
+        $description = 'Заказы, оплаты и возвраты';
+        require dirname(__DIR__) . '/templates/payments_admin.php';
+    }
+
+    private function handleRefundDecision(string $orderId): void
+    {
+        $viewer = $this->requireAuth();
+        $approve = ($_POST['decision'] ?? '') === 'approve';
+        $this->shopService->decideRefund($viewer, $orderId, $approve, (string) ($_POST['note'] ?? ''));
+        header('Location: /panel/payments?done=' . ($approve ? 'refunded' : 'declined'));
+        exit();
     }
 
     private function translateErrorMessage(string $message): string

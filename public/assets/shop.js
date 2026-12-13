@@ -124,13 +124,54 @@
       }).join('') + '</div></section>';
     });
     if (data.orders && data.orders.length) {
-      var ST = { pending: T('ожидает оплаты'), paid: T('оплачен'), failed: T('ошибка'), cancelled: T('отменён'), refunded: T('возврат') };
-      html += ('<section class="ms-card"><h3 style="margin-bottom:6px">' + T('Мои заказы') + '</h3><div class="ms-tables">') + data.orders.map(function (o) {
-        return '<div class="ms-table-row" style="grid-template-columns:1fr auto auto"><span>' + esc(o.title) + '</span><span>' + esc(o.amount_text) + '</span>' +
-          '<span class="ms-pill' + (o.status === 'paid' ? ' ms-pill--amber' : '') + '">' + esc(ST[o.status] || o.status) + '</span></div>';
-      }).join('') + '</div></section>';
+      html += '<section class="ms-card" id="ms-orders"><h3 style="margin-bottom:6px">' + T('Мои заказы') + '</h3><div class="ms-tables">' +
+        data.orders.map(orderRow).join('') + '</div>' +
+        '<p class="small muted" style="margin-top:8px">' + T('Вернуть деньги можно в течение 14 дней, пока предмет у вас в профиле.') +
+        (data.legal ? ' <a href="/refunds">' + T('Условия возврата') + '</a>' : '') + '</p></section>';
     }
     app.innerHTML = html;
+  }
+
+  var ST = { pending: T('ожидает оплаты'), paid: T('оплачен'), failed: T('не прошёл'), cancelled: T('отменён'), refunded: T('возвращён') };
+  var RS = { requested: T('возврат на рассмотрении'), declined: T('в возврате отказано'), done: T('деньги возвращены') };
+
+  function orderRow(o) {
+    var pill = o.status === 'paid' ? ' ms-pill--ok' : (o.status === 'failed' ? ' ms-pill--red' : (o.status === 'refunded' ? ' ms-pill--indigo' : ''));
+    var more = [];
+    if (o.method) more.push('<span class="muted">' + (o.method === 'sbp' ? T('СБП') : T('карта')) + '</span>');
+    if (o.fail_reason && o.status !== 'paid') more.push('<span class="muted">' + esc(T(o.fail_reason)) + '</span>');
+    (o.receipts || []).forEach(function (k) {
+      more.push('<a href="/shop/receipt/' + esc(o.id) + '/' + esc(k) + '">' + (k === 'income' ? T('Чек') : T('Чек возврата')) + '</a>');
+    });
+    if (o.refund_status) {
+      more.push('<span class="ms-pill' + ({ declined: ' ms-pill--red', done: ' ms-pill--ok' }[o.refund_status] || ' ms-pill--amber') + '">' + esc(RS[o.refund_status] || o.refund_status) +
+        (o.refund_amount_text && o.refund_status !== 'declined' ? ' · ' + esc(o.refund_amount_text) : '') + '</span>');
+      if (o.refund_note) more.push('<span class="muted">' + esc(o.refund_note) + '</span>');
+    }
+    if (o.status === 'pending') more.push('<a href="/pay/emulator/' + esc(o.id) + '">' + T('Перейти к оплате') + '</a>');
+    if (o.refund) more.push('<button type="button" class="ms-linkbtn" data-refund="' + esc(o.id) + '">' + T('Вернуть деньги') + ' (' + esc(o.refund.amount_text) + ')</button>');
+    return '<div class="ms-order" data-order="' + esc(o.id) + '"><span>' + esc(o.title) + '</span><span>' + esc(o.amount_text) + '</span>' +
+      '<span class="ms-pill' + pill + '">' + esc(ST[o.status] || o.status) + '</span>' +
+      (more.length ? '<div class="ms-order__more">' + more.join('') + '</div>' : '') + '</div>';
+  }
+
+  function refundForm(row, id, label) {
+    if (row.querySelector('form')) return;
+    var f = document.createElement('form');
+    f.className = 'ms-order__refund';
+    f.innerHTML = '<input type="text" maxlength="300" required placeholder="' + T('Почему хотите вернуть деньги?') + '" aria-label="' + T('Причина возврата') + '">' +
+      '<button class="ms-btn ms-btn--sm ms-btn--primary">' + esc(label) + '</button>' +
+      '<button type="button" class="ms-btn ms-btn--sm ms-btn--ghost" data-close>' + T('Отмена') + '</button>';
+    row.appendChild(f);
+    f.querySelector('input').focus();
+    f.addEventListener('click', function (ev) { if (ev.target.closest('[data-close]')) f.remove(); });
+    f.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      f.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+      api('POST', '/api/v1/shop/orders/' + id + '/refund', { reason: f.querySelector('input').value })
+        .then(function () { toast(T('Заявка отправлена. Ответ придёт сюда, обычно в течение 1–3 дней.')); return reload(); })
+        .catch(function (e) { toast(e.message, true); f.querySelectorAll('button').forEach(function (b) { b.disabled = false; }); });
+    });
   }
 
   function reload() {
@@ -138,6 +179,8 @@
   }
 
   app.addEventListener('click', function (ev) {
+    var rf = ev.target.closest('[data-refund]');
+    if (rf) { refundForm(rf.closest('.ms-order'), rf.getAttribute('data-refund'), T('Отправить заявку')); return; }
     var b = ev.target.closest('[data-buy],[data-equip]');
     if (!b) return;
     b.disabled = true;
@@ -160,7 +203,8 @@
       api('GET', '/api/v1/shop/orders/' + orderId).then(function (o) {
         if (o.status === 'paid') { toast(T('Покупка прошла: ') + o.title); reload(); }
         else if (o.status === 'pending' && tries++ < 10) setTimeout(check, 1000);
-        else if (o.status !== 'pending') toast(T('Оплата не прошла: ') + o.title, true);
+        else if (o.status === 'cancelled') { toast(T('Оплата отменена: ') + o.title, true); reload(); }
+        else if (o.status !== 'pending') { toast(T('Оплата не прошла: ') + (o.fail_reason ? T(o.fail_reason) : o.title), true); reload(); }
         history.replaceState(null, '', '/shop');
       }).catch(function () {});
     };

@@ -584,3 +584,25 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-board-art { opacity: .35; pointer-events: none; }
 .ms-board-pick { position: relative; }
 .ms-board-pick__icon { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; }
+
+/* Эмулятор оплаты, чек, платежи в админке */
+.ms-pay { display: grid; gap: 12px; }
+.ms-pay__sum { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.ms-pay__row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.ms-pay [data-panel] { display: grid; gap: 8px; }
+.ms-pay__cards ul { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; }
+.ms-pay__cards button { font-variant-numeric: tabular-nums; }
+.ms-receipt { max-width: 420px; margin: 32px auto; font-variant-numeric: tabular-nums; }
+.ms-receipt dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 14px; }
+.ms-receipt dt { color: var(--ms-text-3); }
+.ms-receipt dd { margin: 0; text-align: right; }
+.ms-receipt__total { display: flex; justify-content: space-between; font-weight: 700; font-size: 18px; border-top: 1px dashed var(--ms-line); padding-top: 8px; }
+.ms-receipt__item { border-top: 1px dashed var(--ms-line); padding-top: 8px; }
+.ms-order { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--ms-line); border-radius: var(--ms-radius); background: var(--ms-surface); }
+.ms-order__more { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 13px; }
+.ms-order__refund { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.ms-order__refund input { flex: 1 1 200px; }
+.ms-pill--ok { background: var(--ms-ok-bg); color: var(--ms-ok-ink); }
+@media print { .ms-receipt__actions { display: none; } }
+.ms-receipt { display: grid; gap: 10px; }
+.ms-order__more a { color: var(--ms-indigo-text); }

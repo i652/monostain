@@ -5,7 +5,8 @@ namespace Stain;
 
 /**
  * Юридические страницы /offer, /refunds, /privacy из docs/legal/*.md.
- * Видны, только когда владелец задал данные продавца в .env (SELLER_NAME, SELLER_INN, SELLER_EMAIL);
+ * Продавец — индивидуальный предприниматель (решение владельца). Страницы видны, только когда в .env
+ * заданы SELLER_NAME (ФИО), SELLER_INN, SELLER_OGRNIP и SELLER_EMAIL;
  * поля в квадратных скобках черновика подставляются из .env.
  */
 final class Legal
@@ -18,7 +19,7 @@ final class Legal
 
     public static function enabled(): bool
     {
-        foreach (['SELLER_NAME', 'SELLER_INN', 'SELLER_EMAIL'] as $k) {
+        foreach (['SELLER_NAME', 'SELLER_INN', 'SELLER_OGRNIP', 'SELLER_EMAIL'] as $k) {
             if (trim(Config::get($k, '')) === '') {
                 return false;
             }
@@ -29,11 +30,28 @@ final class Legal
     /** Реквизиты для подвала: «ИП Иванов И. И., ИНН …, ОГРНИП …». */
     public static function requisites(): string
     {
-        $parts = [Config::get('SELLER_NAME', ''), 'ИНН ' . Config::get('SELLER_INN', '')];
+        $parts = [self::sellerName(), 'ИНН ' . Config::get('SELLER_INN', '')];
         if (Config::get('SELLER_OGRNIP', '') !== '') {
             $parts[] = 'ОГРНИП ' . Config::get('SELLER_OGRNIP', '');
         }
         return implode(', ', $parts);
+    }
+
+    /** «ИП Иванов Иван Иванович»: в .env можно писать ФИО как с «ИП», так и без. */
+    public static function sellerName(): string
+    {
+        return 'ИП ' . self::fio();
+    }
+
+    public static function fio(): string
+    {
+        return trim((string) preg_replace('/^\s*(ИП|индивидуальный предприниматель)\s+/ui', '', Config::get('SELLER_NAME', '')));
+    }
+
+    /** УСН по умолчанию; НПД — если владелец указал SELLER_TAX=НПД. */
+    public static function taxSystem(): string
+    {
+        return strtoupper(trim(Config::get('SELLER_TAX', 'УСН'))) === 'НПД' ? 'НПД' : 'УСН';
     }
 
     /** HTML страницы или null, если страницы нет или данные продавца не заданы. */
@@ -51,19 +69,21 @@ final class Legal
 
     public static function fill(string $md): string
     {
-        $name = Config::get('SELLER_NAME', '');
+        $fio = self::fio();
         $ogrnip = Config::get('SELLER_OGRNIP', '');
-        $tax = Config::get('SELLER_TAX', 'НПД');
+        $usn = self::taxSystem() === 'УСН';
         return strtr($md, [
-            '[ФИО / ИП ФИО]' => $name,
-            '[ФИО / ИП]' => $name,
+            '[ФИО / ИП ФИО]' => self::sellerName(),
+            '[ФИО / ИП]' => self::sellerName(),
+            '[ФИО]' => $fio,
             '[ИНН]' => Config::get('SELLER_INN', ''),
             ', [ОГРНИП]' => $ogrnip !== '' ? ', ОГРНИП ' . $ogrnip : '',
             '[ОГРНИП]' => $ogrnip !== '' ? 'ОГРНИП ' . $ogrnip : '',
             '[почта]' => Config::get('SELLER_EMAIL', ''),
             '[дата]' => Config::get('LEGAL_DATE', date('d.m.Y')),
             '[название]' => Config::get('PAYMENT_PROVIDER_NAME', 'ЮKassa'),
-            '[основание: НПД / УСН]' => $tax === 'УСН' ? '(продавец применяет упрощённую систему налогообложения)' : '(продавец применяет налог на профессиональный доход)',
+            '[система налогообложения]' => $usn ? 'упрощённая (УСН)' : 'налог на профессиональный доход (НПД)',
+            '[основание: НПД / УСН]' => $usn ? '(продавец применяет упрощённую систему налогообложения)' : '(продавец применяет налог на профессиональный доход)',
             '[страна и хостинг; 152-ФЗ требует хранить данные граждан РФ в России]' => Config::get('DATA_HOSTING', 'в России'),
         ]);
     }
