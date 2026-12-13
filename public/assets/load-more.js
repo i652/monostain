@@ -1,12 +1,5 @@
 (() => {
-  const burgerButton = document.getElementById('burger-btn');
-  const topNav = document.getElementById('top-nav');
-  if (burgerButton && topNav) {
-    burgerButton.addEventListener('click', () => {
-      topNav.classList.toggle('open');
-      burgerButton.setAttribute('aria-expanded', topNav.classList.contains('open') ? 'true' : 'false');
-    });
-  }
+  // Бургер шапки — в site-nav.js.
 
   // auth segmented (each .auth-wrap has its own radio group name)
   document.querySelectorAll('.auth-wrap').forEach((wrap) => {
