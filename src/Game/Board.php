@@ -326,6 +326,7 @@ final class Board
             }
         }
         $b['theme'] = $code;
+        $b['labels'] = BoardThemes::labels($code);
         return $b;
     }
 
