@@ -32,12 +32,12 @@ final class ShopService
         $equipped = $this->equippedOf($row);
         $items = [];
         $currentPass = Catalog::season()['pass_item'];
-        $offers = Catalog::weeklyOffers();
+        $offers = Catalog::weeklyOffers(null, $owned); // купленное в подборку не попадает
         foreach (Catalog::items() as $code => $it) {
             if ($it['kind'] === 'pass' && $code !== $currentPass) {
                 continue; // пропуски прошлых и будущих сезонов не продаются
             }
-            $price = is_int($it['price']) && $it['price'] > 0 ? Catalog::priceNow($code) : $it['price'];
+            $price = is_int($it['price']) && $it['price'] > 0 ? Catalog::priceNow($code, null, $owned) : $it['price'];
             $offer = in_array($code, $offers['codes'], true);
             $items[] = [
                 'code' => $code,
@@ -219,6 +219,17 @@ final class ShopService
             ];
         }
         return $out;
+    }
+
+    /** Стиль надетой рамки профиля для аватара в шапке ('' — без рамки или рамка больше недоступна). */
+    public function frameStyle(int $userId): string
+    {
+        $row = $this->shop->userShopRow($userId);
+        $code = $this->equippedOf($row)['frame'];
+        if ($code === Catalog::DEFAULTS['frame'] || !isset($this->ownedSet($userId, $row)[$code])) {
+            return '';
+        }
+        return (string) (Catalog::item($code)['style'] ?? '');
     }
 
     public function hasPlus(int $userId): bool
@@ -411,7 +422,7 @@ final class ShopService
             throw new \InvalidArgumentException('Этот предмет не продаётся');
         }
         // Цену считает сервер: для «Предложений недели» — со скидкой на момент заказа.
-        $price = Catalog::priceNow($itemCode) ?? $it['price'];
+        $price = Catalog::priceNow($itemCode, null, $this->ownedSet($userId)) ?? $it['price'];
         if (!preg_match('/^[A-Za-z0-9_-]{8,64}$/', $idempotencyKey)) {
             throw new \InvalidArgumentException('Некорректный ключ запроса');
         }

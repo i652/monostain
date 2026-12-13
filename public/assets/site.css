@@ -169,6 +169,9 @@ a { color: var(--ms-indigo-text); }
   font: var(--ms-fw-bold) var(--ms-fs-14)/1 var(--ms-font-display);
 }
 .site-nav__user { padding-left: var(--ms-space-1); }
+/* Рамка профиля из магазина вокруг аватара в шапке. Классы .ms-frame--* общие для всего сайта (ниже). */
+.site-nav__avatar.has-frame { border: 2px solid transparent; margin: 3px; }
+
 .site-nav__nick { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
 
 /* Выпадающее меню */
@@ -325,3 +328,27 @@ body.is-game .site-nav__play, body.is-editor .site-nav__play { min-height: var(-
   box-shadow: 0 3px 0 var(--ms-amber-ink);
 }
 .auth-panel button[type=submit]:hover { background: var(--ms-amber-hover); border-color: var(--ms-amber-hover); color: var(--ms-on-amber); }
+
+/* Рамки профиля (магазин): аватар в шапке, превью в магазине и лобби. Превью — раньше рамок, чтобы рамка перекрывала его обводку. */
+.ms-frame-prev { width: 48px; height: 48px; border-radius: 50%; background: var(--ms-surface); border: 3px solid var(--ms-line); }
+.ms-frame--plus { border-color: var(--ms-indigo); box-shadow: 0 0 0 3px var(--ms-indigo-bg); }
+.ms-frame--season { border-color: var(--ms-amber); box-shadow: 0 0 0 3px var(--ms-amber-bg); }
+.ms-frame--harbor { border-color: var(--ms-harbor); box-shadow: 0 0 0 3px var(--ms-die-coral-bg); }
+.ms-frame--neon { border-color: var(--ms-neon); box-shadow: 0 0 0 3px var(--ms-neon-glow); }
+.ms-frame--garland { border-color: var(--ms-garland-1); box-shadow: 0 0 0 3px var(--ms-garland-2); }
+.ms-frame--bloom { border-color: var(--ms-bloom); box-shadow: 0 0 0 3px var(--ms-die-thaw-bg); }
+.ms-frame--friend { border-color: var(--ms-ok); box-shadow: 0 0 0 3px var(--ms-indigo-bg); }
+.ms-frame--cup { border-color: var(--ms-amber); box-shadow: 0 0 0 2px var(--ms-amber), 0 0 0 5px var(--ms-amber-bg); }
+.ms-frame--gold { border-color: var(--ms-frame-gold-1); box-shadow: 0 0 0 3px var(--ms-frame-gold-2); }
+.ms-frame--silver { border-color: var(--ms-frame-silver-1); box-shadow: 0 0 0 3px var(--ms-frame-silver-2); }
+.ms-frame--bronze { border-color: var(--ms-frame-bronze-1); box-shadow: 0 0 0 3px var(--ms-frame-bronze-2); }
+.ms-frame--ruby { border-color: var(--ms-frame-ruby-1); box-shadow: 0 0 0 3px var(--ms-frame-ruby-2); }
+.ms-frame--sapphire { border-color: var(--ms-frame-sapphire-1); box-shadow: 0 0 0 3px var(--ms-frame-sapphire-2); }
+.ms-frame--emerald { border-color: var(--ms-frame-emerald-1); box-shadow: 0 0 0 3px var(--ms-frame-emerald-2); }
+.ms-frame--mint { border-color: var(--ms-frame-mint-1); box-shadow: 0 0 0 3px var(--ms-frame-mint-2); }
+.ms-frame--lilac { border-color: var(--ms-frame-lilac-1); box-shadow: 0 0 0 3px var(--ms-frame-lilac-2); }
+.ms-frame--sunrise { border-color: var(--ms-frame-sunrise-1); box-shadow: 0 0 0 3px var(--ms-frame-sunrise-2); }
+.ms-frame--sea { border-color: var(--ms-frame-sea-1); box-shadow: 0 0 0 3px var(--ms-frame-sea-2); }
+.ms-frame--sea { box-shadow: 0 0 0 2px var(--ms-surface), 0 0 0 5px var(--ms-frame-sea-2); }
+.ms-frame--dashed { border-style: dashed; border-color: var(--ms-indigo); }
+.ms-frame--double { border: 4px double var(--ms-indigo); }

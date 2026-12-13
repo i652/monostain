@@ -16,9 +16,9 @@ final class SeasonTest
         foreach (Catalog::SEASONS as $s) {
             foreach ($s['rewards'] as [, $item]) {
                 $it = Catalog::item($item);
-                // Стиль кубиков, рамки и темы должен быть описан в CSS.
+                // Стиль кубиков, рамки и темы должен быть описан в CSS (рамки — в site.css: они и в шапке сайта).
                 if (in_array($it['kind'], ['dice', 'frame', 'theme'], true)) {
-                    $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/' . ($it['kind'] === 'theme' ? 'tokens.css' : 'game.css'));
+                    $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/' . ($it['kind'] === 'theme' ? 'tokens.css' : ($it['kind'] === 'frame' ? 'site.css' : 'game.css')));
                     $cls = $it['kind'] === 'theme' ? '.ms-theme-' . $it['style'] : '.ms-' . ($it['kind'] === 'dice' ? 'die' : 'frame') . '--' . $it['style'];
                     self::assertTrue(str_contains($css, $cls . ' '), "{$item}: есть стиль {$cls}");
                 }
