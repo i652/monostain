@@ -107,6 +107,10 @@ roll → (branch)* → buy | auction | debt | act → act → следующий
 
 `Engine::MODES[mode] = {title, desc, preset, fixed}`. `normalizeRules()` накладывает preset под значения создателя и fixed поверх: `build` (можно ли строить), `buy_direct` (false — сразу аукцион при попадании на свободную клетку), `deal_props` (раздача улиц на старте через `dealProperties()` с детерминированным ГСЧ партии), `max_rounds` (проверка в `endTurn` после смены хода → `finishByCapital`), `rent_scale` (`classic` | `group`). Флаги версий: `loans` (команды `loan`/`repay`, `players[i].loan`, проценты в `stepTo` на «Старте», `netWorth` вычитает долг), `jail` = false (`sendToJail` берёт штраф до 100), `speed_die` (третий кубик `(nextDie()-1)%3+1` в `dice[2]`). Командная версия (`teams`): `players[i].team = i % 2`, `allies()`, `ownsGroup()` считает улицы союзника, `land()` не берёт аренду с союзника, команда `gift {to: id игрока, amount}`, конец — когда в игре остаётся одна команда (`winner_team`), `GameService::isWinner()` для рейтинга и опыта. Читать через `rule()`, чтобы старые состояния без ключей работали как классика. Клиент прячет кнопки стройки при `rules.build === false` и показывает таблицу аренды «Рантье».
 
+## Записи партий
+
+`GameService::persist` пишет в событие `engine` кадр `Engine::frame($state, $engine->newLog())`, `startGame` — начальный кадр в `game_started`. `GameRepository::listFrames` отдаёт их по `event_seq`. Проверка в `public/assets/replay.js` повторяет `FairDice::die`: HMAC-SHA256(key = seed, msg = "n:0:attempt"), первые 4 байта big-endian, отбрасывание ≥ floor(2^32-1 / 6)·6; третий кубик «Скорости» = (d−1) mod 3 + 1.
+
 ## Задания сезона
 
 `Catalog::QUESTS_DAILY/QUESTS_WEEKLY` и `Catalog::activeQuests()` (период `d:YYYY-MM-DD` / `w:YYYY-Www` по Москве, выбор ежедневных — сортировка по md5 дня, игрока и кода). `Engine::stat()` пишет счётчики в `players[i].stats`; `GameService::awardSeasonXp` при завершении партии передаёт их в `ShopService::progressQuests`, который увеличивает `quest_progress` (с потолком на цели) и один раз начисляет опыт.

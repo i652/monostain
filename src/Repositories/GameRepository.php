@@ -605,6 +605,52 @@ final class GameRepository
         return $stmt->fetchAll() ?: [];
     }
 
+    /** Идущие (active) или недавно законченные (finished) публичные партии для страницы «Смотреть». */
+    public function listWatchable(string $status, int $limit = 30): array
+    {
+        $order = $status === 'active' ? 'g.started_at DESC' : 'g.finished_at DESC';
+        $stmt = $this->pdo->prepare(
+            "SELECT g.id, g.status, g.started_at, g.finished_at, bt.name AS board_name,
+                    g.state->'rules'->>'mode' AS mode, (g.state->>'round')::int AS round,
+                    jsonb_path_query_array(g.state, '$.players[*].name') AS names,
+                    jsonb_path_query_array(g.state, '$.players[*].bot') AS bots,
+                    (g.state->>'winner') AS winner,
+                    EXISTS (SELECT 1 FROM game_events e WHERE e.game_id = g.id AND e.event_type = 'game_started' AND e.payload_json->'frame' IS NOT NULL) AS has_replay
+             FROM games g
+             LEFT JOIN game_board_templates bt ON bt.id = g.board_template_id
+             WHERE g.status = :status AND g.is_public = TRUE AND g.state IS NOT NULL
+               AND (:status2 = 'active' OR g.finished_at > NOW() - INTERVAL '7 days')
+             ORDER BY {$order}
+             LIMIT :limit"
+        );
+        $stmt->bindValue(':status', $status);
+        $stmt->bindValue(':status2', $status);
+        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /** Кадры записи партии по порядку. */
+    public function listFrames(string $gameId): array
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT payload_json->'frame' AS frame, EXTRACT(EPOCH FROM created_at)::bigint AS at
+             FROM game_events
+             WHERE game_id = :id AND event_type IN ('game_started', 'engine') AND payload_json->'frame' IS NOT NULL
+             ORDER BY event_seq ASC"
+        );
+        $stmt->execute(['id' => $gameId]);
+        $out = [];
+        foreach ($stmt->fetchAll() ?: [] as $r) {
+            $f = json_decode((string) $r['frame'], true);
+            if (is_array($f)) {
+                $f['at'] = (int) $r['at'];
+                $out[] = $f;
+            }
+        }
+        return $out;
+    }
+
     public function listBoardLinks(int $templateId): array
     {
         $stmt = $this->pdo->prepare('SELECT from_position, to_position, ord FROM game_board_links WHERE board_template_id = :id ORDER BY from_position, ord');

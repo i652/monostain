@@ -1676,8 +1676,41 @@ final class Engine
         $this->s['players'][$pi]['stats'][$key] = ($this->s['players'][$pi]['stats'][$key] ?? 0) + $n;
     }
 
+    /** @var list<array> записи журнала, добавленные этим экземпляром (для кадров записи партии) */
+    private array $newLog = [];
+
+    /** Новые строки журнала с момента создания экземпляра. */
+    public function newLog(): array
+    {
+        return $this->newLog;
+    }
+
+    /**
+     * Компактный кадр для записи партии: позиции, деньги, имущество, кубики.
+     * По кадрам строится повтор, а по roll_no и dice — проверка честности бросков.
+     */
+    public static function frame(array $s, array $log = []): array
+    {
+        $props = [];
+        foreach ($s['props'] as $pos => $p) {
+            $props[$pos] = [(int) $p['owner'], (int) $p['houses'], $p['mortgaged'] ? 1 : 0];
+        }
+        return [
+            'r' => (int) $s['round'],
+            'turn' => (int) $s['turn'],
+            'ph' => (string) $s['phase'],
+            'dice' => $s['dice'],
+            'rn' => (int) $s['roll_no'],
+            'p' => array_map(static fn(array $p): array => [(int) $p['pos'], (int) $p['cash'], $p['out'] ? 1 : 0], $s['players']),
+            'pr' => $props,
+            'log' => array_map(static fn(array $l): array => [(string) $l['k'], (string) $l['m']], $log),
+            'w' => $s['winner'],
+        ];
+    }
+
     private function log(string $kind, string $text): void
     {
+        $this->newLog[] = ['t' => $this->now, 'k' => $kind, 'm' => $text];
         $this->s['log'][] = ['t' => $this->now, 'k' => $kind, 'm' => $text];
         if (count($this->s['log']) > self::LOG_SIZE) {
             $this->s['log'] = array_slice($this->s['log'], -self::LOG_SIZE);

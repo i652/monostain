@@ -208,7 +208,8 @@ final class GameService
             $now = time();
             $state = Engine::create($board, $list, $settings['rules'], FairDice::newSeed(), $now);
             $this->games->saveGameState($gameId, $state, $this->nextTickAt($state), 'active');
-            $this->games->insertEvent($gameId, 'game_started', (int) $actor['sub'], null, null, ['seed_hash' => $state['seed_hash']]);
+            $this->games->insertEvent($gameId, 'game_started', (int) $actor['sub'], null, null,
+                ['seed_hash' => $state['seed_hash'], 'frame' => Engine::frame($state, $state['log'])]);
             $pdo->commit();
         } catch (GameError $e) {
             $pdo->rollBack();
@@ -358,8 +359,11 @@ final class GameService
         }
         $this->games->saveGameState($gameId, $state, $finished ? null : $this->nextTickAt($state), $finished ? 'finished' : null, $winnerPlayerId);
         $events = $engine->events();
-        if ($events !== []) {
-            $this->games->insertEvent($gameId, 'engine', $actorUserId, $actorPlayerId, $clientMsgId, ['events' => $events, 'round' => $state['round']]);
+        $newLog = $engine->newLog();
+        if ($events !== [] || $newLog !== []) {
+            // Кадр — для записи партии и проверки кубиков после её окончания.
+            $this->games->insertEvent($gameId, 'engine', $actorUserId, $actorPlayerId, $clientMsgId,
+                ['events' => $events, 'round' => $state['round'], 'frame' => Engine::frame($state, $newLog)]);
         }
         if ($finished) {
             \Stain\Log::info('партия завершена', ['game' => $gameId, 'round' => $state['round'], 'players' => count($state['players']), 'winner' => $winnerPlayerId]);
@@ -598,6 +602,67 @@ final class GameService
     public function listMyInvites(array $actor): array
     {
         return $this->games->listActiveInvitesForUser((int) $actor['sub']);
+    }
+
+    /** Страница «Смотреть»: идущие публичные партии и записи законченных. */
+    public function watchList(): array
+    {
+        $map = function (array $g): array {
+            $names = json_decode((string) $g['names'], true) ?: [];
+            $bots = json_decode((string) $g['bots'], true) ?: [];
+            return [
+                'id' => (string) $g['id'],
+                'board' => (string) ($g['board_name'] ?? ''),
+                'mode' => Engine::MODES[$g['mode'] ?? 'classic']['title'] ?? 'Классика',
+                'round' => (int) $g['round'],
+                'players' => array_map(static fn($n, $b) => ['name' => (string) $n, 'bot' => (bool) $b], $names, $bots),
+                'winner' => $g['winner'] !== null && $g['winner'] !== '' ? ($names[(int) $g['winner']] ?? null) : null,
+                'has_replay' => $this->truthy($g['has_replay']),
+                'at' => (string) ($g['finished_at'] ?? $g['started_at'] ?? ''),
+            ];
+        };
+        return [
+            'live' => array_map($map, $this->games->listWatchable('active', 30)),
+            'finished' => array_map($map, $this->games->listWatchable('finished', 30)),
+        ];
+    }
+
+    /**
+     * Запись законченной партии: поле, игроки, кадры и раскрытый seed для проверки кубиков.
+     * Доступна участникам и всем для публичных партий.
+     */
+    public function replay(array $actor, string $gameId): array
+    {
+        $game = $this->games->findGameById($gameId);
+        if ($game === null) {
+            throw new \RuntimeException('Game not found');
+        }
+        $self = $this->games->findPlayerByGameAndUser($gameId, (int) $actor['sub']);
+        if ($self === null && !$this->truthy($game['is_public'])) {
+            throw new \RuntimeException('Forbidden');
+        }
+        if ($game['status'] !== 'finished' || $game['state'] === null) {
+            throw new \InvalidArgumentException('Запись доступна после окончания партии');
+        }
+        $state = $this->decodeState($game);
+        $frames = $this->games->listFrames($gameId);
+        if ($frames === []) {
+            throw new \InvalidArgumentException('Для этой партии запись не велась');
+        }
+        $tpl = $game['board_template_id'] ? $this->games->findBoardTemplateById((int) $game['board_template_id']) : null;
+        return [
+            'id' => $gameId,
+            'board_name' => (string) ($tpl['name'] ?? ''),
+            'board' => $state['board'],
+            'rules' => $state['rules'],
+            'players' => array_map(static fn(array $p): array => [
+                'name' => $p['name'], 'bot' => $p['bot'], 'color' => $p['color'], 'skin' => $p['skin'] ?? null, 'team' => $p['team'] ?? null,
+            ], $state['players']),
+            'winner' => $state['winner'],
+            'seed' => $state['seed'],
+            'seed_hash' => $state['seed_hash'],
+            'frames' => $frames,
+        ];
     }
 
     public function listGamesForUser(array $actor): array

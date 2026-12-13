@@ -314,10 +314,10 @@
     if (s.phase === 'finished') {
       var w = s.winner !== null && s.winner !== undefined ? s.players[s.winner] : null;
       out = '<div class="ms-action__title">' + (w ? 'Победил ' + esc(w.name) : 'Партия окончена') + '</div>' +
-        '<p class="muted small">Зерно кубиков раскрыто — можно проверить, что все броски были честными (вкладка «Правила»).</p>' +
-        '<div class="ms-action__row"><a class="ms-btn ms-btn--primary" href="/game/new">Новая партия</a><a class="ms-btn" href="/game">Мои игры</a></div>';
+        '<p class="muted small">Секрет кубиков раскрыт: в записи партии можно пересчитать каждый бросок.</p>' +
+        '<div class="ms-action__row"><a class="ms-btn ms-btn--primary" href="/game/new">Новая партия</a><a class="ms-btn" href="/game/' + gameId + '/replay">Запись и проверка кубиков</a></div>';
     } else if (!p) {
-      out = '<div class="ms-action__title">Вы зритель</div><p class="muted">Ходит ' + esc(turnP.name) + '.</p>';
+      out = '<div class="ms-action__title">Вы зритель</div><p class="muted">Ходит ' + esc(turnP.name) + '.</p><a class="ms-btn ms-btn--sm" href="/watch">Другие партии</a>';
     } else if (p.out) {
       out = '<div class="ms-action__title">Вы выбыли</div><p class="muted">Можно досмотреть партию.</p>';
     } else if (s.phase === 'auction') {

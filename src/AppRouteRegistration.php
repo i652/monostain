@@ -42,6 +42,12 @@ trait AppRouteRegistration
         $r->map('GET', '#^/game$#', function (): void {
             $this->renderGames();
         });
+        $r->map('GET', '#^/watch$#', function (): void {
+            $this->renderWatch();
+        });
+        $r->map('GET', '#^/game/([a-f0-9-]{36})/replay$#', function (array $m): void {
+            $this->renderReplay((string) $m[1]);
+        });
         $r->map('GET', '#^/game/([a-f0-9-]+)$#', function (array $m): void {
             $this->renderGameRoom((string) $m[1]);
         });
@@ -366,6 +372,11 @@ trait AppRouteRegistration
         $r->map('POST', '#^/api/v1/game/([a-f0-9-]{36})/invites$#', function (array $m): void {
             $this->handleGameInviteApi((string) $m[1]);
         });
+        $r->map('GET', '#^/api/v1/game/([a-f0-9-]{36})/replay$#', function (array $m): void {
+            $actor = $this->requireAuth();
+            header('Cache-Control: private, max-age=60');
+            $this->respondJson($this->gameService->replay($actor, (string) $m[1]));
+        });
         $r->map('GET', '#^/api/v1/game/([a-f0-9-]{36})/state$#', function (array $m): void {
             $this->handleGameStateApi((string) $m[1]);
         });
@@ -387,7 +398,7 @@ trait AppRouteRegistration
 
         $r->map('GET', '#^/([a-z0-9-]+)$#', function (array $m): ?bool {
             $seg = $m[1];
-            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile', 'shop', 'pay'];
+            $reservedSingle = ['panel', 'auth', 'api', 'assets', 'media', 'feedback', 'post', 'page', 'sitemap', 'robots', 'txt', 'games', 'game', 'profile', 'shop', 'pay', 'watch'];
             if (in_array($seg, $reservedSingle, true)) {
                 return false;
             }
