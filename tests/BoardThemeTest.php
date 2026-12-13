@@ -9,6 +9,7 @@ final class BoardThemeTest
 {
     public static function run(): void
     {
+        self::layouts();
         $en = require dirname(__DIR__) . '/lang/en.php';
         $classicKinds = [
             'chance' => array_column(Engine::deck('chance'), 'kind'),
@@ -66,6 +67,66 @@ final class BoardThemeTest
             self::assertTrue($state['phase'] === 'finished', "{$code}: боты доигрывают партию");
             self::assertTrue($themed, "{$code}: выпадают карточки темы");
         }
+    }
+
+    /** Раскладки: те же клетки, что у «Города с развилками», но своя форма без перекрёстка «+». */
+    private static function layouts(): void
+    {
+        $base = Board::crossroads();
+        $strip = static fn(array $cells): array => array_map(static fn($c) => array_diff_key($c, ['x' => 1, 'y' => 1]), $cells);
+        $shapes = [];
+        foreach (BoardThemes::THEMES as $code => $t) {
+            self::assertTrue(isset(Board::LAYOUTS[$t['layout'] ?? '']), "{$code}: у темы своя раскладка");
+            $b = Board::themed($code);
+            $l = $t['layout'];
+            self::assertTrue(Board::validate($b) === [], "{$code}: раскладка {$l} проходит проверку");
+            self::assertTrue($strip(Board::layout($l)['cells']) === $strip($base['cells']), "{$l}: клетки, цены и группы как у «Города с развилками»");
+            $near = [];
+            foreach ($b['links'] as $from => $outs) {
+                foreach ($outs as $to) {
+                    $a = $b['cells'][$from];
+                    $c = $b['cells'][$to];
+                    self::assertTrue(abs($a['x'] - $c['x']) + abs($a['y'] - $c['y']) === 1, "{$code}: связь {$from}→{$to} между соседними клетками");
+                    $near[$from][$to] = $near[$to][$from] = true;
+                }
+            }
+            // Перекрёстка «+» нет: у клетки не больше трёх связанных соседей (повороты «Г» и развилки «Т»).
+            foreach ($near as $pos => $n) {
+                self::assertTrue(count($n) <= 3, "{$code}: клетка {$pos} — не перекрёсток «+»");
+            }
+            self::assertTrue(count(array_filter($b['links'], fn($o) => count($o) > 1)) >= 3, "{$code}: три развилки");
+            // Самый короткий круг не короче 20 клеток — зарплата за «Старт» не чаще, чем в «Городе с развилками».
+            self::assertTrue(self::shortestLap($b['links']) >= 20, "{$code}: круг через короткие пути не короче 20 клеток");
+            $shapes[$code] = self::shape($b);
+        }
+        self::assertTrue(count(array_unique($shapes)) === count($shapes), 'все тематические поля разной формы');
+        self::assertTrue(!in_array(self::shape($base), $shapes, true), 'тематические поля не повторяют «+»');
+    }
+
+    private static function shape(array $b): string
+    {
+        $xy = array_map(static fn($c) => $c['x'] . ':' . $c['y'], $b['cells']);
+        sort($xy);
+        return implode(',', $xy);
+    }
+
+    private static function shortestLap(array $links): int
+    {
+        $dist = [0 => 0];
+        $queue = [0];
+        while ($queue !== []) {
+            $v = array_shift($queue);
+            foreach ($links[$v] as $to) {
+                if ($to === 0) {
+                    return $dist[$v] + 1;
+                }
+                if (!isset($dist[$to])) {
+                    $dist[$to] = $dist[$v] + 1;
+                    $queue[] = $to;
+                }
+            }
+        }
+        return PHP_INT_MAX;
     }
 
     private static function assertTrue(bool $cond, string $msg): void
