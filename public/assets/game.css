@@ -1409,3 +1409,8 @@ button.ms-player:focus-visible { outline: none; box-shadow: var(--ms-focus); }
   .ms-room > .ms-col--right > .ms-action { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
   .ms-room > .ms-col--right > .ms-dock, .ms-room > .ms-col--right > .ms-dock__extra { flex: none; }
 }
+/* Кнопки в конце партии — друг под другом на всю ширину. */
+.ms-action__stack { display: grid; gap: 8px; }
+.ms-action__stack > .ms-btn { width: 100%; justify-content: center; }
+/* События не сжимаются и не обрезаются — прокручивается блок хода. */
+@media (min-width: 901px) { .ms-feed--inline { flex: none; } }

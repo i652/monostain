@@ -40,7 +40,7 @@
     topbar: $('#ms-topbar'), tip: $('#ms-tip'), wrap: $('#ms-boardwrap')
   };
 
-  var board = B.create(els.svg, { onCellClick: onCellClick, onCellHover: onCellHover });
+  var board = B.create(els.svg, { onCellClick: onCellClick, onCellHover: onCellHover, defaultArt: '/assets/boards/city.svg' });
 
   // ------------------------------------------------------------------ утилиты
 
@@ -711,7 +711,7 @@
         '<div class="ms-action__title">' + (w ? T('Победил ') + esc(w.name) : T('Партия окончена')) + '</div>' +
         ratingLine(s) + achievementsLine() + clubLine() +
         ('<p class="muted small">' + T('Перед партией сервер показал отпечаток секрета, из которого считались все броски. Теперь секрет раскрыт — проверьте, что кубики никто не подкручивал.') + '</p>') +
-        ('<div class="ms-action__row"><a class="ms-btn ms-btn--primary" href="/game/new">' + T('Новая партия') + '</a>') +
+        ('<div class="ms-action__stack"><a class="ms-btn ms-btn--primary" href="/game/new">' + T('Новая партия') + '</a>') +
         (s.history ? ('<button type="button" class="ms-btn" data-summary>' + T('Итоги партии') + '</button>') : '') +
         ('<button type="button" class="ms-btn" data-dice-check>' + T('Проверить кубики') + '</button>') +
         (s.me >= 0 && s.players.some(function (q, i) { return i !== s.me && !q.bot; }) ? ('<button type="button" class="ms-btn ms-btn--ghost" data-befriend>' + T('Соперников в друзья') + '</button>') : '') + '</div>' +
@@ -1391,12 +1391,12 @@
   function summaryChart(s) {
     var h = s.history || [];
     if (h.length < 2) return ('<p class="muted small">' + T('Партия была слишком короткой для графика.') + '</p>');
-    var W = 420, H = 180, L = 44, R = 8, T = 8, Bt = 22;
+    var W = 420, H = 180, L = 44, R = 8, PT = 8, Bt = 22; // PT, а не T: T — перевод
     var max = 1;
     h.forEach(function (pt) { pt.w.forEach(function (v) { if (v > max) max = v; }); });
     var r0 = h[0].r, r1 = h[h.length - 1].r || r0 + 1;
     var x = function (r) { return L + (W - L - R) * (r - r0) / Math.max(1, r1 - r0); };
-    var y = function (v) { return T + (H - T - Bt) * (1 - Math.max(0, v) / max); };
+    var y = function (v) { return PT + (H - PT - Bt) * (1 - Math.max(0, v) / max); };
     var svg = '<svg class="ms-summary__chart" viewBox="0 0 ' + W + ' ' + H + T('" role="img" aria-label="Капитал игроков по кругам">');
     [0, 0.5, 1].forEach(function (f) {
       var v = Math.round(max * f);
