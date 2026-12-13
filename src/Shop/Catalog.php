@@ -228,9 +228,11 @@ final class Catalog
      * «Предложения недели»: одинаковые для всех, меняются в понедельник в 00:00 по Москве.
      * Внутри вида предметы идут по кругу в постоянном перемешанном порядке, поэтому
      * соседние недели не повторяются, а за несколько недель в витрину попадает весь каталог.
+     * Уже купленные предметы ($owned — коды) пропускаются: вместо них идёт следующий по кругу.
+     * @param array<string, mixed> $owned код => что угодно (как ownedSet)
      * @return array{week:string, resets_at:string, codes:list<string>}
      */
-    public static function weeklyOffers(?\DateTimeImmutable $now = null): array
+    public static function weeklyOffers(?\DateTimeImmutable $now = null, array $owned = []): array
     {
         $local = ($now ?? new \DateTimeImmutable())->setTimezone(new \DateTimeZone(self::QUEST_TZ));
         $monday = $local->modify('monday this week')->setTime(0, 0);
@@ -246,9 +248,14 @@ final class Catalog
                 continue;
             }
             usort($list, static fn(string $a, string $b): int => strcmp(md5('ms-offer' . $a), md5('ms-offer' . $b)));
-            $n = min($n, count($list));
-            for ($i = 0; $i < $n; $i++) {
-                $codes[] = $list[($index * $n + $i) % count($list)];
+            $total = count($list);
+            $start = $index * $n;
+            for ($i = 0, $got = 0; $i < $total && $got < $n; $i++) {
+                $code = $list[($start + $i) % $total];
+                if (!isset($owned[$code])) {
+                    $codes[] = $code;
+                    $got++;
+                }
             }
         }
         return ['week' => $monday->format('o-\\WW'), 'resets_at' => $monday->modify('+7 days')->format(DATE_ATOM), 'codes' => $codes];
@@ -266,13 +273,13 @@ final class Catalog
     }
 
     /** Цена предмета на момент $now: со скидкой, если он в «Предложениях недели». null — не продаётся. */
-    public static function priceNow(string $code, ?\DateTimeImmutable $now = null): ?int
+    public static function priceNow(string $code, ?\DateTimeImmutable $now = null, array $owned = []): ?int
     {
         $it = self::item($code);
         if ($it === null || !is_int($it['price']) || $it['price'] <= 0) {
             return null;
         }
-        if (in_array($code, self::weeklyOffers($now)['codes'], true)) {
+        if (in_array($code, self::weeklyOffers($now, $owned)['codes'], true)) {
             return self::offerPrice($it['price']);
         }
         return $it['price'];

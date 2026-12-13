@@ -49,9 +49,21 @@
     return '';
   }
 
+  // Свои предметы: глагол по типу и где это видно.
+  var USE = {
+    token: [T('Играть этой фишкой'), T('Ваша фишка на поле в партиях')],
+    dice: [T('Бросать этими'), T('Ваши броски в партиях')],
+    theme: [T('Включить'), T('Поле в ваших партиях, видите только вы')],
+    frame: [T('Поставить рамку'), T('Вокруг аватара в шапке сайта')]
+  };
+
   function action(it) {
-    if (it.equipped) return '<button type="button" class="ms-btn" disabled>' + T('Надето') + '</button>';
-    if (it.owned) return '<button type="button" class="ms-btn ms-btn--primary" data-equip="' + esc(it.code) + '">' + T('Надеть') + '</button>';
+    var use = USE[it.kind];
+    if (use && (it.equipped || it.owned)) {
+      return (it.equipped
+        ? '<button type="button" class="ms-btn ms-item__inuse" disabled>✓ ' + T('Используется') + '</button>'
+        : '<button type="button" class="ms-btn ms-btn--primary" data-equip="' + esc(it.code) + '">' + esc(it.code === 'frame_none' ? T('Убрать рамку') : use[0]) + '</button>');
+    }
     if (it.price) return '<button type="button" class="ms-btn ms-btn--amber" data-buy="' + esc(it.code) + '"><span class="ms-item__buyword">' + T('Купить за ') + '</span>' + esc(it.price_text) + '</button>';
     if (it.plus) return '<button type="button" class="ms-btn" disabled>' + T('По подписке') + '</button>';
     return '<button type="button" class="ms-btn" disabled>' + T('Награда') + '</button>';
@@ -59,12 +71,14 @@
 
   // Карточка предмета: превью, текст растягивается, кнопка всегда прижата к низу.
   function itemCard(it) {
-    return '<div class="ms-card ms-item' + (it.offer && !it.owned ? ' is-offer' : '') + '">' +
+    return '<div class="ms-card ms-item' + (it.offer && !it.owned ? ' is-offer' : '') + (it.equipped ? ' is-used' : '') + '">' +
       '<div class="ms-item__prev ms-light">' + preview(it) +
-      (it.offer && !it.owned && it.discount ? '<span class="ms-item__badge">−' + it.discount + '%</span>' : '') + '</div>' +
+      (it.offer && !it.owned && it.discount ? '<span class="ms-item__badge">−' + it.discount + '%</span>' : '') +
+      (it.equipped ? '<span class="ms-item__badge ms-item__badge--use">' + T('Используется') + '</span>' : '') + '</div>' +
       '<div class="ms-item__body"><div class="ms-item__title">' + esc(it.title) + '</div>' +
       (it.desc ? '<div class="small muted">' + esc(it.desc) + '</div>' : '') +
-      (it.price_full_text && !it.owned ? '<div class="ms-item__old">' + esc(it.price_full_text) + '</div>' : '') + '</div>' +
+      (it.price_full_text && !it.owned ? '<div class="ms-item__old">' + esc(it.price_full_text) + '</div>' : '') +
+      (USE[it.kind] && it.owned && it.code !== 'frame_none' ? '<div class="ms-item__where small">' + esc(USE[it.kind][1]) + '</div>' : '') + '</div>' +
       '<div class="ms-item__act">' + action(it) + '</div></div>';
   }
 
@@ -315,7 +329,12 @@
     b.disabled = true;
     if (b.hasAttribute('data-equip')) {
       api('POST', '/api/v1/shop/equip', { code: b.getAttribute('data-equip') })
-        .then(function () { toast(T('Готово: появится в следующей партии')); return reload(); })
+        .then(function () {
+          var k = (data.items.filter(function (i) { return i.code === b.getAttribute('data-equip'); })[0] || {}).kind;
+          toast(k === 'frame' ? T('Готово: аватар в шапке обновится сейчас') : T('Готово: появится в следующей партии'));
+          if (k === 'frame') setTimeout(function () { location.reload(); }, 900);
+          return reload();
+        })
         .catch(function (e) { toast(e.message, true); b.disabled = false; });
       return;
     }

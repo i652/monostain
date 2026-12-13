@@ -15,6 +15,12 @@ final class ShopOffersTest
             self::ok(str_starts_with($code, $it['kind'] === 'subscription' ? 'plus_' : ($it['kind'] === 'pass' ? 'pass_' : $it['kind'] . '_')), "код по виду: {$code}");
             if (in_array($it['kind'], ['dice', 'theme', 'frame'], true)) {
                 self::ok(($it['style'] ?? '') !== '', "у {$code} есть стиль");
+                if (in_array($it['style'], ['classic', 'none'], true)) {
+                    continue;
+                }
+                $file = ['dice' => 'game.css', 'theme' => 'tokens.css', 'frame' => 'site.css'][$it['kind']];
+                $cls = ['dice' => '.ms-die--', 'theme' => '.ms-theme-', 'frame' => '.ms-frame--'][$it['kind']] . $it['style'] . ' ';
+                self::ok(str_contains((string) file_get_contents(dirname(__DIR__) . '/public/assets/' . $file), $cls), "{$code}: есть класс {$cls}в {$file}");
             }
         }
 
@@ -50,6 +56,14 @@ final class ShopOffersTest
         self::ok(Catalog::priceNow($offer, $now) === Catalog::offerPrice($sale[$offer]['price']), 'предмет недели — со скидкой');
         $other = array_values(array_diff(array_keys($sale), Catalog::weeklyOffers($now)['codes']))[0];
         self::ok(Catalog::priceNow($other, $now) === $sale[$other]['price'], 'остальное — по полной цене');
+        // Купленное в подборку не попадает: вместо него следующий предмет того же вида.
+        $codes = Catalog::weeklyOffers($now)['codes'];
+        $mine = Catalog::weeklyOffers($now, [$codes[0] => true, $codes[2] => true])['codes'];
+        self::ok(!in_array($codes[0], $mine, true) && !in_array($codes[2], $mine, true), 'купленные предметы пропущены');
+        self::ok(count($mine) === count($codes) && $mine[1] === $codes[1] || in_array($codes[1], $mine, true), 'остальная подборка та же');
+        self::ok(count($mine) === array_sum(Catalog::WEEKLY_PICK), 'в подборке по-прежнему шесть предметов');
+        $kindsMine = array_count_values(array_map(static fn(string $c): string => $sale[$c]['kind'], $mine));
+        self::ok($kindsMine === Catalog::WEEKLY_PICK, 'замена того же вида');
         self::ok(Catalog::priceNow('token_compass', $now) === null && Catalog::priceNow('token_classic', $now) === null, 'награды и стандартные не продаются');
     }
 
