@@ -144,12 +144,19 @@
         }
       }
     }
-    // Иллюстрация тематического поля — во внутренней области кольца, под клетками.
+    // Иллюстрация тематического поля. SVG разбирается на рисунки (группы верхнего уровня с transform),
+    // и каждый рисунок встаёт в своё пустое место сетки — туда, где нет клеток и дорожек.
+    // Растровая картинка (webp/png) по-прежнему лежит под клетками во внутренней области.
     if (typeof board.art === 'string' && /^\/assets\/boards\/[a-z0-9_-]+\.(svg|webp|png)$/.test(board.art) && !this.opts.grid) {
-      var ix = S + GAP, iw = w - 2 * (S + GAP), ih = h - 2 * (S + GAP);
-      if (iw > 0 && ih > 0) {
-        var art = el('image', { class: 'ms-board-art', x: ix, y: ix, width: iw, height: ih, preserveAspectRatio: 'xMidYMid slice' }, svg);
-        art.setAttribute('href', board.art);
+      this.gArt = el('g', { class: 'ms-board-art-spots', 'aria-hidden': 'true' }, svg);
+      if (/\.svg$/.test(board.art)) {
+        this.drawArt(board, list);
+      } else {
+        var ix = S + GAP, iw = w - 2 * (S + GAP), ih = h - 2 * (S + GAP);
+        if (iw > 0 && ih > 0) {
+          var art = el('image', { class: 'ms-board-art', x: ix, y: ix, width: iw, height: ih, preserveAspectRatio: 'xMidYMid slice' }, this.gArt);
+          art.setAttribute('href', board.art);
+        }
       }
     }
     this.gLinks = el('g', { class: 'ms-links' }, svg);
@@ -202,6 +209,103 @@
         t.textContent = '⑂';
       }
     });
+  };
+
+  /**
+   * Пустые места для рисунков: прямоугольники сетки без клеток, от крупных к мелким, без пересечений.
+   * Оценка — сторона квадрата, который в них помещается (рисунки близки к квадрату), затем площадь.
+   * Возвращает [{x, y, w, h}] в клетках сетки относительно minX/minY.
+   */
+  function artSpots(cells, b, limit) {
+    var W = b.maxX - b.minX + 1, H = b.maxY - b.minY + 1;
+    var busy = [];
+    for (var y = 0; y < H; y++) { busy.push([]); for (var x = 0; x < W; x++) busy[y].push(false); }
+    cells.forEach(function (c) { busy[c.y - b.minY][c.x - b.minX] = true; });
+    var spots = [];
+    while (spots.length < limit) {
+      // префиксные суммы занятых клеток
+      var P = [];
+      for (y = 0; y <= H; y++) { P.push([]); for (x = 0; x <= W; x++) P[y].push(0); }
+      for (y = 0; y < H; y++) for (x = 0; x < W; x++) P[y + 1][x + 1] = P[y][x + 1] + P[y + 1][x] - P[y][x] + (busy[y][x] ? 1 : 0);
+      var best = null, bestScore = 0;
+      for (var y0 = 0; y0 < H; y0++) for (var x0 = 0; x0 < W; x0++) {
+        if (busy[y0][x0]) continue;
+        for (var y1 = y0; y1 < H; y1++) {
+          if (busy[y1][x0]) break;
+          for (var x1 = x0; x1 < W; x1++) {
+            if (P[y1 + 1][x1 + 1] - P[y0][x1 + 1] - P[y1 + 1][x0] + P[y0][x0] > 0) break;
+            var rw = x1 - x0 + 1, rh = y1 - y0 + 1, side = Math.min(rw, rh);
+            if (side < 2) continue;
+            var score = side * 1000 + rw * rh;
+            if (score > bestScore) { bestScore = score; best = { x: x0, y: y0, w: rw, h: rh }; }
+          }
+        }
+      }
+      if (!best) break;
+      spots.push(best);
+      for (y = best.y; y < best.y + best.h; y++) for (x = best.x; x < best.x + best.w; x++) busy[y][x] = true;
+    }
+    return spots;
+  }
+
+  var artCache = {};
+  function loadArt(url) {
+    if (!artCache[url]) {
+      artCache[url] = fetch(url, { credentials: 'same-origin' }).then(function (r) {
+        if (!r.ok) throw new Error('art ' + r.status);
+        return r.text();
+      }).then(function (text) {
+        var doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+        var root = doc.documentElement;
+        if (!root || root.nodeName !== 'svg') throw new Error('art: not svg');
+        // Чистим на всякий случай: без скриптов, внешних объектов и обработчиков событий.
+        Array.prototype.slice.call(root.querySelectorAll('script, foreignObject')).forEach(function (n) { n.parentNode.removeChild(n); });
+        Array.prototype.slice.call(root.querySelectorAll('*')).forEach(function (n) {
+          Array.prototype.slice.call(n.attributes).forEach(function (a) { if (/^on/i.test(a.name)) n.removeAttribute(a.name); });
+        });
+        var bgNode = root.querySelector('rect');
+        return {
+          bg: bgNode ? bgNode.getAttribute('fill') : null,
+          motifs: Array.prototype.filter.call(root.children, function (n) { return n.nodeName === 'g' && n.hasAttribute('transform'); })
+        };
+      });
+    }
+    return artCache[url];
+  }
+
+  Board.prototype.drawArt = function (board, list) {
+    var self = this;
+    var gArt = this.gArt;
+    loadArt(board.art).then(function (art) {
+      if (self.board !== board || !gArt.parentNode || !art.motifs.length) return;
+      var spots = artSpots(list, self.b, art.motifs.length);
+      // Сначала меряем рисунки, затем крупные рисунки — в крупные места.
+      var probe = el('svg', { width: 0, height: 0, viewBox: '0 0 900 900', overflow: 'hidden' }, gArt);
+      var items = art.motifs.map(function (m) {
+        var wrap = el('g', null, probe);
+        wrap.appendChild(document.importNode(m, true));
+        var bb;
+        try { bb = wrap.getBBox(); } catch (e) { bb = null; }
+        return { node: wrap, bb: bb };
+      }).filter(function (it) { return it.bb && it.bb.width > 0 && it.bb.height > 0; });
+      items.sort(function (a, b) { return b.bb.width * b.bb.height - a.bb.width * a.bb.height; });
+      var step = S + GAP, pad = 10;
+      spots.forEach(function (sp, i) {
+        var it = items[i];
+        if (!it) return;
+        var x = sp.x * step + pad, y = sp.y * step + pad;
+        var w = sp.w * step - GAP - 2 * pad, h = sp.h * step - GAP - 2 * pad;
+        var g = el('g', { class: 'ms-board-spot' }, gArt);
+        if (art.bg) el('rect', { class: 'ms-board-spot__bg', x: x, y: y, width: w, height: h, rx: 18, fill: art.bg }, g);
+        var m = 14, bb = it.bb;
+        var holder = el('svg', {
+          class: 'ms-board-spot__art', x: x + m, y: y + m, width: w - 2 * m, height: h - 2 * m,
+          viewBox: bb.x + ' ' + bb.y + ' ' + bb.width + ' ' + bb.height, preserveAspectRatio: 'xMidYMid meet', overflow: 'visible'
+        }, g);
+        holder.appendChild(it.node);
+      });
+      gArt.removeChild(probe);
+    }).catch(function () { /* без иллюстрации поле работает как обычно */ });
   };
 
   Board.prototype.drawCell = function (pos, c) {
