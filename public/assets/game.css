@@ -326,7 +326,7 @@ body.is-game .site-footer, body.is-editor .site-footer { display: none; }
 
 /* ---- рейтинг: лиги, поиск соперников, таблицы лидеров */
 .ms-rating-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 14px; margin-bottom: 14px; align-items: start; }
-.ms-league { display: flex; gap: 14px; align-items: center; border-left: 6px solid var(--ms-league); }
+.ms-league { display: flex; gap: 14px; align-items: center; background: linear-gradient(120deg, color-mix(in srgb, var(--ms-league) 14%, var(--ms-surface)), var(--ms-surface) 65%); }
 .ms-league__badge { flex: 0 0 56px; height: 56px; border-radius: 50%; background: var(--ms-league); box-shadow: inset 0 0 0 6px var(--ms-surface); border: 2px solid var(--ms-league); }
 .ms-league__body { flex: 1; display: grid; gap: 6px; min-width: 0; }
 .ms-league__title { font-size: 24px; font-weight: 800; color: var(--ms-text); }
@@ -336,7 +336,7 @@ body.is-game .site-footer, body.is-editor .site-footer { display: none; }
 .ms-league--platinum { --ms-league: var(--ms-teal); }
 .ms-league--diamond { --ms-league: var(--ms-indigo); }
 .ms-league--master { --ms-league: var(--ms-violet); }
-.ms-league-edge { border-left: 6px solid var(--ms-league); }
+.ms-league-edge { background: linear-gradient(120deg, color-mix(in srgb, var(--ms-league) 14%, var(--ms-surface)), var(--ms-surface) 65%); }
 .ms-league-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ms-league); flex: 0 0 12px; }
 .ms-match__modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ms-match__status { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; background: var(--ms-amber-bg); color: var(--ms-amber-text); }
@@ -359,7 +359,7 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-mod-item { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--ms-line); border-radius: 10px; background: var(--ms-surface-2); }
 .ms-mod-quotes, .ms-mod-chat, .ms-mod-rules { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .ms-mod-chat { max-height: 220px; overflow: auto; list-style: none; padding: 6px 8px; background: var(--ms-surface); border-radius: 8px; }
-.ms-mod-appeal { margin: 0; padding: 8px 10px; border-left: 3px solid var(--ms-indigo); background: var(--ms-surface); border-radius: 6px; }
+.ms-mod-appeal { margin: 0; padding: 8px 12px; background: var(--ms-indigo-bg); border-radius: var(--ms-radius-md); }
 .ms-mod-form { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .ms-mod-form > input, .ms-mod-form > textarea { flex: 1 1 220px; min-width: 0; }
 .ms-mod-form--col { flex-direction: column; align-items: stretch; }
