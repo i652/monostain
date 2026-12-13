@@ -1410,4 +1410,6 @@ return [
     'Сезон 3, пропуск, 30 уровень' => 'Season 3, pass, level 30',
     'Пропуск «Сезон 3: Огни мегаполиса»' => '“Season 3: City Lights” pass',
     'Платная дорожка наград: неоновые кубики, фишка «Башня», тема поля «Мегаполис» и рамка «Неон».' => 'The paid reward track: neon dice, the “Tower” token, the “Metropolis” board theme and the “Neon” frame.',
+    'Медвежонок Тёпа машет лапой' => 'Tyopa the bear cub waving',
+    'Тёпа держит карту вверх ногами' => 'Tyopa holding a map upside down',
 ];
