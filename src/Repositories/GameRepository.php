@@ -231,13 +231,14 @@ final class GameRepository
         return $row ?: null;
     }
 
-    public function createChatMessage(string $gameId, ?int $fromPlayerId, ?int $toPlayerId, bool $isPrivate, string $message): array
+    public function createChatMessage(string $gameId, ?int $fromPlayerId, ?int $toPlayerId, bool $isPrivate, string $message, string $kind = 'text'): array
     {
         $stmt = $this->pdo->prepare(
-            'INSERT INTO game_chat_messages (game_id, from_player_id, to_player_id, is_private, message)
-             VALUES (:game_id, :from_player_id, :to_player_id, :is_private, :message)
+            'INSERT INTO game_chat_messages (game_id, from_player_id, to_player_id, is_private, message, kind)
+             VALUES (:game_id, :from_player_id, :to_player_id, :is_private, :message, :kind)
              RETURNING *'
         );
+        $stmt->bindValue(':kind', $kind);
         $stmt->bindValue(':game_id', $gameId);
         $stmt->bindValue(':from_player_id', $fromPlayerId, $fromPlayerId === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
         $stmt->bindValue(':to_player_id', $toPlayerId, $toPlayerId === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
@@ -881,10 +882,21 @@ final class GameRepository
         $this->pdo->prepare('DELETE FROM game_players WHERE id = :id')->execute(['id' => $playerId]);
     }
 
+    /** Секунд с последней реакции игрока (null — не было). */
+    public function secondsSinceReaction(int $playerId): ?int
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT EXTRACT(EPOCH FROM NOW() - MAX(created_at))::int FROM game_chat_messages WHERE from_player_id = :p AND kind = 'react'"
+        );
+        $stmt->execute(['p' => $playerId]);
+        $v = $stmt->fetchColumn();
+        return $v === null || $v === false ? null : (int) $v;
+    }
+
     public function listChatSince(string $gameId, int $sinceId, int $limit = 50): array
     {
         $stmt = $this->pdo->prepare(
-            'SELECT c.id, c.from_player_id, c.to_player_id, c.is_private, c.message, c.created_at, p.nickname_snapshot AS author
+            'SELECT c.id, c.from_player_id, c.to_player_id, c.is_private, c.message, c.kind, c.created_at, p.nickname_snapshot AS author
              FROM game_chat_messages c LEFT JOIN game_players p ON p.id = c.from_player_id
              WHERE c.game_id = :g AND c.id > :since ORDER BY c.id DESC LIMIT :limit'
         );

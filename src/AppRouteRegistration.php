@@ -490,6 +490,10 @@ trait AppRouteRegistration
         $r->map('POST', '#^/api/v1/game/([a-f0-9-]{36})/commands$#', function (array $m): void {
             $this->handleGameCommandApi((string) $m[1]);
         });
+        $r->map('POST', '#^/api/v1/game/([a-f0-9-]{36})/react$#', function (array $m): void {
+            $actor = $this->requireAuth();
+            $this->respondJson($this->gameService->postReaction($actor, (string) $m[1], (string) ($this->jsonInput()['code'] ?? '')));
+        });
         $r->map('POST', '#^/api/v1/game/([a-f0-9-]{36})/chat$#', function (array $m): void {
             $this->handleGameChatApi((string) $m[1]);
         });

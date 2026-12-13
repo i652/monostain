@@ -720,6 +720,31 @@ final class GameService
         return $this->games->createChatMessage($gameId, (int) $player['id'], $toPlayerId, $toPlayerId !== null, $message);
     }
 
+    /** Быстрые реакции: доступны и при запрете чата, одна в REACTION_PAUSE секунд. */
+    public const REACTIONS = ['like' => '👍', 'clap' => '👏', 'laugh' => '😂', 'wow' => '😮', 'oops' => '😅', 'deal' => '🤝', 'fire' => '🔥', 'money' => '💸'];
+    public const REACTION_PAUSE = 3;
+
+    public function postReaction(array $actor, string $gameId, string $code): array
+    {
+        if (!isset(self::REACTIONS[$code])) {
+            throw new \InvalidArgumentException('Неизвестная реакция');
+        }
+        $player = $this->games->findPlayerByGameAndUser($gameId, (int) $actor['sub']);
+        $game = $this->games->findGameById($gameId);
+        if ($player === null || $game === null) {
+            throw new \RuntimeException('Forbidden');
+        }
+        if ($game['status'] !== 'active') {
+            throw new \InvalidArgumentException('Реакции доступны во время партии');
+        }
+        $since = $this->games->secondsSinceReaction((int) $player['id']);
+        if ($since !== null && $since < self::REACTION_PAUSE) {
+            throw new \InvalidArgumentException('Не так часто');
+        }
+        $row = $this->games->createChatMessage($gameId, (int) $player['id'], null, false, $code, 'react');
+        return ['id' => (int) $row['id']];
+    }
+
     private function visibleChat(string $gameId, int $sinceId, int $selfPlayerId): array
     {
         $rows = $this->games->listChatSince($gameId, $sinceId);
@@ -729,6 +754,7 @@ final class GameService
             'to' => $r['to_player_id'] !== null ? (int) $r['to_player_id'] : null,
             'author' => (string) ($r['author'] ?? ''),
             'text' => (string) $r['message'],
+            'kind' => (string) ($r['kind'] ?? 'text'),
             'at' => (string) $r['created_at'],
         ], $rows), static fn(array $m): bool => $m['to'] === null || $m['to'] === $selfPlayerId || $m['from'] === $selfPlayerId));
     }
