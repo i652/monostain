@@ -12,6 +12,18 @@ final class SeasonTest
         self::assertTrue(Catalog::season(new \DateTimeImmutable('2026-12-13', $tz))['code'] === 's1', 'декабрь 2026 — сезон 1');
         self::assertTrue(Catalog::season(new \DateTimeImmutable('2027-03-31 23:59', $tz))['code'] === 's1', '31 марта — ещё сезон 1');
         self::assertTrue(Catalog::season(new \DateTimeImmutable('2027-04-01 00:00', $tz))['code'] === 's2', '1 апреля — сезон 2');
+        self::assertTrue(Catalog::season(new \DateTimeImmutable('2027-07-01 00:00', $tz))['code'] === 's3', '1 июля — сезон 3');
+        foreach (Catalog::SEASONS as $s) {
+            foreach ($s['rewards'] as [, $item]) {
+                $it = Catalog::item($item);
+                // Стиль кубиков, рамки и темы должен быть описан в CSS.
+                if (in_array($it['kind'], ['dice', 'frame', 'theme'], true)) {
+                    $css = (string) file_get_contents(dirname(__DIR__) . '/public/assets/' . ($it['kind'] === 'theme' ? 'tokens.css' : 'game.css'));
+                    $cls = $it['kind'] === 'theme' ? '.ms-theme-' . $it['style'] : '.ms-' . ($it['kind'] === 'dice' ? 'die' : 'frame') . '--' . $it['style'];
+                    self::assertTrue(str_contains($css, $cls . ' '), "{$item}: есть стиль {$cls}");
+                }
+            }
+        }
         self::assertTrue(Catalog::season(new \DateTimeImmutable('2020-01-01', $tz))['code'] === 's1', 'до первого — первый');
         self::assertTrue(Catalog::season(new \DateTimeImmutable('2030-01-01', $tz))['code'] === array_key_last(Catalog::SEASONS), 'после последнего — последний');
         $prevEnd = '';

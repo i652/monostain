@@ -12,6 +12,7 @@
 - `docs/research/monopoly-one.md` — разбор конкурента и монетизации;
 - `docs/design/` — макеты редизайна (README с выводами + исходники артбордов);
 - `docs/DEPLOY.md` — деплой на VPS: подготовка сервера, GitHub Actions, откат, бэкапы;
+- `docs/PAYMENTS.md` — подготовка к приёму оплаты (54-ФЗ, провайдер); черновики оферты, возвратов и политики ПД — `docs/legal/`;
 - `docs/design-system.md` — дизайн-система: токены (`public/assets/tokens.css`), компоненты (`game.css`), темы, адаптив.
 
 Правила:
