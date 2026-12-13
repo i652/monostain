@@ -17,14 +17,52 @@ final class Catalog
     /** Опыт сезона за дни серии входов; после 7-го дня цикл повторяется, серия не сбрасывается. */
     public const STREAK_XP = [20, 30, 40, 50, 60, 80, 150];
 
-    public const SEASON = [
-        'code' => 's1',
-        'title' => 'Сезон 1: Перекрёстки',
-        'ends' => '2027-03-31',
-        'xp_per_level' => 200,
-        'levels' => 30,
-        'pass_item' => 'pass_s1',
+    /**
+     * Сезоны по порядку. Текущий выбирается по дате (Москва); до первого — первый, после последнего — последний.
+     * Награды прошлых сезонов остаются у игрока навсегда (считаются по его прогрессу в том сезоне).
+     * rewards: уровень => [дорожка free|pass, предмет].
+     */
+    public const SEASONS = [
+        's1' => [
+            'code' => 's1', 'title' => 'Сезон 1: Перекрёстки', 'starts' => '2026-10-01', 'ends' => '2027-03-31',
+            'xp_per_level' => 200, 'levels' => 30, 'pass_item' => 'pass_s1',
+            'rewards' => [3 => ['pass', 'dice_season'], 5 => ['free', 'token_compass'], 10 => ['pass', 'token_fork'],
+                15 => ['free', 'dice_route'], 20 => ['pass', 'theme_crossroads'], 30 => ['pass', 'frame_season']],
+        ],
+        's2' => [
+            'code' => 's2', 'title' => 'Сезон 2: Морской порт', 'starts' => '2027-04-01', 'ends' => '2027-06-30',
+            'xp_per_level' => 200, 'levels' => 30, 'pass_item' => 'pass_s2',
+            'rewards' => [3 => ['pass', 'dice_harbor'], 5 => ['free', 'token_anchor'], 10 => ['pass', 'token_trident'],
+                15 => ['free', 'dice_coral'], 20 => ['pass', 'theme_harbor'], 30 => ['pass', 'frame_harbor']],
+        ],
     ];
+
+    public static function season(?\DateTimeImmutable $now = null): array
+    {
+        // Для проверки смены сезона вне боевого режима: SEASON_DATE=2027-04-02.
+        if ($now === null && \Stain\Config::get('APP_ENV', 'production') !== 'production' && \Stain\Config::get('SEASON_DATE', '') !== '') {
+            $now = new \DateTimeImmutable(\Stain\Config::get('SEASON_DATE', ''), new \DateTimeZone(self::QUEST_TZ));
+        }
+        $day = ($now ?? new \DateTimeImmutable())->setTimezone(new \DateTimeZone(self::QUEST_TZ))->format('Y-m-d');
+        $current = self::SEASONS[array_key_first(self::SEASONS)];
+        foreach (self::SEASONS as $s) {
+            if ($day >= $s['starts']) {
+                $current = $s;
+            }
+        }
+        return $current;
+    }
+
+    /** Сезон, к которому относится пропуск. */
+    public static function seasonByPass(string $passItem): ?array
+    {
+        foreach (self::SEASONS as $s) {
+            if ($s['pass_item'] === $passItem) {
+                return $s;
+            }
+        }
+        return null;
+    }
 
     /**
      * Задания сезона. metric — счётчик партии: games, wins, buys, auctions, builds, forks, trades, earned.
@@ -50,16 +88,6 @@ final class Catalog
         'w_forks' => ['title' => 'Выбрать путь на развилке 30 раз', 'metric' => 'forks', 'goal' => 30, 'xp' => 600],
     ];
 
-    /** Награды сезона: уровень => [дорожка free|pass, предмет]. */
-    public const SEASON_REWARDS = [
-        3 => ['pass', 'dice_season'],
-        5 => ['free', 'token_compass'],
-        10 => ['pass', 'token_fork'],
-        15 => ['free', 'dice_route'],
-        20 => ['pass', 'theme_crossroads'],
-        30 => ['pass', 'frame_season'],
-    ];
-
     /**
      * kind: token | dice | theme | frame | subscription | pass
      * price: копейки; 0 — бесплатно; null — не продаётся (награда или подписка).
@@ -77,6 +105,8 @@ final class Catalog
             'token_plus' => ['kind' => 'token', 'title' => 'Плюс', 'desc' => 'Для подписчиков «Моностейн+»', 'price' => null, 'glyph' => '✚', 'plus' => true],
             'token_compass' => ['kind' => 'token', 'title' => 'Компас', 'desc' => 'Награда сезона, 5 уровень', 'price' => null, 'glyph' => '✦'],
             'token_fork' => ['kind' => 'token', 'title' => 'Развилка', 'desc' => 'Награда пропуска, 10 уровень', 'price' => null, 'glyph' => '⑂'],
+            'token_anchor' => ['kind' => 'token', 'title' => 'Якорь', 'desc' => 'Сезон 2, бесплатно, 5 уровень', 'price' => null, 'glyph' => '⚓'],
+            'token_trident' => ['kind' => 'token', 'title' => 'Трезубец', 'desc' => 'Сезон 2, пропуск, 10 уровень', 'price' => null, 'glyph' => '♆'],
             // Кубики
             'dice_classic' => ['kind' => 'dice', 'title' => 'Белые', 'desc' => 'Классический пластик', 'price' => 0, 'style' => 'classic'],
             'dice_gold' => ['kind' => 'dice', 'title' => 'Золотые', 'desc' => 'Блестят на каждом броске', 'price' => 9900, 'style' => 'gold'],
@@ -85,21 +115,26 @@ final class Catalog
             'dice_plus' => ['kind' => 'dice', 'title' => 'Индиго+', 'desc' => 'Для подписчиков «Моностейн+»', 'price' => null, 'style' => 'plus', 'plus' => true],
             'dice_season' => ['kind' => 'dice', 'title' => 'Сезонные', 'desc' => 'Награда пропуска, 3 уровень', 'price' => null, 'style' => 'season'],
             'dice_route' => ['kind' => 'dice', 'title' => 'Маршрут', 'desc' => 'Награда сезона, 15 уровень', 'price' => null, 'style' => 'route'],
+            'dice_harbor' => ['kind' => 'dice', 'title' => 'Морские', 'desc' => 'Сезон 2, пропуск, 3 уровень', 'price' => null, 'style' => 'harbor'],
+            'dice_coral' => ['kind' => 'dice', 'title' => 'Коралловые', 'desc' => 'Сезон 2, бесплатно, 15 уровень', 'price' => null, 'style' => 'coral'],
             // Темы поля (видите только вы)
             'theme_classic' => ['kind' => 'theme', 'title' => 'Классика', 'desc' => 'Светлое поле', 'price' => 0, 'style' => 'classic'],
             'theme_paper' => ['kind' => 'theme', 'title' => 'Бумага', 'desc' => 'Тёплые тона старой карты', 'price' => 14900, 'style' => 'paper'],
             'theme_mint' => ['kind' => 'theme', 'title' => 'Мята', 'desc' => 'Спокойные зелёные клетки', 'price' => 14900, 'style' => 'mint'],
             'theme_sunset' => ['kind' => 'theme', 'title' => 'Закат', 'desc' => 'Персиковые и розовые клетки', 'price' => 19900, 'style' => 'sunset'],
             'theme_crossroads' => ['kind' => 'theme', 'title' => 'Перекрёстки', 'desc' => 'Награда пропуска, 20 уровень', 'price' => null, 'style' => 'crossroads'],
+            'theme_harbor' => ['kind' => 'theme', 'title' => 'Морской порт', 'desc' => 'Сезон 2, пропуск, 20 уровень', 'price' => null, 'style' => 'harbor'],
             // Рамки профиля
             'frame_none' => ['kind' => 'frame', 'title' => 'Без рамки', 'desc' => '', 'price' => 0, 'style' => 'none'],
             'frame_plus' => ['kind' => 'frame', 'title' => 'Рамка «Плюс»', 'desc' => 'Для подписчиков «Моностейн+»', 'price' => null, 'style' => 'plus', 'plus' => true],
             'frame_season' => ['kind' => 'frame', 'title' => 'Рамка сезона', 'desc' => 'Награда пропуска, 30 уровень', 'price' => null, 'style' => 'season'],
+            'frame_harbor' => ['kind' => 'frame', 'title' => 'Рамка «Маяк»', 'desc' => 'Сезон 2, пропуск, 30 уровень', 'price' => null, 'style' => 'harbor'],
             'frame_friend' => ['kind' => 'frame', 'title' => 'Рамка «Друг»', 'desc' => 'За приглашённого друга, который доиграл три партии', 'price' => null, 'style' => 'friend'],
             'frame_cup' => ['kind' => 'frame', 'title' => 'Рамка «Кубок»', 'desc' => 'Победителю турнира выходного дня', 'price' => null, 'style' => 'cup'],
             // Подписка и пропуск
             'plus_30' => ['kind' => 'subscription', 'title' => 'Моностейн+ на 30 дней', 'desc' => 'Фишка, кубики и рамка «Плюс», двойной опыт сезона, редактор своих полей с публикацией в лобби. Ничего, что влияет на исход партии.', 'price' => 12900, 'days' => 30],
             'pass_s1' => ['kind' => 'pass', 'title' => 'Пропуск «Сезон 1: Перекрёстки»', 'desc' => 'Платная дорожка наград: кубики, фишка «Развилка», тема поля и рамка.', 'price' => 24900],
+            'pass_s2' => ['kind' => 'pass', 'title' => 'Пропуск «Сезон 2: Морской порт»', 'desc' => 'Платная дорожка наград: морские кубики, фишка «Трезубец», тема поля «Морской порт» и рамка «Маяк».', 'price' => 24900],
         ];
     }
 
@@ -109,9 +144,10 @@ final class Catalog
         return isset($items[$code]) ? ['code' => $code] + $items[$code] : null;
     }
 
-    public static function levelFor(int $xp): int
+    public static function levelFor(int $xp, ?array $season = null): int
     {
-        return min(self::SEASON['levels'], intdiv(max(0, $xp), self::SEASON['xp_per_level']));
+        $season ??= self::season();
+        return min($season['levels'], intdiv(max(0, $xp), $season['xp_per_level']));
     }
 
     /**

@@ -141,6 +141,18 @@ final class ShopRepository
         return $stmt->fetch() ?: ['xp' => 0, 'has_pass' => false];
     }
 
+    /** Прогресс во всех сезонах: code => [xp, has_pass]. */
+    public function seasonsOf(int $userId): array
+    {
+        $stmt = $this->pdo->prepare('SELECT season, xp, has_pass FROM season_progress WHERE user_id = :u');
+        $stmt->execute(['u' => $userId]);
+        $out = [];
+        foreach ($stmt->fetchAll() ?: [] as $r) {
+            $out[(string) $r['season']] = ['xp' => (int) $r['xp'], 'has_pass' => $r['has_pass']];
+        }
+        return $out;
+    }
+
     public function addSeasonXp(int $userId, string $season, int $xp): void
     {
         $stmt = $this->pdo->prepare(
