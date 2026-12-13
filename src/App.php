@@ -1290,6 +1290,7 @@ final class App
         $achievements = $this->gameService->achievementsView((int) $actor['sub']);
         $invite = $this->referralService?->view((int) $actor['sub'], Config::get('APP_URL', 'http://localhost:8080'));
         $linkedProviders = $this->oauthService?->linkedProviders((int) $actor['sub']) ?? [];
+        $clubProgress = $this->clubService?->progressFor((int) $actor['sub']);
         $title = 'Профиль - Моностейн';
         $description = 'Управление профилем';
         require dirname(__DIR__) . '/templates/profile.php';
@@ -1373,7 +1374,7 @@ final class App
     private function renderGames(): void
     {
         $viewer = $this->requireAuth();
-        $games = $this->gameService->listGamesForUser($viewer);
+        $page = $this->gameService->myGamesPage($viewer);
         $title = 'Мои игры - Моностейн';
         $description = 'Список игр';
         require dirname(__DIR__) . '/templates/game_list.php';
@@ -1703,7 +1704,15 @@ final class App
         $since = (int) ($_GET['v'] ?? -1);
         $chat = max(0, (int) ($_GET['chat'] ?? 0));
         header('Cache-Control: no-store');
-        $this->respondJson($this->gameService->poll($actor, $gameId, $since, $chat));
+        $res = $this->gameService->poll($actor, $gameId, $since, $chat);
+        // После партии — сколько осталось до своего клуба (порог CLUB_MIN_GAMES).
+        if (($res['status'] ?? '') === 'finished' && (int) ($res['state']['me'] ?? -1) >= 0 && $this->clubService !== null) {
+            $cp = $this->clubService->progressFor((int) $actor['sub']);
+            if (!$cp['in_club']) {
+                $res['club'] = $cp;
+            }
+        }
+        $this->respondJson($res);
     }
 
     private function handleGameCommandApi(string $gameId): void

@@ -13,6 +13,7 @@ use Stain\Repositories\GameRepository;
 final class ClubService
 {
     public const MAX_MEMBERS = 30;
+    /** Порог по умолчанию: сколько доигранных партий нужно, чтобы создать клуб (без «Моностейн+»). */
     public const MIN_GAMES = 10;
     public const MAX_REQUESTS = 3;
     public const ROLES = ['owner' => 'владелец', 'officer' => 'офицер', 'member' => 'участник'];
@@ -62,16 +63,43 @@ final class ClubService
 
     // ------------------------------------------------------------------ страницы
 
+    /** Порог партий для создания клуба: настройка CLUB_MIN_GAMES в .env, по умолчанию MIN_GAMES. */
+    public static function minGames(): int
+    {
+        return max(0, (int) \Stain\Config::get('CLUB_MIN_GAMES', (string) self::MIN_GAMES));
+    }
+
+    /**
+     * Сколько осталось до своего клуба: для профиля и экрана после партии.
+     * @return array{need:int,played:int,left:int,plus:bool,in_club:bool}
+     */
+    public function progressFor(int $uid): array
+    {
+        $played = (int) $this->games->userGameStats($uid)['played'];
+        $need = self::minGames();
+        return [
+            'need' => $need,
+            'played' => $played,
+            'left' => max(0, $need - $played),
+            'plus' => (bool) $this->shop?->hasPlus($uid),
+            'in_club' => $this->repo->membership($uid) !== null,
+        ];
+    }
+
     public function listPage(array $actor, string $q = ''): array
     {
         $uid = (int) $actor['sub'];
         $my = $this->repo->membership($uid);
+        $myClub = $my !== null ? $this->repo->find((int) $my['club_id']) : null;
         return [
+            'played' => (int) $this->games->userGameStats($uid)['played'],
+            'plus' => (bool) $this->shop?->hasPlus($uid),
+            'myClub' => $myClub !== null ? $this->brief($myClub) : null,
             'clubs' => array_map([$this, 'brief'], $this->repo->top(mb_substr(trim($q), 0, 32))),
             'my' => $my !== null ? (int) $my['club_id'] : null,
             'canCreate' => $my === null ? $this->createBlocker($uid) === null : false,
             'createBlocker' => $my === null ? $this->createBlocker($uid) : 'Вы уже в клубе',
-            'rules' => ['max_members' => self::MAX_MEMBERS, 'min_games' => self::MIN_GAMES],
+            'rules' => ['max_members' => self::MAX_MEMBERS, 'min_games' => self::minGames()],
         ];
     }
 
@@ -87,6 +115,7 @@ final class ClubService
         $members = $this->repo->members($id);
         return [
             'club' => $this->brief($c),
+            'rules' => ['max_members' => self::MAX_MEMBERS, 'min_games' => self::minGames()],
             'myRole' => $myRole,
             'inOtherClub' => $my !== null && $myRole === null,
             'requested' => $myRole === null && $this->repo->hasRequest($id, $uid),
@@ -118,7 +147,8 @@ final class ClubService
             return null;
         }
         $played = (int) $this->games->userGameStats($uid)['played'];
-        return $played >= self::MIN_GAMES ? null : 'Клуб можно создать после ' . self::MIN_GAMES . ' партий (сыграно ' . $played . ') или с «Моностейн+»';
+        $need = self::minGames();
+        return $played >= $need ? null : 'Клуб можно создать после ' . $need . ' партий (сыграно ' . $played . ') или с «Моностейн+»';
     }
 
     // ------------------------------------------------------------------ действия

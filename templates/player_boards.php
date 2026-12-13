@@ -11,14 +11,14 @@ $statusText = [
 ];
 ob_start();
 ?>
-<div class="ms" style="max-width:900px;margin:0 auto">
-  <div class="ms-topbar" style="margin-bottom:12px">
-    <h1 class="ms-topbar__title">Мои поля</h1>
-    <?php if ($canAuthor && count($myBoards) < \Stain\Services\GameService::PLAYER_BOARDS_MAX): ?>
-      <a class="ms-btn ms-btn--primary" href="/boards/new">＋ Новое поле</a>
-    <?php endif; ?>
-  </div>
-  <div class="ms-card" style="margin-bottom:14px">
+<div class="ms ms-page">
+  <?php
+  $heroActions = ($canAuthor && count($myBoards) < \Stain\Services\GameService::PLAYER_BOARDS_MAX)
+      ? '<a class="ms-btn ms-btn--xl ms-btn--primary" href="/boards/new">＋ ' . __h('Новое поле') . '</a>' : '';
+  $hero = ['theme' => 'russia', 'chip' => 'Мастерская', 'title' => 'Мои поля', 'lead' => 'Рисуйте свои поля с развилками и играйте на них с друзьями.', 'actions' => $heroActions];
+  require __DIR__ . '/partials/page_hero.php';
+  ?>
+  <div class="ms-card">
     <p class="small">Нарисуйте своё поле с развилками: клетки, улицы, цены, маршруты. Своё поле сразу можно опробовать с ботами и друзьями, а после проверки модератором оно появится в лобби у всех — с вашим ником.</p>
     <p class="small muted">До <?= \Stain\Services\GameService::PLAYER_BOARDS_MAX ?> полей. Любая правка снимает поле с публикации до новой проверки. Без ссылок и рекламы в названиях.</p>
     <?php if (!$canAuthor): ?>

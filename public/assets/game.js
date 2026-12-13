@@ -625,6 +625,16 @@
     return '<svg class="ms-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="' + esc(url) + '#' + esc(String(name).replace(/[^a-z0-9_-]/g, '')) + '"></use></svg>';
   }
 
+  // После партии: сколько осталось до своего клуба (или что клуб уже можно создать).
+  function clubLine() {
+    var c = S.snap && S.snap.club;
+    if (!c) return '';
+    if (c.left > 0 && !c.plus) {
+      return '<p class="ms-club-line">' + T('Ещё {n} {w} — и клуб ваш', { n: c.left, w: TP(c.left, T('партия'), T('партии'), T('партий')) }) +
+        ' <span class="muted small">' + T('Сыграно {a} из {b}', { a: c.played, b: c.need }) + '</span> <a class="small" href="/clubs">' + T('Клубы') + '</a></p>';
+    }
+    return '<p class="ms-club-line"><b>' + T('Можно создать свой клуб') + '</b> <a class="small" href="/clubs">' + T('Создать клуб') + '</a></p>';
+  }
   function achievementsLine() {
     var list = (S.snap && S.snap.achievements) || [];
     if (!list.length) return '';
@@ -699,7 +709,7 @@
       var pose = mine ? 'win' : (me >= 0 ? 'bankrupt' : '');
       out = (pose ? '<img class="ms-mascot ms-mascot--end" src="/assets/mascot/mishka-' + pose + '.svg" alt="" width="120" height="131">' : '') +
         '<div class="ms-action__title">' + (w ? T('Победил ') + esc(w.name) : T('Партия окончена')) + '</div>' +
-        ratingLine(s) + achievementsLine() +
+        ratingLine(s) + achievementsLine() + clubLine() +
         ('<p class="muted small">' + T('Перед партией сервер показал отпечаток секрета, из которого считались все броски. Теперь секрет раскрыт — проверьте, что кубики никто не подкручивал.') + '</p>') +
         ('<div class="ms-action__row"><a class="ms-btn ms-btn--primary" href="/game/new">' + T('Новая партия') + '</a>') +
         (s.history ? ('<button type="button" class="ms-btn" data-summary>' + T('Итоги партии') + '</button>') : '') +

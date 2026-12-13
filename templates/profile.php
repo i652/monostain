@@ -10,17 +10,30 @@ $statusRu = ['waiting' => __('ждёт игроков'), 'active' => __('идё�
 ob_start();
 ?>
 <?php if ($gs !== null): ?>
-<section class="ms" style="max-width:960px;margin:0 auto 24px">
-  <div class="ms-topbar" style="margin-bottom:12px">
-    <h1 class="ms-topbar__title"><?= htmlspecialchars((string) ($user['nickname'] ?? ''), ENT_QUOTES, 'UTF-8') ?></h1>
-    <a class="ms-btn ms-btn--amber" href="/game/new"><?= __h('Играть') ?></a>
-  </div>
+<section class="ms ms-page">
+  <?php $hero = ['theme' => 'world', 'chip' => 'Профиль', 'title' => (string) ($user['nickname'] ?? ''), 'raw_title' => true, 'lead' => 'Ваша статистика, приглашения друзей и настройки.', 'actions' => '<a class="ms-btn ms-btn--xl ms-btn--amber" href="/game/new">' . __h('Играть') . '</a>', 'mascot' => 'mishka-hello']; require __DIR__ . '/partials/page_hero.php'; ?>
   <div class="ms-stats">
     <a class="ms-card ms-stat ms-league-edge ms-league--<?= htmlspecialchars((string) $gs['league']['code'], ENT_QUOTES, 'UTF-8') ?>" href="/rating" style="text-decoration:none;color:inherit"><span class="ms-stat__v"><?= (int) $gs['rating'] ?></span><span class="muted small"><?= __h('рейтинг ·') ?> <?= __h((string) $gs['league']['title']) ?></span></a>
     <div class="ms-card ms-stat"><span class="ms-stat__v"><?= (int) $gs['played'] ?></span><span class="muted small"><?= __h('партий сыграно') ?></span></div>
     <div class="ms-card ms-stat"><span class="ms-stat__v"><?= (int) $gs['wins'] ?></span><span class="muted small"><?= __h('побед (') ?><?= (int) $gs['win_rate'] ?>%)</span></div>
     <div class="ms-card ms-stat"><span class="ms-stat__v"><?= number_format((int) $gs['best_cash'], 0, '', ' ') ?></span><span class="muted small"><?= __h('лучший банк победы') ?></span></div>
   </div>
+  <?php $cp = $clubProgress ?? null; if ($cp !== null && !$cp['in_club']): ?>
+  <div class="ms-card ms-club-nudge">
+    <img class="ms-mascot" src="/assets/mascot/<?= $cp['left'] > 0 && !$cp['plus'] ? 'mishka-think' : 'mishka-hello' ?>.svg" alt="" width="72" height="78">
+    <div class="ms-club-nudge__body">
+      <?php if ($cp['left'] > 0 && !$cp['plus']): ?>
+        <b><?= __h('Ещё {n} {w} — и клуб ваш', ['n' => $cp['left'], 'w' => \Stain\I18n::plural($cp['left'], __('партия'), __('партии'), __('партий'))]) ?></b>
+        <div class="ms-club-progress" role="progressbar" aria-valuemin="0" aria-valuemax="<?= $cp['need'] ?>" aria-valuenow="<?= $cp['played'] ?>"><span style="width:<?= $cp['need'] > 0 ? (int) round(min($cp['played'], $cp['need']) * 100 / $cp['need']) : 100 ?>%"></span></div>
+        <span class="muted small"><?= __h('Сыграно {a} из {b}', ['a' => $cp['played'], 'b' => $cp['need']]) ?> · <?= __h('свой клуб открывается после {need} партий', ['need' => $cp['need']]) ?></span>
+      <?php else: ?>
+        <b><?= __h('Можно создать свой клуб') ?></b>
+        <span class="muted small"><?= __h('Соберите компанию до {n} человек и пригласите друзей по ссылке.', ['n' => \Stain\Services\ClubService::MAX_MEMBERS]) ?></span>
+      <?php endif; ?>
+    </div>
+    <a class="ms-btn <?= $cp['left'] > 0 && !$cp['plus'] ? '' : 'ms-btn--amber' ?>" href="/clubs"><?= __h('Клубы') ?></a>
+  </div>
+  <?php endif; ?>
   <p class="muted small"><?= __h('Рейтинг меняется только в') ?> <a href="/rating"><?= __h('рейтинговых партиях') ?></a><?= __h(': соперников подбирает очередь, ботов нет. Обычные столы и игры с друзьями — без очков. Правила общения, жалобы и журнал наказаний — на странице') ?> <a href="/moderation"><?= __h('«Модерация»') ?></a><?= __h('. Онлайн-партий:') ?> <?= (int) $gs['played_online'] ?>.</p>
   <?php if (!empty($invite)): ?>
   <div class="ms-card ms-invite">
@@ -99,7 +112,7 @@ ob_start();
 <?php endif; ?>
 <?php $oauthList = \Stain\Services\OAuthService::enabled(); ?>
 <?php if ($oauthList !== []): ?>
-<section class="ms" style="max-width:960px;margin:0 auto 24px">
+<section class="ms ms-page ms-page--next">
   <div class="ms-card">
     <h3><?= __h('Быстрый вход') ?></h3>
     <p class="small muted"><?= __h('Привяжите аккаунт, чтобы входить в один клик без пароля.') ?></p>
@@ -115,22 +128,22 @@ ob_start();
   </div>
 </section>
 <?php endif; ?>
-<section class="panel-grid">
-  <h1><?= __h('Настройки профиля') ?></h1>
-  <div class="panel-block">
+<section class="ms ms-page ms-page--next">
+  <div class="ms-card ms-settings">
+    <h3><?= __h('Настройки профиля') ?></h3>
     <?php if ($error !== ''): ?>
       <p class="form-error"><?= __h($error) ?></p>
     <?php endif; ?>
     <?php if ($notice !== ''): ?>
       <p class="form-ok"><?= __h($notice) ?></p>
     <?php endif; ?>
-    <form method="post" action="/profile" class="quick-form panel-form">
+    <form method="post" action="/profile" class="quick-form panel-form ms-settings__form">
       <label for="profile_nickname"><?= __h('Никнейм') ?></label>
       <input id="profile_nickname" type="text" name="nickname" required maxlength="32" value="<?= htmlspecialchars((string) ($user['nickname'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
       <label for="profile_email">Email</label>
       <input id="profile_email" type="email" name="email" required value="<?= htmlspecialchars((string) ($user['email'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
-      <a class="btn btn-outline" href="#pwd-profile"><?= __h('Сменить пароль') ?></a>
-      <button class="btn btn-outline" type="submit"><?= __h('Сохранить профиль') ?></button>
+      <span class="ms-settings__actions"><button class="ms-btn ms-btn--primary" type="submit"><?= __h('Сохранить профиль') ?></button>
+      <a class="ms-btn" href="#pwd-profile"><?= __h('Сменить пароль') ?></a></span>
     </form>
   </div>
 </section>

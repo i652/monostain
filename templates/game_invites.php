@@ -1,25 +1,32 @@
 <?php
 declare(strict_types=1);
 $canonical = rtrim(\Stain\Config::get('APP_URL', 'http://localhost:8080'), '/') . '/game/invites';
+$pageStyles = ['/assets/game.css'];
 ob_start();
 ?>
-<section class="panel-grid">
-  <h1><?= __h('Приглашения') ?></h1>
-  <div class="panel-block">
+<div class="ms ms-page">
+  <?php $hero = ['theme' => 'resort', 'chip' => 'Друзья', 'title' => 'Приглашения', 'lead' => 'Сюда приходят приглашения в партии от друзей. Примите, и вы сразу за столом.', 'actions' => '<a class="ms-btn ms-btn--xl ms-btn--primary" href="/friends">' . __h('Позвать друзей') . '</a>', 'mascot' => 'mishka-hello']; require __DIR__ . '/partials/page_hero.php'; ?>
+  <div class="ms-card">
     <?php if ($invites === []): ?>
-      <p><?= __h('У вас нет активных приглашений.') ?></p>
+      <div class="ms-empty">
+        <img class="ms-mascot ms-mascot--empty" src="/assets/mascot/mishka-empty.svg" alt="" width="96" height="104">
+        <p><b><?= __h('У вас нет активных приглашений.') ?></b></p>
+        <p><?= __h('Создайте свою партию и позовите друзей по ссылке.') ?></p>
+        <a class="ms-btn ms-btn--primary" href="/game/new"><?= __h('Новая партия') ?></a>
+      </div>
     <?php else: ?>
-      <div class="panel-list">
+      <div class="ms-tables">
       <?php foreach ($invites as $invite): ?>
-        <div class="panel-list-item">
-          <div class="meta"><?= __h('Токен:') ?> <code><?= htmlspecialchars((string) $invite['token'], ENT_QUOTES, 'UTF-8') ?></code></div>
-          <button class="btn btn-outline js-accept-invite" data-token="<?= htmlspecialchars((string) $invite['token'], ENT_QUOTES, 'UTF-8') ?>"><?= __h('Принять') ?></button>
+        <?php $from = (string) ($invite['from_nickname'] ?? ''); ?>
+        <div class="ms-table-row">
+          <div><b><?= $from !== '' ? htmlspecialchars($from, ENT_QUOTES, 'UTF-8') : __h('Друг') ?></b> <?= __h('зовёт вас за стол') ?></div>
+          <a class="ms-btn ms-btn--primary" href="/game/<?= htmlspecialchars((string) $invite['game_id'], ENT_QUOTES, 'UTF-8') ?>?invite=<?= rawurlencode((string) $invite['token']) ?>"><?= __h('Принять') ?></a>
         </div>
       <?php endforeach; ?>
       </div>
     <?php endif; ?>
   </div>
-</section>
+</div>
 <?php
 $content = (string) ob_get_clean();
 require __DIR__ . '/layout.php';

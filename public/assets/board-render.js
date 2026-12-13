@@ -56,14 +56,15 @@
   var LETTER = /[а-яёa-z]/i;
   /** Длинное слово режем по слогу («Универси-тетский», «Театраль-ная», «Восточ-ный»), иначе — по длине. */
   function hyphenate(word, max) {
-    for (var i = Math.min(max - 1, word.length - 2); i >= 3; i--) {
-      var prev = word.charAt(i - 1), cur = word.charAt(i), next = word.charAt(i + 1);
-      if (!LETTER.test(prev) || !LETTER.test(cur) || /[ьъй]/i.test(cur) || /[ьъ]/i.test(next)) continue;
-      if (!VOWELS.test(word.slice(0, i)) || !VOWELS.test(word.slice(i))) continue;
-      var afterVowel = VOWELS.test(prev) && !VOWELS.test(cur);
-      var afterSoft = /[ьй]/i.test(prev);
-      var cluster = !VOWELS.test(prev) && !VOWELS.test(cur);
-      if (afterVowel || afterSoft || cluster) return [word.slice(0, i) + '-', word.slice(i)];
+    // Сначала — после гласной или «ь/й», и только если таких мест нет — между согласными.
+    for (var pass = 0; pass < 2; pass++) {
+      for (var i = Math.min(max - 1, word.length - 2); i >= 3; i--) {
+        var prev = word.charAt(i - 1), cur = word.charAt(i), next = word.charAt(i + 1);
+        if (!LETTER.test(prev) || !LETTER.test(cur) || /[ьъй]/i.test(cur) || /[ьъ]/i.test(next)) continue;
+        if (!VOWELS.test(word.slice(0, i)) || !VOWELS.test(word.slice(i))) continue;
+        var good = pass === 0 ? ((VOWELS.test(prev) && !VOWELS.test(cur)) || /[ьй]/i.test(prev)) : (!VOWELS.test(prev) && !VOWELS.test(cur));
+        if (good) return [word.slice(0, i) + '-', word.slice(i)];
+      }
     }
     return [word.slice(0, max - 1) + '-', word.slice(max - 1)];
   }

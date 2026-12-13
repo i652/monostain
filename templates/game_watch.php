@@ -10,10 +10,7 @@ ob_start();
 ?>
 <div class="ms">
   <div class="ms-shop">
-    <div class="ms-topbar">
-      <h1 class="ms-topbar__title"><?= __h('Смотреть') ?></h1>
-      <span class="muted small"><?= __h('Открытые партии можно смотреть вживую.') ?></span>
-    </div>
+    <?php $hero = ['theme' => 'space', 'chip' => 'Трансляции', 'title' => 'Смотреть', 'lead' => 'Открытые партии можно смотреть вживую.']; require __DIR__ . '/partials/page_hero.php'; ?>
     <section class="ms-card">
       <h2><?= __h('Идут сейчас') ?></h2>
       <?php if ($watch['live'] === []): ?>

@@ -1002,6 +1002,197 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 /* На узком экране в кнопке остаётся только цена: «Купить за» не помещается в одну строку. */
 @media (max-width: 480px) { .ms-item__buyword { display: none; } }
 
+/* ---------- «Мои игры» ---------- */
+.ms-mg { max-width: var(--ms-page-max); margin: 0 auto; display: flex; flex-direction: column; gap: var(--ms-space-10); }
+.ms-mg-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--ms-space-6); flex-wrap: wrap; }
+.ms-mg-head > div { display: flex; flex-direction: column; gap: var(--ms-space-3); }
+.ms .ms-mg-title { font: var(--ms-fw-black) var(--ms-fs-display)/1.05 var(--ms-font-display); letter-spacing: -0.02em; }
+.ms .ms-mg-section { display: flex; align-items: center; gap: var(--ms-space-3); margin: 0 0 var(--ms-space-5); font: var(--ms-fw-black) clamp(22px, 2.4vw, 30px)/1.1 var(--ms-font-display); letter-spacing: -0.02em; }
+
+.ms-mg-stats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ms-space-4); }
+.ms-mg-stats li { display: flex; flex-direction: column; gap: var(--ms-space-1); padding: var(--ms-space-5) var(--ms-space-6); background: var(--ms-surface); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-xl); }
+.ms-mg-stats b { font: var(--ms-fw-black) clamp(26px, 3vw, 36px)/1 var(--ms-font-display); color: var(--ms-text); }
+.ms-mg-stats li:nth-child(2) b { color: var(--ms-amber-ink); }
+.ms-mg-stats span { color: var(--ms-text-3); font-size: var(--ms-fs-14); }
+
+.ms-mg-empty { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--ms-space-10); align-items: center; padding: var(--ms-space-10); border-radius: var(--ms-radius-2xl); background: var(--ms-surface); border: 1px solid var(--ms-line); }
+.ms-mg-empty > div { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ms-space-4); }
+.ms-mg-empty .ms-mascot { width: clamp(140px, 18vw, 200px); }
+
+/* Текущая партия: картинка поля, кто ходит, соперники, одна главная кнопка */
+.ms-mg-live { display: flex; flex-direction: column; gap: var(--ms-space-4); }
+.ms-mg-card { display: grid; grid-template-columns: 168px minmax(0, 1fr) auto; gap: var(--ms-space-6); align-items: center; padding: var(--ms-space-4) var(--ms-space-6) var(--ms-space-4) var(--ms-space-4); background: var(--ms-surface); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-2xl); transition: transform var(--ms-dur) var(--ms-ease), box-shadow var(--ms-dur) var(--ms-ease); }
+.ms-mg-card:hover { transform: translateY(-2px); box-shadow: var(--ms-shadow-2); }
+.ms-mg-card.is-my-turn { background: linear-gradient(120deg, var(--ms-amber-bg), var(--ms-surface) 60%); border-color: var(--ms-amber); box-shadow: 0 0 0 1px var(--ms-amber); }
+.ms-mg-card__media { display: block; width: 168px; aspect-ratio: 4 / 3; border-radius: var(--ms-radius-xl); overflow: hidden; background: var(--ms-surface-2); }
+.ms-mg-art { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ms-mg-art--mode { padding: var(--ms-space-2); }
+.ms-mg-card__body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ms-space-2); min-width: 0; }
+.ms .ms-mg-card__title { margin: 0; font: var(--ms-fw-bold) var(--ms-fs-24)/1.15 var(--ms-font-display); letter-spacing: -0.01em; text-transform: none; }
+.ms-mg-card__title a { color: var(--ms-text); text-decoration: none; }
+.ms-mg-card__meta { margin: 0; color: var(--ms-text-3); font-size: var(--ms-fs-14); }
+.ms-mg-card__meta b { color: var(--ms-text); }
+.ms-mg-pulse { animation: ms-mg-pulse 1.4s ease-in-out infinite; }
+@keyframes ms-mg-pulse { 50% { box-shadow: 0 0 0 6px var(--ms-amber-bg); } }
+
+.ms-mg-players { list-style: none; margin: var(--ms-space-1) 0 0; padding: 0; display: flex; }
+.ms-mg-player { display: grid; place-items: center; width: 34px; height: 34px; margin-right: -6px; border-radius: var(--ms-radius-pill); background: var(--p); color: var(--ms-on-accent); border: 3px solid var(--ms-surface); font: var(--ms-fw-bold) var(--ms-fs-13)/1 var(--ms-font-display); }
+.ms-mg-player.is-turn { border-color: var(--ms-amber); z-index: 1; transform: scale(1.12); }
+.ms-mg-player.is-me { outline: 2px solid var(--ms-indigo); outline-offset: 1px; z-index: 1; }
+.ms-mg-player.is-out { opacity: .35; }
+
+/* Итоги завершённой партии */
+.ms-mg-done { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--ms-space-5); }
+.ms-mg-result { display: flex; flex-direction: column; gap: var(--ms-space-3); padding: var(--ms-space-6); background: var(--ms-surface); border: 1px solid var(--ms-line); border-radius: var(--ms-radius-2xl); }
+.ms-mg-result.is-win { background: linear-gradient(160deg, var(--ms-amber-bg), var(--ms-surface) 55%); }
+.ms-mg-result__head { display: flex; align-items: center; gap: var(--ms-space-4); }
+.ms-mg-result__head p { margin: 0; }
+.ms-mg-place { display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: var(--ms-radius-pill); background: var(--ms-surface-2); color: var(--ms-text-2); font: var(--ms-fw-black) var(--ms-fs-24)/1 var(--ms-font-display); }
+.ms-mg-place--1 { background: var(--ms-amber); color: var(--ms-on-amber); box-shadow: 0 3px 0 var(--ms-amber-ink); transform: rotate(-6deg); }
+.ms-mg-place--2 { background: var(--ms-indigo-bg); color: var(--ms-indigo-text); }
+.ms-mg-place--3 { background: var(--ms-teal-bg); color: var(--ms-teal); }
+.ms-mg-result__verdict { font: var(--ms-fw-black) var(--ms-fs-20)/1.15 var(--ms-font-display); }
+.ms-mg-result__board { margin: 0; font-weight: var(--ms-fw-semibold); }
+.ms-mg-result__chart { display: flex; flex-direction: column; gap: var(--ms-space-1); }
+.ms-mg-curve { display: block; width: 100%; height: 56px; overflow: visible; }
+.ms-mg-curve__area { fill: var(--ms-indigo-bg); }
+.ms-mg-curve__line { fill: none; stroke: var(--ms-indigo); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.is-win .ms-mg-curve__area { fill: var(--ms-amber-bg); }
+.is-win .ms-mg-curve__line { stroke: var(--ms-amber-ink); }
+.ms-mg-result__worth { order: -1; font-size: var(--ms-fs-13); color: var(--ms-text-3); }
+.ms-mg .ms-pill { font-size: var(--ms-fs-13); padding: var(--ms-space-1) var(--ms-space-3); }
+.ms-mg-result__worth b { color: var(--ms-text); }
+.ms-mg-result__actions { display: flex; gap: var(--ms-space-2); margin-top: auto; padding-top: var(--ms-space-2); }
+.ms-mg-result__actions .ms-btn { flex: 1; min-height: var(--ms-control-lg); border-radius: var(--ms-radius-pill); }
+
+@media (max-width: 800px) {
+  .ms-mg-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ms-mg-card { grid-template-columns: 96px minmax(0, 1fr); padding: var(--ms-space-4); gap: var(--ms-space-4); }
+  .ms-mg-card__media { width: 96px; }
+  .ms-mg-card__cta { grid-column: 1 / -1; }
+  .ms-mg-card__cta .ms-btn { width: 100%; }
+  .ms-mg-empty { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: var(--ms-space-8) var(--ms-space-5); }
+  .ms-mg-empty > div { align-items: center; }
+  .ms-mg-head .ms-btn--xl { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .ms-mg-pulse { animation: none; } }
+
+/* ---------- Клубы ---------- */
+.ms-clubs-hero.ms-promo { height: auto; min-height: 280px; }
+.ms-clubs-hero:hover { transform: none; box-shadow: none; }
+.ms .ms-clubs-hero .ms-promo__title { font-size: var(--ms-fs-display); margin: 0; }
+#ms-clubs-app { display: flex; flex-direction: column; gap: var(--ms-space-6); }
+.ms .ms-club-h { margin: 0 0 var(--ms-space-2); font: var(--ms-fw-black) clamp(20px, 2.2vw, 28px)/1.1 var(--ms-font-display); letter-spacing: -0.02em; }
+.ms-club-kicker { margin: 0; font: var(--ms-fw-semibold) var(--ms-fs-13)/1.3 var(--ms-font-ui); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ms-indigo-text); }
+.ms-club-start { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--ms-space-8); align-items: center; padding: var(--ms-space-8); background: var(--ms-surface); border: 2px solid var(--ms-amber); border-radius: var(--ms-radius-2xl); }
+.ms-club-start > div, .ms-club-start__form { display: flex; flex-direction: column; gap: var(--ms-space-3); min-width: 0; }
+.ms-club-start p { margin: 0; }
+.ms-club-start__bear { width: clamp(96px, 12vw, 140px); }
+.ms .ms-club-start__title { margin: 0; font: var(--ms-fw-black) clamp(24px, 3vw, 36px)/1.1 var(--ms-font-display); letter-spacing: -0.02em; }
+.ms-club-start.is-member { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); border-color: var(--ms-indigo); }
+.ms-club-badge { display: grid; place-items: center; width: 96px; height: 96px; border-radius: var(--ms-radius-2xl); background: var(--ms-indigo); color: var(--ms-on-accent); font: var(--ms-fw-black) var(--ms-fs-24)/1 var(--ms-font-display); transform: rotate(-6deg); }
+.ms-club-progress { height: 14px; border-radius: var(--ms-radius-pill); background: var(--ms-surface-2); overflow: hidden; max-width: 460px; }
+.ms-club-progress span { display: block; height: 100%; min-width: 14px; border-radius: inherit; background: linear-gradient(90deg, var(--ms-amber), var(--ms-amber-hover)); }
+.ms-club-form__grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--ms-space-3); }
+.ms-club-form input, .ms-club-form textarea { min-height: var(--ms-control-lg); font-size: var(--ms-fs-16); }
+.ms-club-steps { margin: 0; }
+.ms-club-invite { display: flex; flex-direction: column; gap: var(--ms-space-3); }
+.ms-club-invite p { margin: 0; }
+.ms-club-invite__link { display: flex; gap: var(--ms-space-2); }
+.ms .ms-club-invite__link input { flex: 1; min-width: 0; min-height: var(--ms-control-lg); font-size: var(--ms-fs-14); }
+.ms-club-invite__link .ms-btn { min-height: var(--ms-control-lg); }
+.ms-club-rating__head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--ms-space-4); flex-wrap: wrap; margin-bottom: var(--ms-space-5); }
+.ms-club-rating__head p { margin: 0; }
+.ms-search { display: flex; align-items: center; gap: var(--ms-space-2); flex: 1 1 360px; max-width: 480px; position: relative; }
+.ms-search__icon { position: absolute; left: var(--ms-space-4); color: var(--ms-text-3); pointer-events: none; }
+.ms .ms-search input { flex: 1; min-width: 0; min-height: var(--ms-control-xl); padding: 0 var(--ms-space-4) 0 calc(var(--ms-space-4) + 28px); border-radius: var(--ms-radius-pill); border: 1px solid var(--ms-line); background: var(--ms-surface-2); font-size: var(--ms-fs-16); }
+.ms .ms-search input:focus { background: var(--ms-surface); }
+.ms-search .ms-btn { min-height: var(--ms-control-xl); padding: 0 var(--ms-space-6); border-radius: var(--ms-radius-pill); font-family: var(--ms-font-display); }
+.ms-club-rating .ms-clubs { gap: var(--ms-space-2); }
+.ms-club-row { grid-template-columns: 48px minmax(0, 1fr) auto; gap: var(--ms-space-4); padding: var(--ms-space-3) var(--ms-space-4); border-radius: var(--ms-radius-lg); transition: transform var(--ms-dur-fast) var(--ms-ease), border-color var(--ms-dur-fast) var(--ms-ease); }
+.ms-club-row:hover { transform: translateX(2px); border-color: var(--ms-indigo); color: var(--ms-text); }
+.ms-club-row__place { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--ms-radius-pill); background: var(--ms-surface-2); color: var(--ms-text-2); font: var(--ms-fw-black) var(--ms-fs-18)/1 var(--ms-font-display); text-align: center; }
+.ms-club-row__place--1 { background: var(--ms-amber); color: var(--ms-on-amber); }
+.ms-club-row__place--2 { background: var(--ms-indigo-bg); color: var(--ms-indigo-text); }
+.ms-club-row__place--3 { background: var(--ms-teal-bg); color: var(--ms-teal); }
+.ms-club-row__main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ms-club-row__name { font: var(--ms-fw-bold) var(--ms-fs-18)/1.2 var(--ms-font-display); }
+.ms-club-row__about { display: block; }
+.ms-club-row__stats { display: flex; flex-direction: column; align-items: flex-end; }
+.ms-club-row__stats b { font: var(--ms-fw-black) var(--ms-fs-20)/1 var(--ms-font-display); }
+.ms-club-tag { padding: 2px 8px; border-radius: var(--ms-radius-sm); font-size: var(--ms-fs-12); }
+@media (max-width: 800px) {
+  .ms-club-start, .ms-club-start.is-member { grid-template-columns: 1fr; padding: var(--ms-space-6) var(--ms-space-5); gap: var(--ms-space-4); }
+  .ms-club-form__grid { grid-template-columns: 1fr; }
+  .ms-club-start .ms-btn--xl { width: 100%; }
+  .ms-search { flex-basis: 100%; max-width: none; }
+}
+.ms-clubs-hero.ms-promo { height: 320px; min-height: 0; }
+.ms-club-start .ms-action__row > .ms-btn { flex: 0 1 auto; }
+@media (max-width: 600px) { .ms-clubs-hero.ms-promo { height: auto; } }
+.ms-clubs-hero .ms-promo__art { object-position: 50% 30%; }
+.ms-club-back { margin: 0; }
+.ms-club-hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--ms-space-8); align-items: center; padding: var(--ms-space-8); border-radius: var(--ms-radius-2xl); background: linear-gradient(120deg, var(--ms-promo-fairytale-bg), var(--ms-surface) 70%); border: 1px solid var(--ms-line); color: var(--ms-text); }
+.ms-club-hero .ms-club-badge { width: 120px; height: 120px; font-size: var(--ms-fs-32); }
+.ms-club-hero__text { display: flex; flex-direction: column; gap: var(--ms-space-3); min-width: 0; }
+.ms .ms-club-hero__name { margin: 0; font: var(--ms-fw-black) var(--ms-fs-display)/1.05 var(--ms-font-display); letter-spacing: -0.02em; }
+.ms-club-hero__about { margin: 0; font-size: var(--ms-fs-18); color: var(--ms-text-2); }
+.ms-club-hero__stats { list-style: none; margin: var(--ms-space-2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--ms-space-3); }
+.ms-club-hero__stats li { display: flex; flex-direction: column; padding: var(--ms-space-3) var(--ms-space-5); border-radius: var(--ms-radius-lg); background: var(--ms-surface); border: 1px solid var(--ms-line); }
+.ms-club-hero__stats b { font: var(--ms-fw-black) var(--ms-fs-20)/1.1 var(--ms-font-display); }
+.ms-club-hero__stats span { font-size: var(--ms-fs-13); color: var(--ms-text-3); }
+.ms-club-hero__actions { display: flex; flex-direction: column; align-items: flex-end; gap: var(--ms-space-2); }
+html[data-theme="night"] .ms-club-hero { background: var(--ms-surface); }
+.ms-club-avatar { position: relative; display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: var(--ms-radius-pill); background: var(--ms-indigo-bg); color: var(--ms-indigo-text); font: var(--ms-fw-bold) var(--ms-fs-16)/1 var(--ms-font-display); }
+.ms-club-avatar .ms-club-online { position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border: 2px solid var(--ms-surface); }
+.ms-club-members li { gap: var(--ms-space-3); padding: var(--ms-space-3) 0; }
+.ms-club-members__name b { font-size: var(--ms-fs-16); }
+@media (max-width: 800px) {
+  .ms-club-hero { grid-template-columns: 1fr; padding: var(--ms-space-6); gap: var(--ms-space-4); }
+  .ms-club-hero .ms-club-badge { width: 80px; height: 80px; font-size: var(--ms-fs-24); }
+  .ms-club-hero__actions { align-items: stretch; }
+}
+
+/* ---------- Шапка-открытка страниц сайта (partials/page_hero.php) ---------- */
+.ms-page-hero { flex-direction: row; align-items: stretch; min-height: 0; height: 260px; }
+.ms-page-hero:hover { transform: none; box-shadow: none; }
+.ms-page-hero:hover .ms-promo__art { transform: none; }
+.ms-page-hero .ms-promo__body { flex: 1 1 58%; justify-content: center; padding: var(--ms-space-8) var(--ms-space-10); gap: var(--ms-space-3); }
+.ms .ms-page-hero .ms-promo__title { margin: 0; font-size: var(--ms-fs-display); color: inherit; }
+.ms-page-hero .ms-promo__text { font-size: var(--ms-fs-16); max-width: 46ch; }
+.ms-page-hero__actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); }
+.ms-page-hero__actions .ms-btn { margin-top: var(--ms-space-1); }
+.ms-page-hero .ms-promo__art { flex: 0 0 42%; width: 42%; height: 100%; aspect-ratio: auto; margin: 0; object-position: 50% 55%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, var(--ms-text) 35%); mask-image: linear-gradient(90deg, transparent, var(--ms-text) 35%); }
+.ms-page-hero__bear { position: absolute; z-index: 2; right: var(--ms-space-8); bottom: calc(-1 * var(--ms-space-2)); width: 150px; }
+.ms-page-hero:has(.ms-page-hero__bear) .ms-promo__art { opacity: .75; }
+@media (max-width: 760px) {
+  .ms-page-hero { flex-direction: column; height: auto; }
+  .ms-page-hero .ms-promo__body { padding: var(--ms-space-6) var(--ms-space-5) var(--ms-space-2); }
+  .ms-page-hero .ms-promo__art { width: 100%; height: 96px; flex-basis: auto; object-position: 50% 50%;
+    -webkit-mask-image: linear-gradient(180deg, transparent, var(--ms-text) 50%); mask-image: linear-gradient(180deg, transparent, var(--ms-text) 50%); }
+  .ms-page-hero__bear { width: 96px; right: var(--ms-space-4); }
+}
+
+/* Обёртка обычной страницы сайта: ширина как у главной */
+.ms-page { max-width: var(--ms-page-max); margin: 0 auto; display: flex; flex-direction: column; gap: var(--ms-space-6); }
+.ms-page + .ms-page { margin-top: var(--ms-space-6); }
+.ms-settings__form { max-width: 560px; }
+.ms-settings__actions { display: flex; flex-wrap: wrap; gap: var(--ms-space-2); margin-top: var(--ms-space-2); }
+.ms-sitemap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ms-space-5); }
+.ms-sitemap__posts { grid-column: 1 / -1; }
+.ms-sitemap__list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--ms-space-2); }
+.ms-sitemap__list--cols { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--ms-space-2) var(--ms-space-5); }
+.ms-sitemap__list a { color: var(--ms-indigo-text); text-decoration: none; }
+.ms-sitemap__list a:hover { text-decoration: underline; }
+@media (max-width: 760px) { .ms-sitemap { grid-template-columns: 1fr; } }
+.ms-page--feed { margin-bottom: var(--ms-space-6); }
+/* Вход и регистрация отдельной страницей */
+.ms-auth { max-width: 480px; margin: var(--ms-space-6) auto 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--ms-space-3); }
+.ms-auth__bear { width: 120px; }
+.ms .ms-auth__title { margin: 0; font: var(--ms-fw-black) var(--ms-fs-display)/1.08 var(--ms-font-display); letter-spacing: -0.02em; }
+.ms-auth__lead { margin: 0 0 var(--ms-space-3); color: var(--ms-text-2); max-width: 36ch; }
+.ms-auth .auth-wrap { width: 100%; text-align: left; }
 /* ===== Игровой экран: поле — главное (13.12.2026) =====
    Кубики и фаза — над полем, клетки растягиваются в ширину под экран, вкладки — кнопки с попапами.
    Без цветных полос-бордеров сбоку у карточек: цвет — точкой или плашкой. */
@@ -1132,13 +1323,15 @@ button.ms-player:focus-visible { outline: none; box-shadow: var(--ms-focus); }
 /* Журнал: всплывающие события в левом нижнем углу (не больше трёх) и попап с историей */
 .ms-hudlink { border: 0; background: none; padding: 2px 6px; color: var(--ms-indigo-text); font: var(--ms-fw-semibold) var(--ms-fs-13)/1.3 var(--ms-font-ui); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ms-feed { position: fixed; left: 16px; bottom: 16px; z-index: var(--ms-z-toast); display: flex; flex-direction: column; gap: 6px; width: min(220px, calc(100vw - 32px)); pointer-events: none; }
-.ms-feed__item { pointer-events: auto; text-align: left; padding: 9px 12px; border: 1px solid var(--ms-line); border-left: 4px solid var(--ms-line-strong); border-radius: var(--ms-radius-md); background: var(--ms-surface); color: var(--ms-text); box-shadow: var(--ms-shadow-2); font: var(--ms-fw-medium) var(--ms-fs-13)/1.35 var(--ms-font-ui); cursor: pointer; animation: ms-feed-in .25s var(--ms-ease); transition: opacity .3s var(--ms-ease), transform .3s var(--ms-ease); }
+.ms-feed__item { pointer-events: auto; text-align: left; padding: 9px 12px; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-md); background: var(--ms-surface); color: var(--ms-text); box-shadow: var(--ms-shadow-2); font: var(--ms-fw-medium) var(--ms-fs-13)/1.35 var(--ms-font-ui); cursor: pointer; animation: ms-feed-in .25s var(--ms-ease); transition: opacity .3s var(--ms-ease), transform .3s var(--ms-ease); }
 .ms-feed__item.is-gone { opacity: 0; transform: translateX(-12px); }
-.ms-feed__item--auction { border-left-color: var(--ms-amber); }
-.ms-feed__item--buy { border-left-color: var(--ms-ok); }
-.ms-feed__item--pay, .ms-feed__item--debt { border-left-color: var(--ms-error); }
-.ms-feed__item--trade { border-left-color: var(--ms-indigo); }
-.ms-feed__item--card { border-left-color: var(--ms-teal); }
+/* Тип события — цветная точка перед текстом, без толстой полосы слева */
+.ms-feed__item::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 8px 1px 0; border-radius: 50%; background: var(--feed-dot, var(--ms-line-strong)); vertical-align: middle; }
+.ms-feed__item--auction { --feed-dot: var(--ms-amber); }
+.ms-feed__item--buy { --feed-dot: var(--ms-ok); }
+.ms-feed__item--pay, .ms-feed__item--debt { --feed-dot: var(--ms-error); }
+.ms-feed__item--trade { --feed-dot: var(--ms-indigo); }
+.ms-feed__item--card { --feed-dot: var(--ms-teal); }
 @keyframes ms-feed-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ms-feed__item { animation: none; transition: none; } }
 @media (max-width: 900px) { .ms-feed { bottom: auto; top: 64px; left: 8px; right: 8px; width: auto; } }
@@ -1199,3 +1392,11 @@ button.ms-player:focus-visible { outline: none; box-shadow: var(--ms-focus); }
   .ms-hudlink { margin-left: auto; font-size: var(--ms-fs-12); }
 }
 @media (max-width: 900px) { .ms-feed .ms-feed__item:nth-last-child(n+3) { display: none; } }
+@media (min-width: 1680px) { .ms-feed { width: 260px; } }
+/* Подсказка «до своего клуба» в профиле */
+.ms-club-nudge { display: flex; align-items: center; gap: var(--ms-space-5); }
+.ms-club-nudge .ms-mascot { width: 72px; }
+.ms-club-nudge__body { flex: 1; display: flex; flex-direction: column; gap: var(--ms-space-2); min-width: 0; }
+.ms-club-nudge__body b { font: var(--ms-fw-bold) var(--ms-fs-18)/1.25 var(--ms-font-display); }
+@media (max-width: 600px) { .ms-club-nudge { flex-wrap: wrap; } .ms-club-nudge .ms-btn { width: 100%; } }
+.ms-club-line { margin: var(--ms-space-2) 0 0; padding: var(--ms-space-2) var(--ms-space-3); border-radius: var(--ms-radius-md); background: var(--ms-amber-bg); color: var(--ms-amber-text); font-weight: var(--ms-fw-semibold); }
