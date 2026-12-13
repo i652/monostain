@@ -1,4 +1,4 @@
-# Monostain Monopoly Release Checklist
+# Monostain Release Checklist
 
 ## Infrastructure
 - [ ] `docker-compose up --build` starts `nginx`, `app`, `postgres`.

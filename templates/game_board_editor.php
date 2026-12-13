@@ -52,8 +52,8 @@ ob_start();
           <option value="property">Улица</option>
           <option value="railroad">Вокзал</option>
           <option value="utility">Компания</option>
-          <option value="chance">Шанс</option>
-          <option value="chest">Казна</option>
+          <option value="chance">Сюрприз</option>
+          <option value="chest">Фонд</option>
           <option value="tax">Налог</option>
           <option value="free">Свободная клетка</option>
           <option value="jail">Тюрьма</option>

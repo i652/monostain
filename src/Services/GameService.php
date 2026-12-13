@@ -1246,8 +1246,8 @@ final class GameService
     }
 
     /**
-     * Создаёт встроенные поля «Классическое кольцо» и «Город с развилками», если их нет
-     * (или если классическое поле осталось в старом формате без связей).
+     * Создаёт встроенные поля «Классическое кольцо» и «Город с развилками», если их нет,
+     * и перезаписывает их, если в базе старая версия (Board::BUILTIN_VERSION) или нет связей.
      * @return array{id:int,created:bool}
      */
     public function ensureClassicBoardTemplate(int $ownerUserId): array
@@ -1255,7 +1255,7 @@ final class GameService
         $result = ['id' => 0, 'created' => false];
         foreach ([self::CLASSIC_TEMPLATE_NAME => Board::classic(), self::CROSSROADS_TEMPLATE_NAME => Board::crossroads()] as $name => $board) {
             $tpl = $this->games->findBoardTemplateByName($name);
-            if ($tpl !== null && $this->games->listBoardLinks((int) $tpl['id']) !== []) {
+            if ($tpl !== null && $this->games->listBoardLinks((int) $tpl['id']) !== [] && (int) ($tpl['builtin_version'] ?? 0) >= Board::BUILTIN_VERSION) {
                 $result['id'] = $result['id'] ?: (int) $tpl['id'];
                 continue;
             }
@@ -1263,6 +1263,7 @@ final class GameService
                 $tpl = $this->games->createBoardTemplate($ownerUserId, $name, true);
             }
             $this->writeBoard((int) $tpl['id'], $board);
+            $this->games->setBuiltinVersion((int) $tpl['id'], Board::BUILTIN_VERSION);
             $result['id'] = $result['id'] ?: (int) $tpl['id'];
             $result['created'] = true;
         }

@@ -11,7 +11,7 @@ Stain is a lightweight blog CMS built with native PHP, PostgreSQL, native CSS, a
 
 ## Игра «Моностейн»
 
-Онлайн-«монополия» с перекрёстками: на развилках игрок сам выбирает путь. 1–8 участников, свободные места занимают боты. Лобби — `/game/new`, мои партии — `/game`, редактор полей (админ) — `/panel/game-boards`.
+Онлайн-игра про недвижимость с перекрёстками: на развилках игрок сам выбирает путь. 1–8 участников, свободные места занимают боты. Лобби — `/game/new`, мои партии — `/game`, редактор полей (админ) — `/panel/game-boards`.
 
 Как всё устроено: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). План и прогресс: [docs/PLAN.md](docs/PLAN.md), [docs/PROGRESS.md](docs/PROGRESS.md).
 
@@ -45,7 +45,7 @@ docker compose exec app php bin/migrate.php
 docker compose exec app php bin/seed_admin.php admin@example.com StrongPass123!
 ```
 
-`seed_admin.php` заодно создаёт опубликованные поля «Классическая Монополия» и «Город с развилками» (отдельно: `php bin/seed_classic_board.php`).
+`seed_admin.php` заодно создаёт опубликованные поля «Классическое кольцо» и «Город с развилками» (отдельно: `php bin/seed_classic_board.php`; `bin/migrate.php` обновляет их до текущей версии).
 
 ## Развёртывание на shared-хостинге / без Docker
 
@@ -58,7 +58,7 @@ docker compose exec app php bin/seed_admin.php admin@example.com StrongPass123!
 5a. Добавьте cron раз в минуту: `* * * * * php /path/to/bin/tick.php >/dev/null 2>&1` — партии с ботами и таймерами идут, даже когда все закрыли вкладки.
 5b. Добавьте ночной cron для резервной копии: `15 4 * * * php /path/to/bin/backup.php >/dev/null 2>&1`. С `pg_dump` в PATH получится `.dump` (восстановление `pg_restore --clean -d <база> файл.dump`), без него — `.sql.gz` с данными (восстановление: `php bin/migrate.php`, затем `gunzip -c файл.sql.gz | psql <база>`). Копии лежат в `storage/backups`, хранятся 14 дней; заберите их и на другой сервер.
 5c. Журнал — `storage/logs/app-YYYY-MM-DD.log` (JSON по строке на событие), хранится 30 дней. Мониторинг: `GET /api/v1/health` отвечает 200, если база доступна и нет зависших партий (иначе 503 — обычно не настроен cron).
-5. Создайте администратора: `php bin/seed_admin.php email@example.com YourPassword`. Скрипт также создаст поля «Классическая Монополия» и «Город с развилками».
+5. Создайте администратора: `php bin/seed_admin.php email@example.com YourPassword`. Скрипт также создаст поля «Классическое кольцо» и «Город с развилками».
 
 `.env` читается из корня проекта самим приложением (`src/bootstrap.php`), Docker для этого не нужен. Вне `APP_ENV=dev` приложение не запустится без `JWT_SECRET` длиной от 32 символов.
 6. Проверьте лимиты загрузки: в панели хостинга или в `php.ini` / `.user.ini` выровняйте `upload_max_filesize` и `post_max_size` под `UPLOAD_MAX_*` в `.env`.

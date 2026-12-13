@@ -291,7 +291,7 @@
       if (p.bot) meta.push(('<span class="ms-pill">' + T('бот') + '</span>'));
       if (p.loan > 0) meta.push(('<span class="ms-pill ms-pill--red">' + T('займ') + ' ') + money(p.loan) + '</span>');
       if (p.jail > 0) meta.push(('<span class="ms-pill ms-pill--red">' + T('в тюрьме') + '</span>'));
-      if (p.jail_cards > 0) meta.push(('<span class="ms-pill">' + T('карта выхода ×')) + p.jail_cards + '</span>');
+      if (p.jail_cards > 0) meta.push(('<span class="ms-pill">' + T('освобождение ×')) + p.jail_cards + '</span>');
       if (p.afk > 0 && !p.out) meta.push(('<span class="ms-pill ms-pill--red">' + T('пропуск') + ' ') + p.afk + '/3</span>');
       if (s.winner === i || (s.winner_team != null && p.team === s.winner_team)) meta.push(('<span class="ms-pill ms-pill--amber">' + T('победитель') + '</span>'));
       if (p.team != null && s.me >= 0 && i !== s.me && !p.out && !s.players[s.me].out && s.players[s.me].team === p.team && s.phase !== 'finished') {
@@ -477,7 +477,7 @@
           btn(p.jail > 0 ? T('Бросить на дубль') : T('Бросить кубики'), 'roll', null, 'ms-btn--amber ms-btn--big') +
           '<div class="ms-action__row">' +
           (can('pay_bail') ? btn(T('Залог 50'), 'pay_bail') : '') +
-          (can('use_jail_card') ? btn(T('Карта выхода'), 'use_jail_card') : '') + '</div>' +
+          (can('use_jail_card') ? btn(T('Освобождение'), 'use_jail_card') : '') + '</div>' +
           (buildable(s, me).length ? ('<p class="muted small">' + T('До броска можно строить — вкладка «Имущество».') + '</p>') : '');
       } else if (s.phase === 'branch') {
         var steps = s.pending.steps;

@@ -12,7 +12,7 @@ final class Achievements
     public const LIST = [
         'first_win' => ['title' => 'Первая победа', 'desc' => 'Выиграйте любую партию', 'icon' => '🏁', 'xp' => 50],
         'hotel_block' => ['title' => 'Квартал отелей', 'desc' => 'Закончите партию с отелями на всех улицах одной группы', 'icon' => '🏨', 'xp' => 100],
-        'monopolist' => ['title' => 'Монополист', 'desc' => 'Закончите партию с тремя собранными группами', 'icon' => '🎩', 'xp' => 100],
+        'tycoon' => ['title' => 'Магнат', 'desc' => 'Закончите партию с тремя собранными группами', 'icon' => '🏙️', 'xp' => 100],
         'big_rent' => ['title' => 'Крупный куш', 'desc' => 'Получите аренду 1000 или больше за один раз', 'icon' => '💰', 'xp' => 60],
         'comeback' => ['title' => 'Камбэк', 'desc' => 'Победите, побывав после 5-го круга самым бедным за столом', 'icon' => '🔄', 'xp' => 120],
         'pathfinder' => ['title' => 'Следопыт', 'desc' => 'Выберите путь на развилке 10 раз за партию', 'icon' => '🧭', 'xp' => 40],
@@ -77,7 +77,7 @@ final class Achievements
                 $out[] = 'hotel_block';
             }
             if ($full >= 3) {
-                $out[] = 'monopolist';
+                $out[] = 'tycoon';
             }
         }
         if (($s['top_rent']['to'] ?? null) === $pi && (int) $s['top_rent']['amount'] >= 1000) {

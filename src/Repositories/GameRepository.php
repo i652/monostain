@@ -391,6 +391,12 @@ final class GameRepository
         $stmt->execute();
     }
 
+    public function setBuiltinVersion(int $templateId, int $version): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE game_board_templates SET builtin_version = :v WHERE id = :id');
+        $stmt->execute(['v' => $version, 'id' => $templateId]);
+    }
+
     public function findBoardTemplateByName(string $name): ?array
     {
         $stmt = $this->pdo->prepare('SELECT * FROM game_board_templates WHERE LOWER(name) = LOWER(:name) LIMIT 1');

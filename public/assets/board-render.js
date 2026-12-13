@@ -390,7 +390,7 @@
     GROUP_COLORS: GROUP_COLORS,
     TOKEN_COLORS: TOKEN_COLORS,
     TYPE_LABEL: {
-      go: T('Старт'), property: T('Улица'), railroad: T('Вокзал'), utility: T('Компания'), chance: T('Шанс'), chest: T('Казна'),
+      go: T('Старт'), property: T('Улица'), railroad: T('Вокзал'), utility: T('Компания'), chance: T('Сюрприз'), chest: T('Фонд'),
       tax: T('Налог'), jail: T('Тюрьма'), go_to_jail: T('В тюрьму'), free: T('Свободная клетка')
     }
   };

@@ -99,22 +99,23 @@ final class EngineTest
 
         // Рантье: строить нельзя, аренда ×2 / ×8.
         $e = $mk('landlord');
-        $e->forceDice(1, 2);
+        $e->forceDice(1, 3);
         $e->apply(101, ['action' => 'roll']);
-        $e->apply(101, ['action' => 'buy']); // Кленовая (3), группа 0 = {1, 3}
-        self::assertTrue($e->rent(3) === 4 * 2, 'Рантье: одна улица — ×2');
+        $e->apply(101, ['action' => 'buy']); // Рябиновая (4), группа 0 = {1, 2, 4}
+        self::assertTrue($e->rent(4) === self::R(4, 0) * 2, 'Рантье: одна улица — ×2');
         $s = $e->state();
         $s['props'][1] = ['owner' => 0, 'houses' => 0, 'mortgaged' => false];
+        $s['props'][2] = ['owner' => 0, 'houses' => 0, 'mortgaged' => false];
         $e = new Engine($s, self::T0 + 2);
-        self::assertTrue($e->rent(3) === 180, 'Рантье: вся группа — как с тремя домами');
-        self::expectError(fn() => $e->apply(101, ['action' => 'build', 'pos' => 3]), 'Рантье: строить нельзя');
+        self::assertTrue($e->rent(4) === self::R(4, 3), 'Рантье: вся группа — как с тремя домами');
+        self::expectError(fn() => $e->apply(101, ['action' => 'build', 'pos' => 4]), 'Рантье: строить нельзя');
 
         // Торги: свободная клетка сразу уходит с аукциона, купить по цене нельзя.
         $e = $mk('auction');
-        $e->forceDice(1, 2);
+        $e->forceDice(1, 3);
         $e->apply(101, ['action' => 'roll']);
         $s = $e->state();
-        self::assertTrue($s['phase'] === 'auction' && (int) $s['pending']['pos'] === 3, 'Торги: сразу аукцион');
+        self::assertTrue($s['phase'] === 'auction' && (int) $s['pending']['pos'] === 4, 'Торги: сразу аукцион');
         self::expectError(fn() => $e->apply(101, ['action' => 'buy']), 'Торги: прямая покупка запрещена');
 
         // Каждая версия доигрывается ботами.
@@ -150,18 +151,19 @@ final class EngineTest
         self::assertTrue(array_column($s['players'], 'team') === [0, 1, 0, 1], 'команды через одного');
         // Союзник не платит аренду; группа на двоих считается собранной.
         $s['props'][1] = ['owner' => 2, 'houses' => 0, 'mortgaged' => false];
-        $s['props'][3] = ['owner' => 0, 'houses' => 0, 'mortgaged' => false];
+        $s['props'][2] = ['owner' => 2, 'houses' => 0, 'mortgaged' => false];
+        $s['props'][4] = ['owner' => 0, 'houses' => 0, 'mortgaged' => false];
         $e = new Engine($s, self::T0 + 1);
         self::assertTrue($e->ownsGroup(0, 0) && $e->ownsGroup(2, 0) && !$e->ownsGroup(1, 0), 'группа собрана командой');
-        self::assertTrue($e->rent(3) === 8, 'двойная аренда за командную группу');
-        $e->forceDice(1, 2);
-        $e->apply(101, ['action' => 'roll']); // И1 на своей клетке 3
+        self::assertTrue($e->rent(4) === self::R(4, 0) * 2, 'двойная аренда за командную группу');
+        $e->forceDice(1, 3);
+        $e->apply(101, ['action' => 'roll']); // И1 на своей клетке 4
         $e->apply(101, ['action' => 'end_turn']);
-        $e->forceDice(2, 1);
-        $e->apply(102, ['action' => 'roll']); // И2 (команда Б) на клетке 3 — платит
-        self::assertTrue($e->state()['players'][1]['cash'] === 1500 - 8, 'сопернику аренда');
+        $e->forceDice(3, 1);
+        $e->apply(102, ['action' => 'roll']); // И2 (команда Б) на клетке 4 — платит
+        self::assertTrue($e->state()['players'][1]['cash'] === 1500 - self::R(4, 0) * 2, 'сопернику аренда');
         $e->apply(102, ['action' => 'end_turn']);
-        $e->forceDice(1, 2);
+        $e->forceDice(1, 3);
         $e->apply(103, ['action' => 'roll']); // И3 — союзник владельца
         self::assertTrue($e->state()['players'][2]['cash'] === 1500, 'союзнику аренды нет');
         // Подарок союзнику, но не сопернику.
@@ -241,11 +243,11 @@ final class EngineTest
         self::assertTrue(Engine::normalizeRules(['bot_level' => 'zzz'])['bot_level'] === 'normal', 'неизвестный уровень → обычный');
         $mk = static function (string $level): array {
             $s = Engine::create(Board::classic(), [['id' => 1, 'name' => 'Б1', 'bot' => true], ['id' => 2, 'name' => 'Б2', 'bot' => true]], ['bot_level' => $level], 'lvl', self::T0);
-            // Б2 владеет Липовой (1); Б1 стоит на Кленовой (3) — покупка закроет группу сопернику не даст, а перехватит.
-            $s['props'][1] = ['owner' => 1, 'houses' => 0, 'mortgaged' => false];
+            // Б2 владеет Береговой (7); Б1 стоит на Речной (8) — покупка не даст сопернику собрать группу.
+            $s['props'][7] = ['owner' => 1, 'houses' => 0, 'mortgaged' => false];
             $s['phase'] = 'buy';
-            $s['pending'] = ['type' => 'turn', 'pos' => 3, 'double' => false];
-            $s['players'][0]['cash'] = 200; // после покупки 140: меньше запаса обычного бота
+            $s['pending'] = ['type' => 'turn', 'pos' => 8, 'double' => false];
+            $s['players'][0]['cash'] = 200; // после покупки 90: меньше запаса обычного бота
             return $s;
         };
         self::assertTrue(Bot::decide($mk('normal'), 0)['action'] === 'decline', 'обычный бот бережёт запас');
@@ -318,22 +320,28 @@ final class EngineTest
         $board = Board::classic();
         $players = [['id' => 1, 'name' => 'Бот1', 'bot' => true], ['id' => 2, 'name' => 'Бот2', 'bot' => true]];
         $s = Engine::create($board, $players, [], 'trade-seed', self::T0);
-        // Коричневая группа: 1 и 3. У бота 1 — клетка 1, у бота 2 — клетка 3.
-        $s['props'][1] = ['owner' => 0, 'houses' => 0, 'mortgaged' => false];
-        $s['props'][3] = ['owner' => 1, 'houses' => 0, 'mortgaged' => false];
+        // Голубая группа: 7 и 8. У бота 1 — клетка 7, у бота 2 — клетка 8.
+        $s['props'][7] = ['owner' => 0, 'houses' => 0, 'mortgaged' => false];
+        $s['props'][8] = ['owner' => 1, 'houses' => 0, 'mortgaged' => false];
         $s['phase'] = 'act';
         $s['pending'] = ['type' => 'turn', 'double' => false];
         $cmd = Bot::decide($s, 0);
-        self::assertTrue(($cmd['action'] ?? '') === 'trade_offer' && $cmd['get'] === [3] && $cmd['to'] === 2, 'бот предлагает обмен для сбора группы');
+        self::assertTrue(($cmd['action'] ?? '') === 'trade_offer' && $cmd['get'] === [8] && $cmd['to'] === 2, 'бот предлагает обмен для сбора группы');
         $e = new Engine($s, self::T0 + 5);
         $e->apply(1, $cmd);
         $e = new Engine($e->state(), self::T0 + 7);
         $e->tick();
         $st = $e->state();
-        self::assertTrue($st['props'][3]['owner'] === 0, 'второй бот принимает выгодную сделку');
+        self::assertTrue($st['props'][8]['owner'] === 0, 'второй бот принимает выгодную сделку');
         // Повторно сразу не предлагает.
         $st['phase'] = 'act';
         self::assertTrue(Bot::tradeMove($st, 0) === null, 'бот не спамит предложениями');
+    }
+
+    /** Рента клетки классического поля: [без домов, 1–4 дома, отель]. */
+    private static function R(int $pos, int $i): int
+    {
+        return (int) Board::classic()['cells'][$pos]['rent'][$i];
     }
 
     private static function assertTrue(bool $cond, string $msg): void
@@ -357,11 +365,12 @@ final class EngineTest
     {
         $s = Engine::create(Board::classic(), [['id' => 1, 'name' => 'Я', 'bot' => false], ['id' => 2, 'name' => 'Бот', 'bot' => true]], [], 'adv', self::T0);
         $s['phase'] = 'buy';
-        $s['pending'] = ['type' => 'turn', 'pos' => 3, 'double' => false];
+        $s['pending'] = ['type' => 'turn', 'pos' => 2, 'double' => false];
         $s['props'][1] = ['owner' => 0, 'houses' => 0, 'mortgaged' => false];
+        $s['props'][4] = ['owner' => 0, 'houses' => 0, 'mortgaged' => false];
         $a = Bot::advice($s, 0);
         self::assertTrue(($a['action'] ?? '') === 'buy' && str_contains($a['text'], 'группу'), 'совет: брать улицу, собирающую группу');
-        unset($s['props'][1]);
+        unset($s['props'][1], $s['props'][4]);
         $s['players'][0]['cash'] = 100;
         self::assertTrue((Bot::advice($s, 0)['action'] ?? '') === 'decline', 'совет: беречь запас');
         $s['players'][0]['cash'] = 50;
@@ -394,14 +403,14 @@ final class EngineTest
     private static function testRollMovesAndOffersPurchase(): void
     {
         $e = self::newGame();
-        $e->forceDice(1, 2);
+        $e->forceDice(1, 3);
         $e->apply(101, ['action' => 'roll']);
         $s = $e->state();
-        self::assertTrue($s['players'][0]['pos'] === 3, 'фишка на клетке 3');
+        self::assertTrue($s['players'][0]['pos'] === 4, 'фишка на клетке 4');
         self::assertTrue($s['phase'] === 'buy', 'предложена покупка');
         $e->apply(101, ['action' => 'buy']);
         $s = $e->state();
-        self::assertTrue($s['props'][3]['owner'] === 0 && $s['players'][0]['cash'] === 1440, 'куплено за 60');
+        self::assertTrue($s['props'][4]['owner'] === 0 && $s['players'][0]['cash'] === 1430, 'куплено за 70');
         self::assertTrue($s['phase'] === 'act', 'после покупки — завершение хода');
         $e->apply(101, ['action' => 'end_turn']);
         self::assertTrue($e->state()['turn'] === 1, 'ход перешёл');
@@ -418,14 +427,15 @@ final class EngineTest
     private static function testRentIsChargedAutomatically(): void
     {
         $e = self::newGame();
-        $e->forceDice(1, 2, 1, 2);
+        $e->forceDice(1, 3, 1, 3);
         $e->apply(101, ['action' => 'roll']);
         $e->apply(101, ['action' => 'buy']);
         $e->apply(101, ['action' => 'end_turn']);
         $e->apply(102, ['action' => 'roll']);
         $s = $e->state();
-        self::assertTrue($s['players'][1]['cash'] === 1496 && $s['players'][0]['cash'] === 1444, 'рента 4 списана автоматически');
-        self::assertTrue($s['players'][0]['stats'] === ['buys' => 1, 'earned' => 4], 'счётчики: покупка и полученная аренда');
+        $r = self::R(4, 0);
+        self::assertTrue($s['players'][1]['cash'] === 1500 - $r && $s['players'][0]['cash'] === 1430 + $r, 'рента списана автоматически');
+        self::assertTrue($s['players'][0]['stats'] === ['buys' => 1, 'earned' => $r], 'счётчики: покупка и полученная аренда');
         self::assertTrue($s['phase'] === 'act', 'после ренты можно закончить ход');
     }
 
@@ -458,11 +468,11 @@ final class EngineTest
 
     private static function testDebtAndBankruptcyFinishesGame(): void
     {
-        $e = self::newGame(null, 2, ['start_cash' => 150]);
-        $e->forceDice(2, 2, 1, 2); // 4 — подоходный налог 200, денег 150
+        $e = self::newGame(null, 2, ['start_cash' => 100]);
+        $e->forceDice(2, 4); // 6 — городской сбор 120, денег 100
         $e->apply(101, ['action' => 'roll']);
         $s = $e->state();
-        self::assertTrue($s['phase'] === 'debt' && $s['pending']['amount'] === 200, 'долг за налог');
+        self::assertTrue($s['phase'] === 'debt' && $s['pending']['amount'] === 120, 'долг за налог');
         self::expectError(fn() => $e->apply(101, ['action' => 'pay_debt']), 'оплата без денег');
         $e->apply(101, ['action' => 'bankrupt']);
         $s = $e->state();
@@ -472,21 +482,21 @@ final class EngineTest
     private static function testTradeNeedsTargetConsent(): void
     {
         $e = self::newGame();
-        $e->forceDice(1, 2);
+        $e->forceDice(1, 3);
         $e->apply(101, ['action' => 'roll']);
         $e->apply(101, ['action' => 'buy']);
-        $e->apply(101, ['action' => 'trade_offer', 'to' => 102, 'give' => [3], 'get_cash' => 100]);
+        $e->apply(101, ['action' => 'trade_offer', 'to' => 102, 'give' => [4], 'get_cash' => 100]);
         $id = array_key_last($e->state()['trades']);
         self::expectError(fn() => $e->apply(101, ['action' => 'trade_accept', 'id' => $id]), 'принять свою сделку');
         $e->apply(102, ['action' => 'trade_accept', 'id' => $id]);
         $s = $e->state();
-        self::assertTrue($s['props'][3]['owner'] === 1 && $s['players'][0]['cash'] === 1540, 'сделка проведена с согласия второй стороны');
+        self::assertTrue($s['props'][4]['owner'] === 1 && $s['players'][0]['cash'] === 1530, 'сделка проведена с согласия второй стороны');
     }
 
     private static function testAuctionAfterDecline(): void
     {
         $e = self::newGame(null, 3);
-        $e->forceDice(1, 2);
+        $e->forceDice(1, 3);
         $e->apply(101, ['action' => 'roll']);
         $e->apply(101, ['action' => 'decline']);
         self::assertTrue($e->state()['phase'] === 'auction', 'аукцион');
@@ -495,7 +505,7 @@ final class EngineTest
         $e->apply(103, ['action' => 'pass']);
         $e->apply(101, ['action' => 'pass']);
         $s = $e->state();
-        self::assertTrue($s['props'][3]['owner'] === 1 && $s['players'][1]['cash'] === 1470, 'аукцион выиграл второй за 30');
+        self::assertTrue($s['props'][4]['owner'] === 1 && $s['players'][1]['cash'] === 1470, 'аукцион выиграл второй за 30');
         self::assertTrue($s['phase'] === 'act' && $s['turn'] === 0, 'ход вернулся первому');
     }
 
@@ -503,25 +513,26 @@ final class EngineTest
     {
         $e = self::newGame();
         $s = $e->state();
-        $s['props'][1] = ['owner' => 0, 'houses' => 0, 'mortgaged' => false];
-        $s['props'][3] = ['owner' => 0, 'houses' => 0, 'mortgaged' => false];
+        foreach ([1, 2, 4] as $pos) {
+            $s['props'][$pos] = ['owner' => 0, 'houses' => 0, 'mortgaged' => false];
+        }
         $e = new Engine($s, self::T0 + 2);
         $e->apply(101, ['action' => 'build', 'pos' => 1]);
         self::expectError(fn() => $e->apply(101, ['action' => 'build', 'pos' => 1]), 'неравномерная застройка');
-        $e->apply(101, ['action' => 'build', 'pos' => 3]);
-        self::assertTrue($e->state()['props'][3]['houses'] === 1, 'дом построен');
-        self::assertTrue($e->rent(3) === 20, 'рента с одним домом');
-        self::expectError(fn() => $e->apply(102, ['action' => 'build', 'pos' => 3]), 'строит не владелец');
+        $e->apply(101, ['action' => 'build', 'pos' => 2]);
+        $e->apply(101, ['action' => 'build', 'pos' => 4]);
+        self::assertTrue($e->state()['props'][4]['houses'] === 1, 'дом построен');
+        self::assertTrue($e->rent(4) === self::R(4, 1), 'рента с одним домом');
+        self::expectError(fn() => $e->apply(102, ['action' => 'build', 'pos' => 4]), 'строит не владелец');
     }
 
     private static function testThreeDoublesSendToJail(): void
     {
         $e = self::newGame();
         $e->forceDice(1, 1, 2, 2, 3, 3);
-        $e->apply(101, ['action' => 'roll']); // 2 — Казна
-        $phase = $e->state()['phase'];
-        if ($phase === 'debt') {
-            return; // карточка с платежом — тест неприменим к этому сиду
+        $e->apply(101, ['action' => 'roll']); // 2 — Кленовая
+        if ($e->state()['phase'] === 'buy') {
+            $e->apply(101, ['action' => 'buy']);
         }
         $e->apply(101, ['action' => 'end_turn']);
         self::assertTrue($e->state()['turn'] === 0 && $e->state()['phase'] === 'roll', 'дубль — бросок ещё раз');
@@ -542,7 +553,7 @@ final class EngineTest
     {
         $state = Engine::create(Board::classic(), [['id' => 1, 'name' => 'А'], ['id' => 2, 'name' => 'Б']], ['duration_minutes' => 1], 's', self::T0);
         $e = new Engine($state, self::T0 + 120);
-        $e->forceDice(1, 2);
+        $e->forceDice(1, 3);
         $e->apply(1, ['action' => 'roll']);
         $e->apply(1, ['action' => 'decline']);
         $e->apply(2, ['action' => 'pass']);

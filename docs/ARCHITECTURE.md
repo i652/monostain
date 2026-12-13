@@ -7,7 +7,7 @@
 | Слой | Файлы | Что делает |
 |---|---|---|
 | Правила | `src/Game/Engine.php` | Чистый движок без БД и времени «из воздуха»: `create()`, `apply()`, `tick()`, `view()`. Покрыт `tests/EngineTest.php`. |
-| Поле | `src/Game/Board.php` | Формат поля-графа, нормализация клеток, проверка `validate()`, встроенные поля `classic()` и `crossroads()`. |
+| Поле | `src/Game/Board.php` | Формат поля-графа, нормализация клеток, проверка `validate()`, встроенные поля `classic()` и `crossroads()` (своя раскладка, `BUILTIN_VERSION` — при смене `bin/migrate.php` перезаписывает их в базе). Колоды «Сюрприз» (`chance`) и «Фонд» (`chest`) — `Engine::deck()`. |
 | Боты | `src/Game/Bot.php` | Решения бота по текущей фазе; вызывается из `Engine::tick()`. |
 | Кубики | `src/Game/FairDice.php` | Честные кубики: commit–reveal (HMAC-SHA256 от зерна). |
 | Сервис | `src/Services/GameService.php` | Транзакции, блокировка партии, сохранение состояния, лобби, приглашения, чат, поля. |
