@@ -123,6 +123,89 @@ final class Bot
         return self::fallback($s, $pi);
     }
 
+    /**
+     * Совет человеку в учебной партии: что сделал бы обычный бот и почему.
+     * @return array{text:string, action?:string, to?:int, pos?:int}|null
+     */
+    public static function advice(array $s, int $pi): ?array
+    {
+        $p = $s['players'][$pi] ?? null;
+        if ($p === null || $p['out'] || $s['phase'] === 'finished') {
+            return null;
+        }
+        $cells = $s['board']['cells'];
+        $isTurn = (int) $s['turn'] === $pi;
+        switch ($s['phase']) {
+            case 'buy':
+                if (!$isTurn) {
+                    return null;
+                }
+                $pos = (int) $s['pending']['pos'];
+                $price = (int) $cells[$pos]['price'];
+                $left = (int) $p['cash'] - $price;
+                if ($left < 0) {
+                    return ['text' => 'Денег не хватает — откажитесь: улица уйдёт на аукцион.', 'action' => 'decline'];
+                }
+                if (self::completesGroup($s, $pi, $pos)) {
+                    return ['text' => 'Берите: эта улица собирает группу — аренда вырастет, можно строить дома.', 'action' => 'buy'];
+                }
+                if (self::blocksOpponent($s, $pi, $pos)) {
+                    return ['text' => 'Стоит взять: иначе соперник соберёт эту группу.', 'action' => 'buy'];
+                }
+                if ($left >= self::RESERVE) {
+                    return ['text' => 'Можно покупать: после покупки останется ' . $left . ' — хватит на аренду.', 'action' => 'buy'];
+                }
+                return ['text' => 'Осторожно: останется всего ' . $left . '. Лучше отказаться — на аукционе можно взять дешевле.', 'action' => 'decline'];
+            case 'branch':
+                if (!$isTurn) {
+                    return null;
+                }
+                $to = self::bestPath($s, $pi);
+                foreach ($s['pending']['options'] as $opt) {
+                    if ((int) $opt['to'] === $to) {
+                        $land = $cells[(int) $opt['land']] ?? null;
+                        return ['text' => 'Развилка: выгоднее путь, где вы встанете на «' . ($land['name'] ?? '?') . '».', 'action' => 'choose_path', 'to' => $to];
+                    }
+                }
+                return null;
+            case 'auction':
+                if (!in_array($pi, $s['pending']['active'] ?? [], true)) {
+                    return null;
+                }
+                $cell = $cells[(int) $s['pending']['pos']];
+                $key = self::completesGroup($s, $pi, (int) $s['pending']['pos']);
+                $limit = min((int) ($cell['price'] * ($key ? 1.5 : 0.9)), (int) $p['cash'] - self::RESERVE);
+                return $limit >= max(10, (int) $s['pending']['bid'] + 10)
+                    ? ['text' => 'Разумно поднимать ставку до ' . $limit . ($key ? ' — улица собирает вашу группу.' : '.')]
+                    : ['text' => 'Дальше дорого — пасуйте.', 'action' => 'pass'];
+            case 'debt':
+                if ((int) ($s['pending']['debtor'] ?? -1) !== $pi) {
+                    return null;
+                }
+                return ['text' => 'Не хватает денег: продайте дома или заложите самую дешёвую улицу без построек, потом оплатите долг.'];
+            case 'act':
+                if (!$isTurn) {
+                    return null;
+                }
+                $build = self::buildTarget($s, $pi, new Engine($s, time()));
+                if ($build !== null) {
+                    return ['text' => 'Группа собрана: постройте дом на «' . $cells[$build]['name'] . '» — аренда вырастет в разы.', 'pos' => $build];
+                }
+                return ['text' => 'Ход сделан — завершите его, если не хотите строить или торговаться.', 'action' => 'end_turn'];
+            case 'roll':
+                if (!$isTurn) {
+                    return null;
+                }
+                if ($p['jail'] > 0) {
+                    return $p['cash'] >= Engine::BAIL + 400
+                        ? ['text' => 'В тюрьме: денег достаточно — заплатите залог и продолжайте скупать улицы.', 'action' => 'pay_bail']
+                        : ['text' => 'В тюрьме: попробуйте выбросить дубль — залог сейчас дорог.', 'action' => 'roll'];
+                }
+                return null;
+        }
+        return null;
+    }
+
     /** Самое безопасное действие фазы. */
     public static function fallback(array $s, int $pi): array
     {

@@ -395,3 +395,9 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-trade-item:has(input:checked) { border-color: var(--ms-indigo); background: var(--ms-indigo-bg); }
 .ms-trade-item.is-off { opacity: .6; cursor: not-allowed; }
 .ms-trade-item__glyph { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--ms-surface-2); color: var(--ms-indigo-text); font-size: 16px; }
+
+/* ---- подсказки новичку */
+.ms-coach { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--ms-teal-bg); border: 1px solid var(--ms-teal); display: grid; gap: 6px; }
+.ms-coach p { margin: 0; color: var(--ms-text); }
+.ms-linkbtn { border: 0; background: none; padding: 0; color: var(--ms-indigo-text); text-decoration: underline; cursor: pointer; font: inherit; justify-self: start; }
+.ms-btn.is-advised { box-shadow: 0 0 0 3px var(--ms-teal); }
