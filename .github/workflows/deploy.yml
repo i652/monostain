@@ -33,7 +33,7 @@ jobs:
       - name: Тесты движка
         run: php tests/run.php
       - name: Скрипты деплоя
-        run: bash -n deploy/provision.sh && bash -n deploy/release.sh
+        run: bash -n deploy/provision.sh && bash -n deploy/release.sh && bash -n deploy/tick-cron.sh
 
   deploy:
     needs: test
