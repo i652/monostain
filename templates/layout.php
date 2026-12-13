@@ -22,10 +22,14 @@
   <meta name="apple-mobile-web-app-title" content="<?= __h('Моностейн') ?>">
   <script type="application/json" id="ms-i18n"><?= \Stain\I18n::clientJson() ?></script>
   <script src="/assets/i18n.js"></script>
-  <link rel="stylesheet" href="/assets/tokens.css">
-  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Unbounded:wght@500;700;800&display=swap">
+  <link rel="stylesheet" href="<?= \Stain\Util\Asset::url('/assets/tokens.css') ?>">
+  <link rel="stylesheet" href="<?= \Stain\Util\Asset::url('/assets/style.css') ?>">
+  <link rel="stylesheet" href="<?= \Stain\Util\Asset::url('/assets/site.css') ?>">
   <?php foreach (($pageStyles ?? []) as $href): ?>
-  <link rel="stylesheet" href="<?= htmlspecialchars((string) $href, ENT_QUOTES, 'UTF-8') ?>">
+  <link rel="stylesheet" href="<?= htmlspecialchars(\Stain\Util\Asset::url((string) $href), ENT_QUOTES, 'UTF-8') ?>">
   <?php endforeach; ?>
   <?php
   $ogUrl = $ogUrl ?? ($canonical ?? '');
@@ -68,110 +72,11 @@
       </div>
     </div>
   <?php endif; ?>
-  <header class="site-header">
-    <a class="brand-wrap" href="/">
-      <span class="brand">monostain</span>
-      <span class="brand-subtitle"><?= __h('Игра в недвижимость') ?></span>
-    </a>
-    <nav class="top-nav" id="top-nav">
-      <div class="top-nav-center">
-        <?php if ($viewer !== null): ?>
-          <a class="pill-link pill-link--nav" href="/game/new"><?= __h('Играть') ?></a>
-          <a class="pill-link pill-link--nav" href="/game"><?= __h('Мои игры') ?></a>
-          <a class="pill-link pill-link--nav" href="/watch"><?= __h('Смотреть') ?></a>
-          <a class="pill-link pill-link--nav" href="/friends"><?= __h('Друзья') ?></a>
-          <a class="pill-link pill-link--nav" href="/shop"><?= __h('Магазин') ?></a>
-          <?php if (($viewer['role'] ?? '') === 'admin'): ?>
-          <a class="pill-link pill-link--nav" href="/panel/game-boards"><?= __h('Поля') ?></a>
-          <?php endif; ?>
-        <?php endif; ?>
-      </div>
-      <div class="top-nav-right">
-        <?php if (in_array(($viewer['role'] ?? ''), ['admin', 'author'], true)): ?>
-          <a class="pill-link pill-link--new-post" href="/panel/posts/new"><?= __h('+ Новый пост') ?></a>
-          <a class="pill-link pill-link--nav" href="/profile"><?= __h('Профиль') ?></a>
-        <?php elseif (($viewer['role'] ?? '') === 'player'): ?>
-          <a class="pill-link pill-link--nav" href="/profile"><?= __h('Профиль') ?></a>
-        <?php endif; ?>
-        <?php if (($viewer['role'] ?? '') === 'admin'): ?>
-          <a class="pill-link pill-link--nav" href="/panel/posts"><?= __h('Панель') ?></a>
-        <?php endif; ?>
-        <?php if ($viewer !== null): ?>
-          <a class="pill-link pill-link--nav" href="/auth/logout"><?= __h('Выход') ?></a>
-        <?php else: ?>
-          <a class="pill-link pill-link--nav" href="#auth-popup"><?= __h('Вход') ?></a>
-        <?php endif; ?>
-      </div>
-    </nav>
-    <button class="burger-btn" id="burger-btn" aria-label="Menu" aria-expanded="false">
-      <span></span><span></span><span></span>
-    </button>
-  </header>
-  <main class="container">
+  <?php require __DIR__ . '/partials/site_header.php'; ?>
+  <main class="container site-main">
     <?= $content ?? '' ?>
   </main>
-  <footer class="footer">
-    <div class="footer__addr">
-      <h1 class="footer__logo"><a class="footer__logo-link" href="/">monostain</a></h1>
-      <p class="footer__subtitle"><?= __h('Игра в недвижимость') ?></p>
-      <div class="footer-controls">
-        <div class="theme-toggle-wrap" role="group" aria-label="<?= __h('Режим темы') ?>">
-          <button class="theme-toggle-btn" type="button" data-theme-mode="day" aria-label="<?= __h('Светлая тема') ?>" title="<?= __h('День') ?>">
-            <svg viewBox="0 0 24 24" width="16" height="16" focusable="false" aria-hidden="true">
-              <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/>
-              <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M19.1 4.9l-2.2 2.2M7.1 16.9l-2.2 2.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-            </svg>
-          </button>
-          <button class="theme-toggle-btn" type="button" data-theme-mode="night" aria-label="<?= __h('Тёмная тема') ?>" title="<?= __h('Ночь') ?>">
-            <svg viewBox="0 0 24 24" width="16" height="16" focusable="false" aria-hidden="true">
-              <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-            </svg>
-          </button>
-        </div>
-        <?php $msLangBack = rawurlencode((string) ($_SERVER['REQUEST_URI'] ?? '/')); ?>
-        <div class="theme-toggle-wrap lang-toggle" role="group" aria-label="<?= __h('Язык') ?>">
-          <?php foreach (['ru' => 'RU', 'en' => 'EN'] as $code => $label): ?>
-          <a class="theme-toggle-btn lang-toggle__btn<?= \Stain\I18n::lang() === $code ? ' is-active' : '' ?>" href="/lang/<?= $code ?>?back=<?= $msLangBack ?>" hreflang="<?= $code ?>" lang="<?= $code ?>"<?= \Stain\I18n::lang() === $code ? ' aria-current="true"' : '' ?>><?= $label ?></a>
-          <?php endforeach; ?>
-        </div>
-        <a class="pill-link pill-link--feedback" href="/feedback"><?= __h('Напишите нам') ?></a>
-      </div>
-    </div>
-
-    <ul class="footer__nav">
-      <li class="nav__item">
-        <h2 class="nav__title"><?= __h('Игра') ?></h2>
-        <ul class="nav__ul">
-          <li><a href="/game/new"><?= __h('Играть') ?></a></li>
-          <li><a href="/rating"><?= __h('Рейтинг') ?></a></li>
-          <li><a href="/tournaments"><?= __h('Турниры') ?></a></li>
-          <li><a href="/clubs"><?= __h('Клубы') ?></a></li>
-          <li><a href="/shop"><?= __h('Магазин') ?></a></li>
-        </ul>
-      </li>
-      <li class="nav__item">
-        <h2 class="nav__title"><?= __h('Информация') ?></h2>
-        <ul class="nav__ul">
-          <li><a href="/"><?= __h('Об игре') ?></a></li>
-          <li><a href="/feedback"><?= __h('Напишите нам') ?></a></li>
-          <li><a href="/site-map"><?= __h('Карта сайта') ?></a></li>
-          <?php if (\Stain\Legal::enabled()): ?>
-          <li><a href="/offer"><?= __h('Оферта') ?></a></li>
-          <li><a href="/refunds"><?= __h('Возврат') ?></a></li>
-          <li><a href="/privacy"><?= __h('Персональные данные') ?></a></li>
-          <?php endif; ?>
-        </ul>
-      </li>
-    </ul>
-
-    <div class="legal">
-      <p><?= __h('© 2026 Моностейн. Все права защищены.') ?></p>
-      <?php if (\Stain\Legal::enabled()): ?><p class="footer__requisites"><?= htmlspecialchars(\Stain\Legal::requisites(), ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
-      <div class="legal__links">
-        <span><?= __h('Сделано с') ?> <span class="heart" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M12 21s-6.7-4.35-9.2-7.73C.97 10.86 1.2 7.54 3.52 5.9a5.05 5.05 0 0 1 6.48.69L12 8.65l2-2.06a5.05 5.05 0 0 1 6.48-.69c2.32 1.64 2.55 4.96.72 7.37C18.7 16.65 12 21 12 21Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span> <?= __h('в России') ?></span>
-      </div>
-    </div>
-  </footer>
+  <?php require __DIR__ . '/partials/site_footer.php'; ?>
   <script src="/assets/ui-dialog.js"></script>
   <?php if (($viewer ?? null) === null): ?>
   <script src="/assets/auth-register.js" defer></script>
@@ -181,6 +86,7 @@
   <script src="/assets/draft-post.js"></script>
   <script src="/assets/auth-popup.js"></script>
   <script src="/assets/theme.js"></script>
+  <script src="<?= \Stain\Util\Asset::url('/assets/site-nav.js') ?>" defer></script>
   <script src="/assets/pwa.js" defer></script>
   <?php if (($viewer ?? null) !== null): ?>
   <script src="/assets/turn-signal.js" defer></script>
@@ -190,7 +96,7 @@
   <script src="/assets/active-game.js" defer></script>
   <?php endif; ?>
   <?php foreach (($pageScripts ?? []) as $src): ?>
-  <script src="<?= htmlspecialchars((string) $src, ENT_QUOTES, 'UTF-8') ?>" defer></script>
+  <script src="<?= htmlspecialchars(\Stain\Util\Asset::url((string) $src), ENT_QUOTES, 'UTF-8') ?>" defer></script>
   <?php endforeach; ?>
 </body>
 </html>
