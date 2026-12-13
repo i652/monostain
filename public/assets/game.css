@@ -200,6 +200,7 @@ body.is-game .footer, body.is-editor .footer { display: none; }
 .ms-frame-prev { width: 48px; height: 48px; border-radius: 50%; background: var(--ms-surface); border: 3px solid var(--ms-line); }
 .ms-frame--plus { border-color: var(--ms-indigo); box-shadow: 0 0 0 3px var(--ms-indigo-bg); }
 .ms-frame--season { border-color: var(--ms-amber); box-shadow: 0 0 0 3px var(--ms-amber-bg); }
+.ms-frame--friend { border-color: var(--ms-ok); box-shadow: 0 0 0 3px var(--ms-indigo-bg); }
 .ms-frame--cup { border-color: var(--ms-amber); box-shadow: 0 0 0 2px var(--ms-amber), 0 0 0 5px var(--ms-amber-bg); }
 .ms-progress { height: 10px; border-radius: 99px; background: var(--ms-bg); border: 1px solid var(--ms-line); overflow: hidden; }
 .ms-progress > span { display: block; height: 100%; background: var(--ms-amber); }
@@ -481,4 +482,9 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-ach__item.is-locked .ms-ach__icon { filter: grayscale(1); }
 .ms-ach__icon { font-size: 24px; line-height: 1; }
 .ms-ach-new { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+
+/* Приглашение друзей */
+.ms-invite { display: grid; gap: 8px; }
+.ms-invite__row { display: flex; gap: 8px; flex-wrap: wrap; }
+.ms-invite__row input { flex: 1 1 240px; min-width: 0; font: inherit; padding: 8px 10px; border: 1px solid var(--ms-line); border-radius: 8px; background: var(--ms-bg); color: var(--ms-text); }
 
