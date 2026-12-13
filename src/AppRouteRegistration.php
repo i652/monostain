@@ -454,6 +454,17 @@ trait AppRouteRegistration
         $r->map('POST', '#^/api/v1/pay/emulator/([a-f0-9-]{36})$#', function (array $m): void {
             $this->handlePaymentEmulatorApi($m[1]);
         });
+        $r->map('GET', '#^/panel/status$#', function (): void {
+            $this->renderStatus();
+        });
+        $r->map('GET', '#^/api/v1/admin/status$#', function (): void {
+            $actor = $this->requireAuth();
+            if (($actor['role'] ?? '') !== 'admin') {
+                throw new \RuntimeException('Forbidden');
+            }
+            header('Cache-Control: no-store');
+            $this->respondJson((new \Stain\Services\StatusService(\Stain\Database::pdo()))->snapshot());
+        });
         $r->map('GET', '#^/api/v1/health$#', function (): void {
             $this->handleHealthApi();
         });

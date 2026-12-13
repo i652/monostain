@@ -644,3 +644,10 @@ CREATE TABLE IF NOT EXISTS referrals (
   rewarded_at TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS idx_referrals_referrer ON referrals (referrer_id, rewarded_at);
+
+-- Пульс фоновых процессов (bin/tick.php, bin/ws.php) для страницы состояния и /api/v1/health.
+CREATE TABLE IF NOT EXISTS app_heartbeats (
+  name VARCHAR(20) PRIMARY KEY,
+  at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  info JSONB NOT NULL DEFAULT '{}'::jsonb
+);

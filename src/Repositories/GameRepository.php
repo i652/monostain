@@ -858,12 +858,18 @@ final class GameRepository
     }
 
     /** Идущие партии, которым пора «походить» (боты, истёкшие таймеры). */
-    public function listDueGameIds(int $limit = 50): array
+    /** Партии, которым пора сделать шаг. При $shards > 1 — только своя доля (несколько bin/tick.php параллельно). */
+    public function listDueGameIds(int $limit = 50, int $shard = 0, int $shards = 1): array
     {
+        $part = $shards > 1 ? ' AND mod(abs(hashtext(id::text)), :n) = :k' : '';
         $stmt = $this->pdo->prepare(
-            "SELECT id FROM games WHERE status = 'active' AND tick_at IS NOT NULL AND tick_at <= NOW() ORDER BY tick_at ASC LIMIT :limit"
+            "SELECT id FROM games WHERE status = 'active' AND tick_at IS NOT NULL AND tick_at <= NOW(){$part} ORDER BY tick_at ASC LIMIT :limit"
         );
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        if ($shards > 1) {
+            $stmt->bindValue(':n', $shards, PDO::PARAM_INT);
+            $stmt->bindValue(':k', $shard, PDO::PARAM_INT);
+        }
         $stmt->execute();
         return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN) ?: []);
     }

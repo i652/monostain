@@ -11,7 +11,11 @@ declare(strict_types=1);
  */
 require_once dirname(__DIR__) . '/src/bootstrap.php';
 
-$lockFile = sys_get_temp_dir() . '/monostain-tick.lock';
+// Больше ~250 одновременных партий с ботами — запускайте несколько долей: TICK_SHARDS=2, затем
+// `php bin/tick.php 55 0` и `php bin/tick.php 55 1`. Турниры, рассылка и пульс — только у доли 0.
+$shards = max(1, min(16, (int) \Stain\Config::get('TICK_SHARDS', '1')));
+$shard = max(0, min($shards - 1, (int) ($argv[2] ?? 0)));
+$lockFile = sys_get_temp_dir() . '/monostain-tick' . ($shard > 0 ? '-' . $shard : '') . '.lock';
 $lock = fopen($lockFile, 'c');
 if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
     exit(0); // предыдущий запуск ещё работает
@@ -45,9 +49,29 @@ $stillMyTurn = static fn(int $userId, string $gameId): bool => $service->isUsers
 $seconds = max(1, min(300, (int) ($argv[1] ?? 55)));
 $deadline = microtime(true) + $seconds;
 $total = 0;
+$lastBeat = 0;
 while (microtime(true) < $deadline) {
     $started = microtime(true);
-    $total += $service->tickDueGames(100);
+    // Пачками по 100, пока есть очередь и не вышла секунда цикла.
+    do {
+        $n = $service->tickDueGames(100, $shard, $shards);
+        $total += $n;
+    } while ($n === 100 && microtime(true) - $started < 0.9);
+    if ($shard > 0) {
+        $sleep = 1.0 - (microtime(true) - $started);
+        if ($sleep > 0) {
+            usleep((int) ($sleep * 1_000_000));
+        }
+        continue;
+    }
+    if (time() - $lastBeat >= 10) {
+        $lastBeat = time();
+        try {
+            \Stain\Services\StatusService::beat($pdo, 'tick', ['steps' => $total, 'step_ms' => (int) round((microtime(true) - $started) * 1000)]);
+        } catch (\Throwable $e) {
+            \Stain\Log::exception($e, 'tick: пульс');
+        }
+    }
     try {
         $tournaments->process();
     } catch (\Throwable $e) {
