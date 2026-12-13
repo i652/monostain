@@ -243,89 +243,25 @@ EOF
 chmod 440 "/etc/sudoers.d/$APP"
 visudo -cf "/etc/sudoers.d/$APP" >/dev/null
 
+# Команды от пользователя monostain не должны стартовать из /root, куда у него нет доступа.
+cd /
+say "Код из GitHub ($REPO, ветка $BRANCH)"
+SRC=$(mktemp -d /tmp/monostain-src.XXXXXX)
+trap 'rm -rf -- "$SRC"' EXIT
+curl -fsSL --retry 3 "https://codeload.github.com/$REPO/tar.gz/refs/heads/$BRANCH" | tar -xz --strip-components=1 -C "$SRC"
+chmod 755 "$SRC"
+
 say "Nginx: сайт $SERVER_NAME"
-VHOST=/etc/nginx/sites-available/$APP.conf
-cat > "$VHOST" <<'EOF'
-map $http_upgrade $monostain_connection_upgrade {
-  default upgrade;
-  ''      close;
-}
-
-server {
-  # Сервер выделен под Моностейн: отвечаем на любой адрес, в том числе по IP до обновления DNS.
-  listen 80 default_server;
-  listen [::]:80 default_server;
-  server_name __SERVER_NAMES__;
-  # Один адрес сайта: WebSocket сверяет Origin с APP_URL, поэтому www уводим на основной домен.
-  if ($host = www.__SERVER_NAME__) {
-    return 301 $scheme://__SERVER_NAME__$request_uri;
-  }
-  root /srv/monostain/current/public;
-  index index.php;
-  client_max_body_size 14m;
-  server_tokens off;
-
-  access_log /var/log/nginx/monostain.access.log;
-  error_log /var/log/nginx/monostain.error.log;
-
-  gzip on;
-  gzip_types text/css application/javascript application/json image/svg+xml application/manifest+json;
-
-  add_header X-Content-Type-Options nosniff always;
-  add_header Referrer-Policy strict-origin-when-cross-origin always;
-
-  # Service worker и манифест не кэшировать надолго: иначе обновления приложения застрянут.
-  location = /sw.js {
-    add_header Cache-Control "no-cache";
-    try_files $uri =404;
-  }
-  location = /manifest.webmanifest {
-    default_type application/manifest+json;
-    add_header Cache-Control "no-cache";
-    try_files $uri =404;
-  }
-
-  # WebSocket-сервер (bin/ws.php, сервис monostain-ws).
-  location /ws {
-    proxy_pass http://127.0.0.1:8091;
-    proxy_http_version 1.1;
-    proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection $monostain_connection_upgrade;
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_read_timeout 3600s;
-    proxy_send_timeout 3600s;
-  }
-
-  location / {
-    try_files $uri /index.php?$query_string;
-  }
-
-  location ~ \.php$ {
-    try_files $fastcgi_script_name =404;
-    include fastcgi_params;
-    # realpath: после переключения симлинка current PHP сразу видит новый релиз.
-    fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
-    fastcgi_param DOCUMENT_ROOT $realpath_root;
-    fastcgi_pass unix:/run/php/monostain-fpm.sock;
-    fastcgi_read_timeout 60s;
-  }
-
-  location ~ /\. {
-    deny all;
-  }
-}
+install -m 0755 "$SRC/deploy/https.sh" "/usr/local/sbin/$APP-https"
+install -d -m 0755 /etc/$APP
+cat > "/etc/$APP/https.env" <<EOF
+DOMAIN=$DOMAIN
+EMAIL=$EMAIL
+PUBLIC_IP=$PUBLIC_IP
+ENV_FILE=$ENV_FILE
 EOF
-SERVER_NAMES=$SERVER_NAME
-if [[ -n "$DOMAIN" ]]; then SERVER_NAMES="$DOMAIN www.$DOMAIN $PUBLIC_IP"; fi
-sed -i "s/__SERVER_NAMES__/$SERVER_NAMES/; s/__SERVER_NAME__/$SERVER_NAME/g" "$VHOST"
-ln -sfn "$VHOST" "/etc/nginx/sites-enabled/$APP.conf"
-# Стандартная заглушка nginx тоже претендует на default_server — убираем её (сервер выделенный).
-rm -f /etc/nginx/sites-enabled/default
-nginx -t
-systemctl reload nginx
+install -m 0755 "$SRC/deploy/nginx-site.sh" "/usr/local/sbin/$APP-nginx"
+"/usr/local/sbin/$APP-nginx"
 
 say "Cron: тик партий и ночная копия базы"
 cat > "/etc/cron.d/$APP" <<EOF
@@ -353,14 +289,6 @@ else
   fi
 fi
 ufw status | head -8
-
-# Команды от пользователя monostain не должны стартовать из /root, куда у него нет доступа.
-cd /
-say "Код из GitHub ($REPO, ветка $BRANCH)"
-SRC=$(mktemp -d /tmp/monostain-src.XXXXXX)
-trap 'rm -rf -- "$SRC"' EXIT
-curl -fsSL --retry 3 "https://codeload.github.com/$REPO/tar.gz/refs/heads/$BRANCH" | tar -xz --strip-components=1 -C "$SRC"
-chmod 755 "$SRC"
 
 say "Автообновление из GitHub раз в 10 минут"
 cat > "/etc/systemd/system/$APP-update.service" <<EOF
@@ -390,14 +318,6 @@ WantedBy=timers.target
 EOF
 
 say "HTTPS: сертификат выпустится сам, как только DNS укажет на сервер"
-install -m 0755 "$SRC/deploy/https.sh" "/usr/local/sbin/$APP-https"
-install -d -m 0755 /etc/$APP
-cat > "/etc/$APP/https.env" <<EOF
-DOMAIN=$DOMAIN
-EMAIL=$EMAIL
-PUBLIC_IP=$PUBLIC_IP
-ENV_FILE=$ENV_FILE
-EOF
 cat > "/etc/systemd/system/$APP-https.service" <<EOF
 [Unit]
 Description=Моностейн: выпуск сертификата HTTPS, когда DNS готов

@@ -8,8 +8,34 @@ source /etc/monostain/https.env   # DOMAIN, EMAIL, PUBLIC_IP, ENV_FILE
 [[ -n "${DOMAIN:-}" ]] || exit 0
 VHOST=/etc/nginx/sites-available/monostain.conf
 
-if [[ -d "/etc/letsencrypt/live/$DOMAIN" ]] && grep -q ssl_certificate "$VHOST" \
-  && grep -q "^APP_URL=https://$DOMAIN$" "$ENV_FILE"; then
+switch_to_https() {
+  # Конфиг nginx пишет только monostain-nginx; certbot его не трогает.
+  /usr/local/sbin/monostain-nginx
+  # WebSocket сверяет Origin с APP_URL, cookie только по https.
+  if ! grep -q "^APP_URL=https://$DOMAIN$" "$ENV_FILE"; then
+    sed -i -E "s|^APP_URL=.*|APP_URL=https://$DOMAIN|; s|^AUTH_COOKIE_SECURE=.*|AUTH_COOKIE_SECURE=1|" "$ENV_FILE"
+    systemctl restart monostain-ws 2>/dev/null || true
+  fi
+  echo "HTTPS включён: https://$DOMAIN"
+}
+
+# Сертификат, выпущенный раньше плагином nginx, продлеваем через webroot: плагин при продлении
+# переписал бы наш конфиг nginx.
+fix_renewal() {
+  local f="/etc/letsencrypt/renewal/$DOMAIN.conf"
+  [[ -f "$f" ]] || return 0
+  grep -q '^authenticator = webroot' "$f" && return 0
+  sed -i -E '/^installer = /d; s|^authenticator = .*|authenticator = webroot\nwebroot_path = /var/www/letsencrypt,\nrenew_hook = systemctl reload nginx|' "$f"
+  printf '\n[[webroot_map]]\n%s = /var/www/letsencrypt\nwww.%s = /var/www/letsencrypt\n' "$DOMAIN" "$DOMAIN" >> "$f"
+  echo "Продление сертификата переведено на webroot"
+}
+
+if [[ -f "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" ]]; then
+  fix_renewal
+  if grep -q ssl_certificate "$VHOST" && grep -q "^APP_URL=https://$DOMAIN$" "$ENV_FILE"; then
+    exit 0
+  fi
+  switch_to_https
   exit 0
 fi
 
@@ -32,12 +58,10 @@ fi
 EMAIL_ARGS=(--register-unsafely-without-email)
 if [[ -n "${EMAIL:-}" ]]; then EMAIL_ARGS=(-m "$EMAIL"); fi
 
-if certbot --nginx "${NAMES[@]}" --cert-name "$DOMAIN" --expand --non-interactive --agree-tos \
-  "${EMAIL_ARGS[@]}" --redirect --keep-until-expiring; then
-  # WebSocket сверяет Origin с APP_URL, cookie только по https.
-  sed -i -E "s|^APP_URL=.*|APP_URL=https://$DOMAIN|; s|^AUTH_COOKIE_SECURE=.*|AUTH_COOKIE_SECURE=1|" "$ENV_FILE"
-  systemctl restart monostain-ws 2>/dev/null || true
-  echo "HTTPS включён: https://$DOMAIN"
+if certbot certonly --webroot -w /var/www/letsencrypt "${NAMES[@]}" --cert-name "$DOMAIN" --expand \
+  --non-interactive --agree-tos "${EMAIL_ARGS[@]}" --keep-until-expiring \
+  --deploy-hook "systemctl reload nginx"; then
+  switch_to_https
 else
   echo "certbot не смог выпустить сертификат, повторю через 5 минут" >&2
   exit 1

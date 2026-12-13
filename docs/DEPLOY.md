@@ -130,6 +130,7 @@ YANDEX_CLIENT_SECRET=...
 - `deploy/install.sh` — установка и настройка сервера одной командой (root; повторный запуск безопасен).
 - `deploy/update.sh` — автообновление из GitHub (таймер `monostain-update`, пользователь `monostain`).
 - `deploy/release.sh` — выкладка одного релиза: тесты, миграции, переключение, проверка, откат.
-- `deploy/https.sh` — выпуск сертификата, когда DNS готов (таймер `monostain-https`, root).
+- `deploy/https.sh` — выпуск сертификата через webroot, когда DNS готов (таймер `monostain-https`, root).
+- `deploy/nginx-site.sh` — весь конфиг nginx Моностейна (`/usr/local/sbin/monostain-nginx`): до сертификата сайт на 80, после него — 80 → https, сайт на 443.
 - `deploy/tick-cron.sh` — cron партий по числу долей `TICK_SHARDS`.
 - `.github/workflows/tests.yml` — тесты на GitHub для каждого push и PR.
