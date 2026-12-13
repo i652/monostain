@@ -834,3 +834,8 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 :where(body:not(.is-game):not(.is-editor)) .ms h2 { font-size: var(--ms-fs-20); }
 :where(body:not(.is-game):not(.is-editor)) .ms .ms-topbar:has(> h1) { gap: var(--ms-space-3) var(--ms-space-5); margin-bottom: var(--ms-space-2); }
 .ms h1.ms-topbar__title { font: var(--ms-fw-black) var(--ms-fs-display)/1.08 var(--ms-font-display); letter-spacing: -0.02em; margin-right: auto; }
+/* Серия входов в узкой колонке лобби: без слова «день», цифры крупнее */
+.ms-play__aside .ms-streak__days { gap: var(--ms-space-1); }
+.ms-play__aside .ms-streak__day { padding: var(--ms-space-2) 2px; }
+.ms-play__aside .ms-streak__word { display: none; }
+@media (max-width: 1000px) { .ms-play__aside .ms-streak__word { display: inline; } }
