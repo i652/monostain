@@ -10,9 +10,60 @@ $formatDate = static function (?string $raw): string {
     $dt = new DateTimeImmutable($raw);
     return $dt->format('d.m.Y \в H:i');
 };
+$pageStyles = ['/assets/game.css'];
+$playHref = $viewer !== null ? '/game/new' : '#auth-popup';
 ob_start();
 ?>
+<div class="ms ms-landing">
+  <section class="ms-hero ms-landing__hero">
+    <div>
+      <h1><?= __h('Моностейн — экономическая игра онлайн') ?></h1>
+      <p><?= __h('Покупайте улицы, стройте дома и отели, договаривайтесь с соперниками. А на перекрёстках выбирайте путь сами: короткий или выгодный.') ?></p>
+    </div>
+    <div class="ms-action__row">
+      <a class="ms-btn ms-btn--amber ms-btn--big" href="<?= $playHref ?>"><?= __h('Играть бесплатно') ?></a>
+      <?php if ($viewer !== null): ?>
+        <a class="ms-btn ms-btn--ghost ms-btn--big" href="/rating"><?= __h('Рейтинговая') ?></a>
+      <?php endif; ?>
+    </div>
+  </section>
 
+  <section class="ms-landing__grid" aria-label="<?= __h('Чем хороша игра') ?>">
+    <div class="ms-card ms-landing__item">
+      <span class="ms-landing__icon" aria-hidden="true">⑂</span>
+      <h2><?= __h('Перекрёстки на поле') ?></h2>
+      <p><?= __h('Не только круг: на развилках вы видите оба маршрута и куда попадёте, и выбираете путь в один клик.') ?></p>
+    </div>
+    <div class="ms-card ms-landing__item">
+      <span class="ms-landing__icon" aria-hidden="true">👥</span>
+      <h2><?= __h('От 1 до 8 игроков') ?></h2>
+      <p><?= __h('Позовите друзей ссылкой, а свободные места займут боты трёх уровней. Партию можно ограничить по времени.') ?></p>
+    </div>
+    <div class="ms-card ms-landing__item">
+      <span class="ms-landing__icon" aria-hidden="true">⚖</span>
+      <h2><?= __h('Восемь версий правил') ?></h2>
+      <p><?= __h('Классика с домами и отелями, блиц, рантье, команды 2×2, кредиты, торги — выберите при создании стола.') ?></p>
+    </div>
+    <div class="ms-card ms-landing__item">
+      <span class="ms-landing__icon" aria-hidden="true">🎲</span>
+      <h2><?= __h('Честные кубики') ?></h2>
+      <p><?= __h('После партии любой может проверить, что броски не подкручены. Магазин только с оформлением — без преимуществ в игре.') ?></p>
+    </div>
+  </section>
+
+  <section class="ms-card ms-landing__steps">
+    <h2><?= __h('Как начать') ?></h2>
+    <ol>
+      <li><?= __h('Зарегистрируйтесь — почта и пароль, или VK ID и Яндекс ID, если они подключены.') ?></li>
+      <li><?= __h('Нажмите «Быстрая игра»: свободный стол или новая партия с ботами за пару секунд.') ?></li>
+      <li><?= __h('Первые партии идут с подсказками: что делать на каждом шаге и выгодна ли покупка.') ?></li>
+    </ol>
+  </section>
+</div>
+
+<?php if ($posts !== []): ?>
+<h2 class="ms-landing__news"><?= __h('Новости') ?></h2>
+<?php endif; ?>
 <section class="post-list" id="post-list" data-category-slug="">
   <?php foreach ($posts as $idx => $item): ?>
     <?php
