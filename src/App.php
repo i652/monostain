@@ -1230,6 +1230,7 @@ final class App
         $boardTemplates = $this->gameService->listBoardTemplatesForNewGame($viewer);
         $openGames = $this->gameService->listOpenGames((int) $viewer['sub']);
         $streak = $this->shopService->streakView((int) $viewer['sub']);
+        $weeklyEvent = \Stain\Game\WeeklyEvent::current();
         $title = 'Лобби - Моностейн';
         $description = 'Быстрая игра, открытые столы и создание своей игры';
         require dirname(__DIR__) . '/templates/game_lobby.php';

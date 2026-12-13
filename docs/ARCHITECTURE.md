@@ -145,6 +145,10 @@ roll → (branch)* → buy | auction | debt | act → act → следующий
 
 `POST /api/v1/game/{id}/react {code}` → `GameService::postReaction` (список `REACTIONS`, пауза `REACTION_PAUSE`). Запись — строка чата `kind='react'`; `visibleChat` отдаёт `kind`, клиент показывает всплывающий эмодзи (`S.pops`) и не считает реакцию непрочитанным сообщением.
 
+## События недели
+
+`WeeklyEvent::current()` выбирает событие по номеру недели (МСК). `createGame` с `event: true` строит правила через `WeeklyEvent::rules()` → `Engine::normalizeRules(['mode'=>'classic','event'=>код])`; поправка применяется после `fixed` версии правил, поэтому переживает повторную нормализацию. `settings.event` хранит код, неделю и название; `awardSeasonXp` добавляет бонус при `round >= MIN_ROUNDS`.
+
 ## Web Push
 
 `GameService::persist` ставит в `push_queue` «ваш ход» для людей с ожидающим действием; `createInvite` — «друг зовёт». `bin/tick.php` вызывает `PushService::deliverDue`, который перед отправкой «вашего хода» ещё раз проверяет, что ход всё ещё за игроком и игрок не онлайн. Включается при заданных `VAPID_PUBLIC_KEY` и `VAPID_PRIVATE_PEM`; клиент видит ключ в `<meta name="ms-push-key">`.
