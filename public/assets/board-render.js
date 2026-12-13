@@ -107,11 +107,12 @@
     this.shown = {}; // показанная позиция фишки игрока
     this.anim = {};
     this.board = null;
+    this.sx = S; // ширина клетки: на широком экране клетки шире, чем выше (высота всегда S)
   }
 
   Board.prototype.center = function (pos) {
     var c = this.board.cells[pos];
-    return { x: (c.x - this.b.minX) * (S + GAP) + S / 2, y: (c.y - this.b.minY) * (S + GAP) + S / 2 };
+    return { x: (c.x - this.b.minX) * (this.sx + GAP) + this.sx / 2, y: (c.y - this.b.minY) * (S + GAP) + S / 2 };
   };
 
   Board.prototype.setBoard = function (board) {
@@ -123,8 +124,10 @@
     this.tokenNodes = {};
     this.shown = {};
     var list = entries(board.cells).map(function (e) { return e[1]; });
+    if (this.opts.grid) this.sx = S;
+    var SX = this.sx;
     this.b = this.opts.grid ? { minX: 0, minY: 0, maxX: this.opts.grid.w - 1, maxY: this.opts.grid.h - 1 } : bounds(list);
-    var w = (this.b.maxX - this.b.minX + 1) * (S + GAP) - GAP;
+    var w = (this.b.maxX - this.b.minX + 1) * (SX + GAP) - GAP;
     var h = (this.b.maxY - this.b.minY + 1) * (S + GAP) - GAP;
     svg.setAttribute('viewBox', '-6 -6 ' + (w + 12) + ' ' + (h + 12));
     svg.setAttribute('class', (svg.getAttribute('class') || '').replace(/\bms-board\b/, '') + ' ms-board');
@@ -146,9 +149,9 @@
     }
     // Иллюстрация тематического поля — во внутренней области кольца, под клетками.
     if (typeof board.art === 'string' && /^\/assets\/boards\/[a-z0-9_-]+\.(svg|webp|png)$/.test(board.art) && !this.opts.grid) {
-      var ix = S + GAP, iw = w - 2 * (S + GAP), ih = h - 2 * (S + GAP);
+      var ix = SX + GAP, iy = S + GAP, iw = w - 2 * (SX + GAP), ih = h - 2 * (S + GAP);
       if (iw > 0 && ih > 0) {
-        var art = el('image', { class: 'ms-board-art', x: ix, y: ix, width: iw, height: ih, preserveAspectRatio: 'xMidYMid slice' }, svg);
+        var art = el('image', { class: 'ms-board-art', x: ix, y: iy, width: iw, height: ih, preserveAspectRatio: 'xMidYMid slice' }, svg);
         art.setAttribute('href', board.art);
       }
     }
@@ -185,8 +188,9 @@
         var ux = dx / len;
         var uy = dy / len;
         // Соседние клетки: короткая стрелка через зазор, не перекрывая текст.
-        var start = far ? S / 2 : S / 2 - 4;
-        var end = far ? S / 2 + 4 : S / 2 - 8;
+        var half = Math.abs(ux) * SX / 2 + Math.abs(uy) * S / 2;
+        var start = far ? half : half - 4;
+        var end = far ? half + 4 : half - 8;
         el('line', {
           x1: p1.x + ux * start, y1: p1.y + uy * start,
           x2: p2.x - ux * end, y2: p2.y - uy * end,
@@ -196,7 +200,7 @@
       });
       if (outs.length > 1) {
         var p = self.center(from);
-        var g = el('g', { class: 'ms-fork', transform: 'translate(' + (p.x + S / 2 - 14) + ',' + (p.y - S / 2 + 14) + ')' }, self.gMarks);
+        var g = el('g', { class: 'ms-fork', transform: 'translate(' + (p.x + SX / 2 - 14) + ',' + (p.y - S / 2 + 14) + ')' }, self.gMarks);
         el('circle', { r: '11' }, g);
         var t = el('text', { 'text-anchor': 'middle', y: '5' }, g);
         t.textContent = '⑂';
@@ -206,19 +210,20 @@
 
   Board.prototype.drawCell = function (pos, c) {
     var self = this;
-    var x = (c.x - this.b.minX) * (S + GAP);
+    var SX = this.sx;
+    var x = (c.x - this.b.minX) * (SX + GAP);
     var y = (c.y - this.b.minY) * (S + GAP);
     var g = el('g', { class: 'ms-cell ms-cell--' + c.type, transform: 'translate(' + x + ',' + y + ')', 'data-pos': pos }, this.gCells);
-    el('rect', { class: 'ms-cell__bg', width: S, height: S, rx: 8, fill: TYPE_FILL[c.type] || '#fff' }, g);
+    el('rect', { class: 'ms-cell__bg', width: SX, height: S, rx: 8, fill: TYPE_FILL[c.type] || '#fff' }, g);
     var top = 8;
     if (c.type === 'property') {
       var col = GROUP_COLORS[(c.group || 0) % GROUP_COLORS.length];
-      el('path', { d: 'M0,8 a8,8 0 0 1 8,-8 h' + (S - 16) + ' a8,8 0 0 1 8,8 v12 h-' + S + ' z', fill: col }, g);
+      el('path', { d: 'M0,8 a8,8 0 0 1 8,-8 h' + (SX - 16) + ' a8,8 0 0 1 8,8 v12 h-' + SX + ' z', fill: col }, g);
       top = 20;
     } else {
       if (TYPE_ICON[c.type]) {
         var ig = el('g', { class: 'ms-cell__icon' }, g);
-        el('use', { href: spriteUrl() + '#cell-' + c.type, x: S / 2 - 11, y: 6, width: 22, height: 22, 'aria-hidden': 'true' }, ig);
+        el('use', { href: spriteUrl() + '#cell-' + c.type, x: SX / 2 - 11, y: 6, width: 22, height: 22, 'aria-hidden': 'true' }, ig);
       }
       top = 28;
     }
@@ -226,23 +231,26 @@
     var sub = '';
     if (c.price > 0) sub = money(c.price);
     else if (c.type === 'tax') sub = '−' + money(c.tax);
-    var lines = wrap(c.name || '', 10);
-    if (sub && lines.length > 3 - (top > 20 ? 1 : 0)) lines = wrap(c.name || '', 13); // не налезаем на цену
-    var tight = lines.some(function (ln) { return ln.length > 10; });
-    var lh = tight ? 15 : 17;
-    var name = el('text', { class: 'ms-cell__name' + (tight ? ' ms-cell__name--tight' : ''), x: S / 2, y: top + 17, 'text-anchor': 'middle' }, g);
+    // Широкая клетка — крупнее шрифт и больше букв в строке.
+    var wide = SX >= 125;
+    var per = Math.floor((wide ? 8.2 : 10) * SX / S);
+    var lines = wrap(c.name || '', per);
+    if (sub && lines.length > (top > 20 || wide ? 2 : 3)) lines = wrap(c.name || '', Math.floor(per * 1.3)); // не налезаем на цену
+    var tight = lines.some(function (ln) { return ln.length > per; });
+    var lh = tight ? 15 : (wide ? 19 : 17);
+    var name = el('text', { class: 'ms-cell__name' + (tight ? ' ms-cell__name--tight' : (wide ? ' ms-cell__name--wide' : '')), x: SX / 2, y: top + 17, 'text-anchor': 'middle' }, g);
     lines.forEach(function (ln, i) {
-      var ts = el('tspan', { x: S / 2, dy: i === 0 ? 0 : lh }, name);
+      var ts = el('tspan', { x: SX / 2, dy: i === 0 ? 0 : lh }, name);
       ts.textContent = ln;
     });
     if (sub) {
-      var pt = el('text', { class: 'ms-cell__price', x: S / 2, y: S - 11, 'text-anchor': 'middle' }, g);
+      var pt = el('text', { class: 'ms-cell__price', x: SX / 2, y: S - 11, 'text-anchor': 'middle' }, g);
       pt.textContent = sub;
     }
-    var owner = el('rect', { class: 'ms-cell__owner', x: 0, y: S - 6, width: S, height: 6, rx: 3, fill: 'transparent' }, g);
-    var mort = el('rect', { class: 'ms-cell__mort', width: S, height: S, rx: 8, fill: 'url(#ms-hatch)', visibility: 'hidden' }, g);
+    var owner = el('rect', { class: 'ms-cell__owner', x: 0, y: S - 6, width: SX, height: 6, rx: 3, fill: 'transparent' }, g);
+    var mort = el('rect', { class: 'ms-cell__mort', width: SX, height: S, rx: 8, fill: 'url(#ms-hatch)', visibility: 'hidden' }, g);
     var houses = el('g', { class: 'ms-cell__houses' }, g);
-    var hl = el('rect', { class: 'ms-cell__hl', x: -3, y: -3, width: S + 6, height: S + 6, rx: 10 }, g);
+    var hl = el('rect', { class: 'ms-cell__hl', x: -3, y: -3, width: SX + 6, height: S + 6, rx: 10 }, g);
     var badge = el('g', { class: 'ms-cell__badge', visibility: 'hidden' }, g);
     el('circle', { cx: 16, cy: S - 22, r: 13 }, badge);
     var bt = el('text', { x: 16, y: S - 17.5, 'text-anchor': 'middle' }, badge);
@@ -256,6 +264,16 @@
     var title = el('title', null, g);
     title.textContent = c.name + (c.price ? ' — ' + money(c.price) : '');
     this.cellNodes[pos] = { g: g, owner: owner, mort: mort, houses: houses, hl: hl, badge: badge, badgeText: bt };
+  };
+
+  /** Ширина клетки под форму контейнера: перерисовывает поле, если ширина заметно изменилась. */
+  Board.prototype.setCellWidth = function (sx) {
+    sx = Math.max(S, Math.min(170, Math.round(sx)));
+    if (!this.board || Math.abs(sx - this.sx) < 4) return false;
+    this.sx = sx;
+    this.setBoard(this.board);
+    if (this.lastState) this.update(this.lastState);
+    return true;
   };
 
   /** Обновляет владельцев, постройки и фишки. */
@@ -279,7 +297,7 @@
       while (n.houses.firstChild) n.houses.removeChild(n.houses.firstChild);
       var h = pr ? pr.houses : 0;
       if (h === 5) {
-        el('rect', { x: S / 2 - 16, y: 4, width: 32, height: 14, rx: 3, fill: '#C23B3B', stroke: '#fff', 'stroke-width': 1.5 }, n.houses);
+        el('rect', { x: self.sx / 2 - 16, y: 4, width: 32, height: 14, rx: 3, fill: '#C23B3B', stroke: '#fff', 'stroke-width': 1.5 }, n.houses);
       } else {
         for (var i = 0; i < h; i++) {
           el('rect', { x: 10 + i * 21, y: 5, width: 16, height: 12, rx: 2, fill: '#2E8A52', stroke: '#fff', 'stroke-width': 1.5 }, n.houses);

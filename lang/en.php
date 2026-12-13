@@ -2489,4 +2489,8 @@ return [
     'Постройки' => 'Buildings',
     'Постройки и залог' => 'Buildings and mortgages',
     'Таких событий пока не было.' => 'No such events yet.',
+    'Раскладка экрана' => 'Screen layout',
+    'Поле и колонка справа' => 'Board and right column',
+    'Без шапки сайта' => 'Without site header',
+    'Две колонки' => 'Two columns',
 ];

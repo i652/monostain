@@ -16,7 +16,6 @@
     chat: [],
     tab: null,
     modal: null,
-    hudBox: null,
     selected: null,
     offset: 0,
     busy: false,
@@ -38,9 +37,8 @@
     title: $('#ms-title'), dice: $('#ms-dice'), phase: $('#ms-phase'), timer: $('#ms-timer'),
     players: $('#ms-players'), log: $('#ms-log'), svg: $('#ms-svg'), overlay: $('#ms-overlay'),
     action: $('#ms-action'), cellinfo: $('#ms-cellinfo'), tabs: $('#ms-tabs'), panel: null,
-    topbar: $('#ms-topbar'), hud: $('#ms-hud'), tip: $('#ms-tip'), wrap: $('#ms-boardwrap')
+    topbar: $('#ms-topbar'), tip: $('#ms-tip'), wrap: $('#ms-boardwrap')
   };
-  var homes = { topbar: els.topbar.parentNode };
 
   var board = B.create(els.svg, { onCellClick: onCellClick, onCellHover: onCellHover });
 
@@ -246,45 +244,28 @@
 
   // ------------------------------------------------------------------ центр поля и подсказки
 
-  /** Пустая середина кольца (в рамке нет клеток) — туда ставим кубики, фазу и журнал. */
-  function freeCenter(b) {
-    var list = B.entries(b && b.cells).map(function (e) { return e[1]; });
-    if (!list.length) return null;
+  /** Клетки под форму места: на широком экране поле растягивается в ширину, клетки становятся шире. */
+  var fitTimer = null;
+  function fitCells() {
+    var b = board.board;
+    if (!b) return;
+    var list = B.entries(b.cells).map(function (e) { return e[1]; });
+    if (!list.length) return;
     var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     list.forEach(function (c) { x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y); x1 = Math.max(x1, c.x); y1 = Math.max(y1, c.y); });
-    if (x1 - x0 < 4 || y1 - y0 < 4) return null;
-    var inside = list.some(function (c) { return c.x > x0 && c.x < x1 && c.y > y0 && c.y < y1; });
-    return inside ? null : { cols: x1 - x0 + 1, rows: y1 - y0 + 1 };
+    var cols = x1 - x0 + 1, rows = y1 - y0 + 1;
+    var cs = getComputedStyle(els.wrap);
+    var w = els.wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    var hgt = els.wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    if (w <= 0 || hgt <= 0) return;
+    var unitH = (rows * (B.CELL + B.GAP) - B.GAP + 12) / hgt; // единиц viewBox на пиксель по высоте
+    var sx = ((w * unitH - 12 + B.GAP) / cols) - B.GAP;
+    if (window.matchMedia('(max-width: 900px)').matches) sx = B.CELL; // на телефоне поле квадратное
+    if (board.setCellWidth(sx)) { renderHighlights(); if (S.selected !== null) renderCellInfo(); }
   }
-
-  function placeHud() {
-    var box = S.hudBox;
-    if (!box) {
-      if (els.topbar.parentNode !== homes.topbar) homes.topbar.insertBefore(els.topbar, els.wrap);
-      els.hud.hidden = true;
-      root.classList.remove('has-hud');
-      return;
-    }
-    if (els.topbar.parentNode !== els.hud) els.hud.appendChild(els.topbar);
-    els.hud.hidden = false;
-    root.classList.add('has-hud');
-    var vb = els.svg.viewBox && els.svg.viewBox.baseVal;
-    if (!vb || !vb.width) return;
-    var wr = els.wrap.getBoundingClientRect();
-    var sr = els.svg.getBoundingClientRect();
-    var k = Math.min(sr.width / vb.width, sr.height / vb.height);
-    var ox = sr.left - wr.left + (sr.width - vb.width * k) / 2;
-    var oy = sr.top - wr.top + (sr.height - vb.height * k) / 2;
-    var step = B.CELL + B.GAP, pad = 10;
-    var ux = step + pad, uy = step + pad;
-    var uw = (box.cols - 2) * step - B.GAP - 2 * pad, uh = (box.rows - 2) * step - B.GAP - 2 * pad;
-    els.hud.style.left = (ox + (ux - vb.x) * k) + 'px';
-    els.hud.style.top = (oy + (uy - vb.y) * k) + 'px';
-    els.hud.style.width = (uw * k) + 'px';
-    els.hud.style.height = (uh * k) + 'px';
-  }
-  if (window.ResizeObserver) new ResizeObserver(function () { placeHud(); }).observe(els.wrap);
-  else window.addEventListener('resize', placeHud);
+  function scheduleFit() { clearTimeout(fitTimer); fitTimer = setTimeout(fitCells, 120); }
+  if (window.ResizeObserver) new ResizeObserver(scheduleFit).observe(els.wrap);
+  else window.addEventListener('resize', scheduleFit);
 
   /** Подсказка при наведении на клетку: название, цена, владелец, постройки. */
   var canHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
@@ -346,6 +327,22 @@
     return fresh;
   }
 
+  // Раскладка экрана: «solo» — поле и одна колонка справа (по умолчанию), «duo» — игроки слева, ход справа.
+  function layout() {
+    var q = /[?&]layout=(solo|duo|focus)/.exec(location.search);
+    if (q) { try { localStorage.setItem('ms_layout', q[1]); } catch (e) { /* приватный режим */ } return q[1]; }
+    try { var v = localStorage.getItem('ms_layout'); return v === 'duo' || v === 'focus' ? v : 'solo'; } catch (e) { return 'solo'; }
+  }
+  function applyLayout(v) {
+    try { localStorage.setItem('ms_layout', v); } catch (e) { /* приватный режим */ }
+    root.classList.toggle('ms-room--solo', v !== 'duo');
+    document.body.classList.toggle('ms-focus', v === 'focus');
+    placeFeed();
+    scheduleFit();
+  }
+  root.classList.toggle('ms-room--solo', layout() !== 'duo');
+  document.body.classList.toggle('ms-focus', layout() === 'focus');
+
   var FEED_MAX = 3;
   var feed = null;
   function feedBox() {
@@ -353,9 +350,20 @@
     feed = document.createElement('div');
     feed.className = 'ms-feed';
     feed.setAttribute('aria-live', 'polite');
-    document.body.appendChild(feed);
+    placeFeed();
     return feed;
   }
+  // На компьютере события живут в свободной части колонки (не перекрывают поле и кнопки), на телефоне — поверх, сверху.
+  var narrow = window.matchMedia('(max-width: 900px)');
+  function placeFeed() {
+    if (!feed) return;
+    if (narrow.matches) { feed.classList.remove('ms-feed--inline'); if (feed.parentNode !== document.body) document.body.appendChild(feed); return; }
+    feed.classList.add('ms-feed--inline');
+    var col = layout() === 'duo' ? root.querySelector('.ms-col--left') : root.querySelector('.ms-col--right');
+    var before = layout() === 'duo' ? null : els.tabs;
+    if (feed.parentNode !== col || feed.nextSibling !== before) col.insertBefore(feed, before);
+  }
+  if (narrow.addEventListener) narrow.addEventListener('change', placeFeed);
   /** Всплывающее событие в нижнем углу: не больше трёх сразу, старые уходят первыми. */
   function pushFeed(l) {
     if (l.k === 'land' && !/союзник/.test(l.m)) return; // «на клетке …» — видно по фишке на поле
@@ -431,8 +439,7 @@
     if (S.boardKey !== key) {
       board.setBoard(s.board);
       S.boardKey = key;
-      S.hudBox = freeCenter(s.board);
-      placeHud();
+      fitCells();
     }
     // Тема поля из магазина видна только владельцу.
     var myTheme = s.me >= 0 && s.players[s.me].skin ? s.players[s.me].skin.theme : 'classic';
@@ -1184,6 +1191,10 @@
       ('<div class="muted">' + T('Отпечаток:') + '</div><div class="mono">') + esc(s.seed_hash) + '</div>' +
       (s.seed ? ('<div class="muted" style="margin-top:6px">' + T('Зерно (раскрыто):') + '</div><div class="mono">') + esc(s.seed) + '</div><div id="ms-verify" class="small"></div>' : '') + '</div>' +
       ('<div class="ms-card small"><b>' + T('Развилки') + '</b><p>' + T('Клетка со значком ⑂ — перекрёсток. Когда фишка проходит через него, вы выбираете путь: интерфейс заранее показывает номера шагов и клетку, где вы остановитесь. Если не выбрать — фишка пойдёт по первому маршруту.') + '</p></div>') +
+      ('<div class="ms-card small"><b>' + T('Раскладка экрана') + '</b><div class="ms-layout ms-seg">' +
+        [['solo', T('Поле и колонка справа')], ['focus', T('Без шапки сайта')], ['duo', T('Две колонки')]].map(function (o) {
+          return '<button type="button" class="' + (layout() === o[0] ? 'is-active' : '') + '" data-layout="' + o[0] + '">' + o[1] + '</button>';
+        }).join('') + '</div></div>') +
       ('<div class="ms-card small"><b>' + T('Горячие клавиши') + '</b><p>' + T('Пробел — главное действие, 1/2 — маршрут на развилке, Esc — снять выделение клетки.') + '</p></div>');
     if (s.seed && window.crypto && crypto.subtle) {
       crypto.subtle.digest('SHA-256', new TextEncoder().encode(s.seed)).then(function (buf) {
@@ -1259,8 +1270,7 @@
     if (l.board && S.boardKey !== 'lobby') {
       board.setBoard(l.board);
       S.boardKey = 'lobby';
-      S.hudBox = freeCenter(l.board);
-      placeHud();
+      fitCells();
     }
     els.title.textContent = T('Ожидание игроков');
     els.dice.innerHTML = '';
@@ -1523,6 +1533,8 @@
       return;
     }
     if (ev.target.closest('[data-pop-close]')) { closeModal(); return; }
+    var ly = ev.target.closest('[data-layout]');
+    if (ly) { applyLayout(ly.getAttribute('data-layout')); if (st()) renderRules(st()); return; }
     var lp = ev.target.closest('[data-log-p],[data-log-k]');
     if (lp) {
       if (lp.hasAttribute('data-log-p')) S.logFilter.p = lp.getAttribute('data-log-p'); else S.logFilter.k = lp.getAttribute('data-log-k');
@@ -1587,7 +1599,7 @@
   });
 
   document.addEventListener('click', function (ev) {
-    if (ev.target.closest('[data-open-log]') && !root.contains(ev.target)) openModal('log');
+    if (ev.target.closest('[data-open-log]')) openModal('log');
   });
 
   root.addEventListener('input', function (ev) {
