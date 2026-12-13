@@ -388,3 +388,10 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 @media (max-width: 480px) {
   .ms-streak__day .small { font-size: 10px; }
 }
+
+/* ---- обмен оформлением */
+.ms-trade-list { display: grid; gap: 6px; }
+.ms-trade-item { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--ms-line); border-radius: 10px; background: var(--ms-surface); cursor: pointer; }
+.ms-trade-item:has(input:checked) { border-color: var(--ms-indigo); background: var(--ms-indigo-bg); }
+.ms-trade-item.is-off { opacity: .6; cursor: not-allowed; }
+.ms-trade-item__glyph { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--ms-surface-2); color: var(--ms-indigo-text); font-size: 16px; }

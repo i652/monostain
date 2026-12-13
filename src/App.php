@@ -33,6 +33,7 @@ final class App
     private ?\Stain\Services\FriendService $friendService = null;
     private ?\Stain\Services\MatchService $matchService = null;
     private ?\Stain\Services\ModerationService $moderationService = null;
+    private ?\Stain\Services\ItemTradeService $itemTradeService = null;
     private ?\Stain\Http\RateLimiter $rateLimiter = null;
     private ?CategoryRepository $categoryRepository = null;
     private ?UserRepository $userRepository = null;
@@ -64,7 +65,9 @@ final class App
             $this->rateLimiter = new \Stain\Http\RateLimiter($pdo);
             $this->moderationService = new \Stain\Services\ModerationService(new \Stain\Repositories\ModerationRepository($pdo), $gameRepository);
             $this->gameService = new GameService($gameRepository, $this->userRepository, $this->shopService, $this->moderationService);
-            $this->friendService = new \Stain\Services\FriendService(new \Stain\Repositories\FriendRepository($pdo), $this->userRepository, $this->gameService);
+            $friendRepository = new \Stain\Repositories\FriendRepository($pdo);
+            $this->friendService = new \Stain\Services\FriendService($friendRepository, $this->userRepository, $this->gameService);
+            $this->itemTradeService = new \Stain\Services\ItemTradeService(new \Stain\Repositories\ItemTradeRepository($pdo), $friendRepository);
             $this->matchService = new \Stain\Services\MatchService(new \Stain\Repositories\MatchRepository($pdo), $gameRepository, $this->userRepository, $this->gameService);
             // No background worker/cron: promote scheduled posts on requests.
             $this->postService->promoteScheduled();
@@ -173,6 +176,7 @@ final class App
             ['GET', '#^/api/v1/match$#', 40, 60, 'user'],
             ['POST', '#^/api/v1/reports$#', 10, 3600, 'user'],
             ['POST', '#^/api/v1/shop/streak$#', 10, 60, 'user'],
+            ['POST', '#^/api/v1/trades(/|$)#', 20, 60, 'user'],
             ['POST', '#^/api/v1/moderation/sanctions/[0-9]+/appeal$#', 5, 3600, 'user'],
         ];
         foreach ($rules as $i => [$m, $re, $limit, $window, $scope]) {
@@ -1282,6 +1286,15 @@ final class App
         $title = 'Рейтинг - Моностейн';
         $description = 'Лиги, лидеры недели и рейтинговый поиск';
         require dirname(__DIR__) . '/templates/rating.php';
+    }
+
+    private function renderTrades(): void
+    {
+        $viewer = $this->requireAuth();
+        $tradeData = $this->itemTradeService->page($viewer);
+        $title = 'Обмен - Моностейн';
+        $description = 'Обмен оформлением с друзьями: вещь на вещь';
+        require dirname(__DIR__) . '/templates/trades.php';
     }
 
     private function renderModeration(): void
