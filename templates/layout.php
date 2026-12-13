@@ -156,6 +156,9 @@
   <script src="/assets/draft-post.js"></script>
   <script src="/assets/auth-popup.js"></script>
   <script src="/assets/theme.js"></script>
+  <?php if (($viewer ?? null) !== null): ?>
+  <script src="/assets/turn-signal.js" defer></script>
+  <?php endif; ?>
   <?php if (($viewer ?? null) !== null && !in_array(($bodyClass ?? ''), ['is-game', 'is-editor'], true)): ?>
   <script src="/assets/active-game.js" defer></script>
   <?php endif; ?>

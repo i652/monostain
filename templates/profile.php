@@ -4,6 +4,7 @@ $canonical = rtrim(\Stain\Config::get('APP_URL', 'http://localhost:8080'), '/') 
 $error = isset($_GET['error']) ? (string) $_GET['error'] : '';
 $notice = isset($_GET['notice']) ? (string) $_GET['notice'] : '';
 $pageStyles = ['/assets/game.css'];
+$pageScripts = ['/assets/signal-settings.js'];
 $gs = $gameStats ?? null;
 $statusRu = ['waiting' => 'ждёт игроков', 'active' => 'идёт', 'finished' => 'завершена', 'cancelled' => 'отменена'];
 ob_start();
@@ -53,6 +54,11 @@ ob_start();
       <?php endforeach; ?>
       </ol>
     </div>
+  </div>
+  <div class="ms-card" style="margin-top:14px">
+    <h3 style="margin-bottom:8px">Сигналы хода</h3>
+    <p class="small muted">Звук и мигающая вкладка, когда наступил ваш ход, пришла сделка или друг зовёт за стол. Настройки хранятся в этом браузере.</p>
+    <div class="ms-signal-box" id="ms-signal-settings"></div>
   </div>
 </section>
 <?php endif; ?>
