@@ -26,6 +26,15 @@ $menuLink = static function (string $href, string $label, string $hint = '') use
 };
 $chev = '<svg class="site-menu__chev" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 $nick = (string) ($viewer['nickname'] ?? '');
+// Рамка профиля из магазина вокруг аватара. Ошибка БД не должна ломать шапку.
+$frameStyle = '';
+if (isset($viewer['sub'])) {
+    try {
+        $frameStyle = (new \Stain\Services\ShopService(new \Stain\Repositories\ShopRepository(\Stain\Database::pdo())))->frameStyle((int) $viewer['sub']);
+    } catch (\Throwable) {
+        $frameStyle = '';
+    }
+}
 ?>
 <header class="site-header">
   <a class="site-brand" href="/" aria-label="<?= __h('Моностейн — на главную') ?>">
@@ -83,7 +92,7 @@ $nick = (string) ($viewer['nickname'] ?? '');
       <?php if ($viewer !== null): ?>
       <details class="site-menu site-menu--end">
         <summary class="site-nav__link site-nav__user<?= $navIs('/profile', '/boards', '/game/invites') ? ' is-current' : '' ?>">
-          <span class="site-nav__avatar" aria-hidden="true"><?= htmlspecialchars(mb_strtoupper(mb_substr($nick !== '' ? $nick : '?', 0, 1)), ENT_QUOTES, 'UTF-8') ?></span>
+          <span class="site-nav__avatar<?= $frameStyle !== '' ? ' has-frame ms-frame--' . htmlspecialchars($frameStyle, ENT_QUOTES, 'UTF-8') : '' ?>" aria-hidden="true"><?= htmlspecialchars(mb_strtoupper(mb_substr($nick !== '' ? $nick : '?', 0, 1)), ENT_QUOTES, 'UTF-8') ?></span>
           <span class="site-nav__nick"><?= $nick !== '' ? htmlspecialchars($nick, ENT_QUOTES, 'UTF-8') : __h('Профиль') ?></span><?= $chev ?>
         </summary>
         <div class="site-menu__list">

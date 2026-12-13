@@ -136,6 +136,97 @@ final class Board
         return array_values(array_unique($errors));
     }
 
+    /**
+     * Правила маршрута (запрет хитрых кругов), проверяются при публикации и в списке полей:
+     * - основной путь (первые выходы) идёт по часовой стрелке;
+     * - нет петель в обход «Старта»: любой круг проходит через «Старт», ходить кругами за улицами нельзя;
+     * - самый короткий круг через «Старт» не короче половины основного, иначе зарплату можно «фармить».
+     * Движок их не требует: начатые и старые поля доигрываются. Вызывать после validate() без ошибок.
+     */
+    public static function routeErrors(array $board): array
+    {
+        $cells = $board['cells'];
+        $links = $board['links'];
+        $start = self::findType($board, 'go');
+        $errors = [];
+        // Петли в обход старта: поиск цикла в графе без «Старта».
+        $state = [];
+        $loop = null;
+        $dfs = function (int $v) use (&$dfs, &$state, &$loop, $links, $start): void {
+            $state[$v] = 1;
+            foreach ($links[$v] ?? [] as $to) {
+                if ($loop !== null || $to === $start) {
+                    continue;
+                }
+                if (($state[$to] ?? 0) === 1) {
+                    $loop = $to;
+                    return;
+                }
+                if (!isset($state[$to])) {
+                    $dfs($to);
+                }
+            }
+            $state[$v] = 2;
+        };
+        foreach (array_keys($cells) as $pos) {
+            if ($pos !== $start && !isset($state[$pos]) && $loop === null) {
+                $dfs($pos);
+            }
+        }
+        if ($loop !== null) {
+            return ["Петля в обход «Старта» через «{$cells[$loop]['name']}»: по ней можно ходить кругами. Каждый круг должен проходить через «Старт»"];
+        }
+        // Основной путь от старта по первым выходам.
+        $path = [];
+        $p = $start;
+        do {
+            $path[] = $p;
+            $p = (int) $links[$p][0];
+        } while ($p !== $start && count($path) <= count($cells));
+        $area = 0;
+        $n = count($path);
+        for ($i = 0; $i < $n; $i++) {
+            $a = $cells[$path[$i]];
+            $b = $cells[$path[($i + 1) % $n]];
+            $area += $a['x'] * $b['y'] - $b['x'] * $a['y'];
+        }
+        if ($area < 0) {
+            $errors[] = 'Основной путь идёт против часовой стрелки — разверните связи, ход только по часовой';
+        }
+        $lap = self::shortestLap($links, $start);
+        if ($lap * 2 < $n) {
+            $errors[] = "Самый короткий круг через «Старт» — {$lap} клеток, а основной — {$n}: короткий путь должен быть не меньше половины основного";
+        }
+        return $errors;
+    }
+
+    /** Длина самого короткого круга от «Старта» до «Старта». */
+    public static function shortestLap(array $links, int $start): int
+    {
+        $dist = [$start => 0];
+        $queue = [$start];
+        while ($queue !== []) {
+            $v = array_shift($queue);
+            foreach ($links[$v] ?? [] as $to) {
+                if ($to === $start) {
+                    return $dist[$v] + 1;
+                }
+                if (!isset($dist[$to])) {
+                    $dist[$to] = $dist[$v] + 1;
+                    $queue[] = $to;
+                }
+            }
+        }
+        return PHP_INT_MAX;
+    }
+
+    /** validate() и, если поле собрано, правила маршрута — для публикации и списка полей. */
+    public static function publishErrors(array $board): array
+    {
+        $errors = self::validate($board);
+        return $errors !== [] ? $errors : self::routeErrors($board);
+    }
+
     private static function reachable(array $links, int $from): array
     {
         $seen = [$from => true];
@@ -313,8 +404,8 @@ final class Board
      *
      * ring — старт и ходы по кольцу (L/R/U/D и число клеток, ровно 40 ходов, последний возвращает на старт);
      * chains — дорожки [откуда, ходы, клетки, куда|null]: первая клетка встаёт рядом с «откуда», выходы
-     * добавляются по порядку (первый выход развилки — путь по умолчанию); transform — отражение готового поля:
-     * x / y (зеркало) или xy (поменять оси местами).
+     * добавляются по порядку (первый выход развилки — путь по умолчанию); transform — поворот готового поля
+     * по часовой стрелке: r90 / r180 / r270. Зеркал нет: они развернули бы ход против часовой стрелки.
      */
     public const LAYOUTS = [
         // «Г»: кольцо уголком, внутри дорожка уголком; развилка «Т» на нижней дорожке и слияние «Т» слева.
@@ -419,8 +510,13 @@ final class Board
             $maxY = max(array_column($b['cells'], 'y'));
             foreach ($b['cells'] as $pos => $c) {
                 [$x, $y] = [$c['x'], $c['y']];
-                $b['cells'][$pos]['x'] = match ($transform) { 'x' => $maxX - $x, 'xy' => $y, default => $x };
-                $b['cells'][$pos]['y'] = match ($transform) { 'y' => $maxY - $y, 'xy' => $x, default => $y };
+                // Только повороты: зеркало развернуло бы ход против часовой стрелки.
+                [$b['cells'][$pos]['x'], $b['cells'][$pos]['y']] = match ($transform) {
+                    'r90' => [$maxY - $y, $x],
+                    'r180' => [$maxX - $x, $maxY - $y],
+                    'r270' => [$y, $maxX - $x],
+                    default => throw new \InvalidArgumentException('Поворот поля: r90, r180 или r270'),
+                };
             }
         }
         return $b;

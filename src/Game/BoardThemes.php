@@ -6,7 +6,7 @@ namespace Stain\Game;
 /**
  * Тематические встроенные поля: свои названия клеток, колоды карточек и иллюстрация.
  * Клетки, цены и группы — как у «Города с развилками» (кольцо 40 клеток и 17 клеток внутри), а форма своя:
- * layout и transform из Board::LAYOUTS (уголок «Г», буква «Т», зигзаг, «Н» и их зеркала).
+ * layout и transform из Board::LAYOUTS (уголок «Г», буква «Т», зигзаг, «Н» и их повороты — ход всегда по часовой стрелке).
  * Тема хранится в снимке как board.theme (код), колоды берутся отсюда по коду — движок остаётся чистым.
  *
  * Позиции (см. Board::crossroads): 0 старт; 3, 13, 28, 46, 54 — chest; 9, 23, 38, 41, 50 — chance;
@@ -184,7 +184,7 @@ final class BoardThemes
         ],
         'kingdom' => [
             'layout' => 'tee',
-            'transform' => 'y',
+            'transform' => 'r180',
             'title' => 'Королевство',
             'chance' => 'Глашатай',
             'chest' => 'Казна',
@@ -240,7 +240,7 @@ final class BoardThemes
         ],
         'russia' => [
             'layout' => 'corner',
-            'transform' => 'x',
+            'transform' => 'r180',
             'title' => 'Города России',
             'chance' => 'Поезд',
             'chest' => 'Посылка',
@@ -296,7 +296,7 @@ final class BoardThemes
         ],
         'ocean' => [
             'layout' => 'zigzag',
-            'transform' => 'x',
+            'transform' => 'r90',
             'title' => 'Подводный мир',
             'chance' => 'Волна',
             'chest' => 'Клад',
@@ -352,7 +352,7 @@ final class BoardThemes
         ],
         'fairytale' => [
             'layout' => 'bridge',
-            'transform' => 'xy',
+            'transform' => 'r90',
             'title' => 'Сказка',
             'chance' => 'Клубок',
             'chest' => 'Сундучок',

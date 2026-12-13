@@ -185,6 +185,7 @@
         if (!reach[p]) errors.push('«' + cells[p].name + '» недостижима от старта');
         else if (!back[p]) errors.push('С «' + cells[p].name + '» нельзя вернуться к старту');
       });
+      if (!errors.length) routeErrors(cells, links, start, keys).forEach(function (e) { errors.push(e); });
     }
     // Подсказки по балансу (не мешают публикации).
     var groups = {};
@@ -193,6 +194,43 @@
     if (!hasType('chance') && !hasType('chest')) warnings.push('Нет клеток «Сюрприз» или «Фонд» — меньше неожиданностей');
     var forks = keys.filter(function (p) { return (links[p] || []).length > 1; }).length;
     return { errors: errors.slice(0, 12), warnings: warnings, forks: forks, count: keys.length };
+  }
+
+  // Правила маршрута (повторяют Board::routeErrors): по часовой, без петель в обход старта, без слишком короткого круга.
+  function routeErrors(cells, links, start, keys) {
+    var state = {}, loop = null;
+    function dfs(v) {
+      state[v] = 1;
+      (links[v] || []).forEach(function (to) {
+        to = Number(to);
+        if (loop !== null || to === start) return;
+        if (state[to] === 1) { loop = to; return; }
+        if (!state[to]) dfs(to);
+      });
+      if (loop === null) state[v] = 2;
+    }
+    keys.forEach(function (p) { if (p !== start && !state[p] && loop === null) dfs(p); });
+    if (loop !== null) return ['Петля в обход «Старта» через «' + cells[loop].name + '»: по ней можно ходить кругами. Каждый круг должен проходить через «Старт»'];
+    var errors = [], path = [], p = start;
+    do { path.push(p); p = Number(links[p][0]); } while (p !== start && path.length <= keys.length);
+    var area = 0, n = path.length;
+    for (var i = 0; i < n; i++) {
+      var a = cells[path[i]], b = cells[path[(i + 1) % n]];
+      area += a.x * b.y - b.x * a.y;
+    }
+    if (area < 0) errors.push('Основной путь идёт против часовой стрелки — разверните связи, ход только по часовой');
+    var dist = {}, queue = [start], lap = Infinity;
+    dist[start] = 0;
+    while (queue.length && lap === Infinity) {
+      var v = queue.shift();
+      (links[v] || []).forEach(function (to) {
+        to = Number(to);
+        if (to === start) { lap = Math.min(lap, dist[v] + 1); return; }
+        if (dist[to] === undefined) { dist[to] = dist[v] + 1; queue.push(to); }
+      });
+    }
+    if (lap * 2 < n) errors.push('Самый короткий круг через «Старт» — ' + lap + ' клеток, а основной — ' + n + ': короткий путь должен быть не меньше половины основного');
+    return errors;
   }
 
   function walk(links, from) {
