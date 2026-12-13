@@ -301,3 +301,12 @@ body.is-game .footer, body.is-editor .footer { display: none; }
   .ms-lobby { gap: 12px; }
   .ms-boards { grid-template-columns: 1fr 1fr; }
 }
+
+/* Версии правил в форме создания стола */
+.ms-modes { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+.ms-modes__legend { font-weight: 700; margin-bottom: 6px; padding: 0; }
+.ms-mode { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--ms-line); border-radius: var(--ms-radius-lg, 12px); background: var(--ms-surface); cursor: pointer; }
+.ms-mode input { position: absolute; opacity: 0; pointer-events: none; }
+.ms-mode__title { font-weight: 700; }
+.ms-mode:has(input:checked) { border-color: var(--ms-indigo); box-shadow: 0 0 0 2px var(--ms-indigo) inset; }
+.ms-mode:has(input:focus-visible) { outline: 2px solid var(--ms-indigo); outline-offset: 2px; }
