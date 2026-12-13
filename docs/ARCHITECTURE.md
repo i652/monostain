@@ -86,7 +86,9 @@ roll → (branch)* → buy | auction | debt | act → act → следующий
 
 ## Рейтинг
 
-`users.rating` (старт 1000). При конце партии, где было не меньше двух людей, победитель «выигрывает» по Эло (K = 32) у каждого другого человека; боты не учитываются. Код — `GameService::applyRating()` и `eloPair()`.
+`users.rating` (старт 1000). Меняется только в рейтинговых партиях (`games.settings.ranked`, их создаёт очередь): победитель (или вся команда) «выигрывает» по Эло (K = 32) у каждого другого человека. Код — `GameService::applyRating()` и `eloPair()`; каждое изменение — строка `rating_events` (лидеры недели, «+N» в снимке `rating` законченной партии).
+
+Очередь: `match_queue` (одна строка на игрока, `game_id` заполняется при подборе и удаляется, когда игрок забрал партию). `MatchService::status()` при каждом опросе вызывает `match(mode)`: транзакция, `pg_advisory_xact_lock(hashtext('match:'||mode))`, удаление устаревших, `pickGroups()` по строкам `FOR UPDATE`, `GameService::createRankedGame()` (создать, посадить, `startLocked()`). Лиги — `MatchService::LEAGUES` / `league()`.
 
 ## Боты-торговцы
 

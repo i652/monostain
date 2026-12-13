@@ -306,6 +306,16 @@
       (extra ? " data-extra='" + esc(JSON.stringify(extra)) + "'" : '') + '>' + label + '</button>';
   }
 
+  // Итог рейтинговой партии: «+24 → 1024» у себя, ссылка на таблицу.
+  function ratingLine(s) {
+    if (!S.snap || !S.snap.ranked) return '';
+    var r = S.snap.rating || {};
+    var mine = s.me >= 0 ? r[s.players[s.me].id] : null;
+    if (!mine) return '<p class="small"><span class="ms-pill ms-pill--indigo">рейтинговая</span> <a href="/rating">Таблица лидеров</a></p>';
+    var d = mine.delta;
+    return '<p class="small">Рейтинг: <span class="ms-rating-delta ' + (d >= 0 ? 'is-up' : 'is-down') + '">' + (d >= 0 ? '+' : '−') + Math.abs(d) + '</span> → <b>' + mine.rating + '</b> · <a href="/rating">лиги и лидеры</a></p>';
+  }
+
   function renderAction(s) {
     var me = s.me;
     var p = me >= 0 ? s.players[me] : null;
@@ -314,6 +324,7 @@
     if (s.phase === 'finished') {
       var w = s.winner !== null && s.winner !== undefined ? s.players[s.winner] : null;
       out = '<div class="ms-action__title">' + (w ? 'Победил ' + esc(w.name) : 'Партия окончена') + '</div>' +
+        ratingLine(s) +
         '<p class="muted small">Перед партией сервер показал отпечаток секрета, из которого считались все броски. Теперь секрет раскрыт — проверьте, что кубики никто не подкручивал.</p>' +
         '<div class="ms-action__row"><a class="ms-btn ms-btn--primary" href="/game/new">Новая партия</a>' +
         '<button type="button" class="ms-btn" data-dice-check>Проверить кубики</button>' +

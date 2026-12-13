@@ -187,36 +187,74 @@ final class GameService
             if ($game['status'] !== 'waiting') {
                 throw new \InvalidArgumentException('Игра уже запущена');
             }
-            $settings = $this->settings($game);
-            $players = $this->games->listPlayers($gameId);
-            $want = min((int) $game['max_players'], count($players) + (int) $settings['bots']);
-            $want = max($want, 2);
-            for ($i = count($players); $i < $want; $i++) {
-                $seat = $this->games->getNextSeatNo($gameId);
-                $this->games->createPlayer($gameId, null, $seat, $this->botName($seat), true);
-            }
-            $players = $this->games->listPlayers($gameId);
-            $board = $this->loadBoard((int) $game['board_template_id']);
-            $userIds = array_values(array_filter(array_map(static fn(array $p): int => (int) ($p['user_id'] ?? 0), $players)));
-            $skins = $this->shop?->skinsFor($userIds) ?? [];
-            $list = array_map(fn(array $p): array => [
-                'id' => (int) $p['id'],
-                'name' => (string) $p['nickname_snapshot'],
-                'bot' => $this->truthy($p['is_bot']),
-                'skin' => $skins[(int) ($p['user_id'] ?? 0)] ?? null,
-            ], $players);
-            $now = time();
-            $state = Engine::create($board, $list, $settings['rules'], FairDice::newSeed(), $now);
-            $this->games->saveGameState($gameId, $state, $this->nextTickAt($state), 'active');
-            $this->games->insertEvent($gameId, 'game_started', (int) $actor['sub'], null, null, ['seed_hash' => $state['seed_hash']]);
+            $this->startLocked($gameId, $game, (int) $actor['sub']);
             $pdo->commit();
         } catch (GameError $e) {
             $pdo->rollBack();
             throw new \InvalidArgumentException($e->getMessage());
         } catch (\Throwable $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             throw $e;
         }
+    }
+
+    /** Старт уже заблокированной игры внутри открытой транзакции: боты на свободные места, состояние движка. */
+    private function startLocked(string $gameId, array $game, int $actorUserId): void
+    {
+        $settings = $this->settings($game);
+        $players = $this->games->listPlayers($gameId);
+        $want = min((int) $game['max_players'], count($players) + (int) $settings['bots']);
+        $want = max($want, 2);
+        for ($i = count($players); $i < $want; $i++) {
+            $seat = $this->games->getNextSeatNo($gameId);
+            $this->games->createPlayer($gameId, null, $seat, $this->botName($seat), true);
+        }
+        $players = $this->games->listPlayers($gameId);
+        $board = $this->loadBoard((int) $game['board_template_id']);
+        $userIds = array_values(array_filter(array_map(static fn(array $p): int => (int) ($p['user_id'] ?? 0), $players)));
+        $skins = $this->shop?->skinsFor($userIds) ?? [];
+        $list = array_map(fn(array $p): array => [
+            'id' => (int) $p['id'],
+            'name' => (string) $p['nickname_snapshot'],
+            'bot' => $this->truthy($p['is_bot']),
+            'skin' => $skins[(int) ($p['user_id'] ?? 0)] ?? null,
+        ], $players);
+        $now = time();
+        $state = Engine::create($board, $list, $settings['rules'], FairDice::newSeed(), $now);
+        $this->games->saveGameState($gameId, $state, $this->nextTickAt($state), 'active');
+        $this->games->insertEvent($gameId, 'game_started', $actorUserId, null, null, ['seed_hash' => $state['seed_hash']]);
+    }
+
+    /**
+     * Рейтинговая партия из очереди: только живые игроки, без ботов, сразу старт.
+     * Вызывается внутри транзакции подбора.
+     *
+     * @param list<int> $userIds
+     */
+    public function createRankedGame(array $userIds, string $mode): string
+    {
+        $tpl = $this->games->findBoardTemplateByName(self::CROSSROADS_TEMPLATE_NAME)
+            ?? $this->games->findBoardTemplateByName(self::CLASSIC_TEMPLATE_NAME);
+        if ($tpl === null) {
+            throw new \RuntimeException('Нет поля для рейтинговой игры');
+        }
+        $settings = [
+            'bots' => 0,
+            'ranked' => true,
+            // Рейтинговая партия ограничена по времени, чтобы очередь не ждала часами.
+            'rules' => Engine::normalizeRules(['mode' => $mode, 'turn_seconds' => 45, 'duration_minutes' => $mode === 'blitz' ? 30 : 60]),
+        ];
+        $gameId = $this->newUuidV4();
+        $this->games->createGameWithSettings($gameId, $userIds[0], count($userIds), (int) $tpl['id'], $settings, true);
+        foreach (array_values($userIds) as $i => $uid) {
+            $this->games->createPlayer($gameId, $uid, $i + 1, $this->nick(['sub' => $uid]));
+        }
+        $this->games->insertEvent($gameId, 'game_created', $userIds[0], null, null, $settings);
+        $game = $this->games->lockGame($gameId);
+        $this->startLocked($gameId, (array) $game, $userIds[0]);
+        return $gameId;
     }
 
     // ------------------------------------------------------------------ партия
@@ -379,11 +417,16 @@ final class GameService
 
     /**
      * Эло: победитель «выигрывает» у каждого другого живого игрока партии.
-     * Партии, где живой игрок один (остальные боты), рейтинг не меняют.
+     * Рейтинг меняют только рейтинговые партии из очереди: за частным столом
+     * с друзьями очки не «накрутить».
      */
     private function applyRating(string $gameId, array $state): void
     {
         if ($state['winner'] === null) {
+            return;
+        }
+        $game = $this->games->findGameById($gameId);
+        if ($game === null || empty($this->settings($game)['ranked'])) {
             return;
         }
         $userByPlayer = [];
@@ -417,7 +460,7 @@ final class GameService
             }
         }
         foreach ($deltas as $userId => $d) {
-            $this->games->addRating($userId, $d);
+            $this->games->addRating($userId, $d, $gameId);
         }
     }
 
@@ -490,6 +533,7 @@ final class GameService
         $stats = $this->games->userGameStats((int) $actor['sub']);
         return [
             'rating' => (int) ($user['rating'] ?? 1000),
+            'league' => MatchService::league((int) ($user['rating'] ?? 1000)),
             'played' => (int) $stats['played'],
             'wins' => (int) $stats['wins'],
             'win_rate' => $stats['played'] > 0 ? (int) round($stats['wins'] * 100 / $stats['played']) : 0,
@@ -547,6 +591,12 @@ final class GameService
             return $out;
         }
         $out['state'] = Engine::view($this->decodeState($game), $self !== null ? (int) $self['id'] : null);
+        if (!empty($this->settings($game)['ranked'])) {
+            $out['ranked'] = true;
+            if ($game['status'] === 'finished') {
+                $out['rating'] = $this->games->ratingDeltasForGame((string) $game['id']);
+            }
+        }
         return $out;
     }
 

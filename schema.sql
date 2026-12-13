@@ -447,3 +447,26 @@ CREATE TABLE IF NOT EXISTS friendships (
 );
 CREATE INDEX IF NOT EXISTS idx_friendships_addressee ON friendships (addressee_id, status);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ;
+
+-- Рейтинговый поиск: очередь (строка живёт, пока игрок ищет или не забрал найденную партию).
+CREATE TABLE IF NOT EXISTS match_queue (
+  user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  mode VARCHAR(20) NOT NULL DEFAULT 'classic',
+  rating INT NOT NULL,
+  joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  game_id UUID
+);
+CREATE INDEX IF NOT EXISTS idx_match_queue_mode ON match_queue (mode, joined_at);
+
+-- Изменения рейтинга по партиям: таблица лидеров недели и «+N» на экране итогов.
+CREATE TABLE IF NOT EXISTS rating_events (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  game_id UUID NOT NULL,
+  delta INT NOT NULL,
+  rating_after INT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_rating_events_time ON rating_events (created_at);
+CREATE INDEX IF NOT EXISTS idx_rating_events_game ON rating_events (game_id);

@@ -31,6 +31,7 @@ final class App
     private ?GameService $gameService = null;
     private ?ShopService $shopService = null;
     private ?\Stain\Services\FriendService $friendService = null;
+    private ?\Stain\Services\MatchService $matchService = null;
     private ?\Stain\Http\RateLimiter $rateLimiter = null;
     private ?CategoryRepository $categoryRepository = null;
     private ?UserRepository $userRepository = null;
@@ -62,6 +63,7 @@ final class App
             $this->rateLimiter = new \Stain\Http\RateLimiter($pdo);
             $this->gameService = new GameService($gameRepository, $this->userRepository, $this->shopService);
             $this->friendService = new \Stain\Services\FriendService(new \Stain\Repositories\FriendRepository($pdo), $this->userRepository, $this->gameService);
+            $this->matchService = new \Stain\Services\MatchService(new \Stain\Repositories\MatchRepository($pdo), $gameRepository, $this->userRepository, $this->gameService);
             // No background worker/cron: promote scheduled posts on requests.
             $this->postService->promoteScheduled();
         } catch (Throwable $e) {
@@ -165,6 +167,8 @@ final class App
             ['POST', '#^/api/v1/boards/simulate$#', 6, 60, 'user'],
             ['POST', '#^/api/v1/payments/webhook/#', 300, 60, 'ip'],
             ['POST', '#^/api/v1/friends(/|$)#', 20, 60, 'user'],
+            ['POST', '#^/api/v1/match$#', 20, 60, 'user'],
+            ['GET', '#^/api/v1/match$#', 40, 60, 'user'],
         ];
         foreach ($rules as $i => [$m, $re, $limit, $window, $scope]) {
             if ($m === $method && preg_match($re, $path) === 1) {
@@ -1263,6 +1267,32 @@ final class App
             return;
         }
         $this->respondJson(['error' => 'Not found', 'code' => 'NOT_FOUND'], 404);
+    }
+
+    private function renderRating(): void
+    {
+        $viewer = $this->requireAuth();
+        $ratingData = $this->matchService->ratingPage($viewer);
+        $title = 'Рейтинг - Моностейн';
+        $description = 'Лиги, лидеры недели и рейтинговый поиск';
+        require dirname(__DIR__) . '/templates/rating.php';
+    }
+
+    private function handleMatchApi(string $method): void
+    {
+        $actor = $this->requireAuth();
+        header('Cache-Control: no-store');
+        $m = $this->matchService;
+        if ($method === 'POST') {
+            $this->respondJson($m->join($actor, (string) ($this->jsonInput()['mode'] ?? 'classic')));
+            return;
+        }
+        if ($method === 'DELETE') {
+            $m->leave($actor);
+            $this->respondJson(['state' => 'idle']);
+            return;
+        }
+        $this->respondJson($m->status($actor));
     }
 
     private function renderWatch(): void
