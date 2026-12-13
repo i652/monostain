@@ -24,12 +24,22 @@ $service = new \Stain\Services\GameService(
     new \Stain\Services\ShopService(new \Stain\Repositories\ShopRepository($pdo))
 );
 
+// Web Push: «ваш ход» тем, кто ушёл с сайта, и приглашения друзей (если заданы ключи VAPID).
+$push = new \Stain\Services\PushService(new \Stain\Repositories\PushRepository($pdo));
+$service->setPush($push);
+$stillMyTurn = static fn(int $userId, string $gameId): bool => $service->isUsersTurn($userId, $gameId);
+
 $seconds = max(1, min(300, (int) ($argv[1] ?? 55)));
 $deadline = microtime(true) + $seconds;
 $total = 0;
 while (microtime(true) < $deadline) {
     $started = microtime(true);
     $total += $service->tickDueGames(100);
+    try {
+        $push->deliverDue($stillMyTurn);
+    } catch (\Throwable $e) {
+        \Stain\Log::exception($e, 'push: рассылка');
+    }
     $sleep = 1.0 - (microtime(true) - $started);
     if ($sleep > 0) {
         usleep((int) ($sleep * 1_000_000));

@@ -6,9 +6,11 @@ require_once __DIR__ . '/RouterTest.php';
 require_once __DIR__ . '/EngineTest.php';
 require_once __DIR__ . '/MatchTest.php';
 require_once __DIR__ . '/StreakTest.php';
+require_once __DIR__ . '/PushTest.php';
 
 RouterTest::run();
 EngineTest::run();
 MatchTest::run();
 StreakTest::run();
+PushTest::run();
 echo "tests/run.php: OK\n";
