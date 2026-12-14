@@ -1412,3 +1412,43 @@ button.ms-player:focus-visible { outline: none; box-shadow: var(--ms-focus); }
 .ms-bid__hint { margin: 6px 0 8px; }
 /* Длинные глаголы своих предметов («Играть этой фишкой») на телефоне переносятся, а не вылезают за карточку. */
 @media (max-width: 760px) { .ms-item__act .ms-btn:not(.ms-btn--amber) { white-space: normal; line-height: 1.2; padding-block: var(--ms-space-1); } }
+
+/* Аукцион — попап для всех: открывается сам, когда улица уходит на торги */
+.ms-pop--auction { width: min(760px, calc(100vw - 24px)); }
+.ms-pop--auction::backdrop { background: var(--ms-scrim); }
+.ms-auc__gavel { color: var(--ms-amber-ink); }
+.ms-auc__timer { padding: 4px 10px; border-radius: var(--ms-radius-pill); background: var(--ms-surface-2); color: var(--ms-text-2); font: var(--ms-fw-semibold) var(--ms-fs-13)/1.2 var(--ms-font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ms-auc__timer.is-low { background: var(--ms-amber-bg); color: var(--ms-amber-text); }
+.ms-pop__body.ms-auc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "deed now" "log act"; gap: 14px 18px; align-items: start; }
+.ms-auc__deed { grid-area: deed; }
+.ms-auc__now { grid-area: now; display: grid; gap: 4px; padding: 14px 16px; border-radius: var(--ms-radius-md); background: var(--ms-amber-bg); color: var(--ms-amber-text); }
+.ms-auc__lot { display: none; font: var(--ms-fw-semibold) var(--ms-fs-14)/1.3 var(--ms-font-ui); color: var(--ms-text); }
+.ms-auc__label { font: var(--ms-fw-semibold) var(--ms-fs-12)/1.2 var(--ms-font-ui); text-transform: uppercase; letter-spacing: .04em; }
+.ms-auc__bid { font: var(--ms-fw-bold) var(--ms-fs-32)/1.1 var(--ms-font-display); color: var(--ms-text); font-variant-numeric: tabular-nums; }
+.ms-auc__leader { display: flex; align-items: center; gap: 6px; font-weight: var(--ms-fw-semibold); color: var(--ms-text); }
+.ms-auc__dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.ms-auc__people { list-style: none; margin: 8px 0 0; padding: 8px 0 0; border-top: 1px solid var(--ms-line); display: grid; gap: 4px; }
+.ms-auc__who { display: flex; align-items: center; gap: 8px; font-size: var(--ms-fs-13); color: var(--ms-text); }
+.ms-auc__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-auc__state { font-size: var(--ms-fs-12); color: var(--ms-text-3); }
+.ms-auc__who.is-lead .ms-auc__state { color: var(--ms-amber-ink); font-weight: var(--ms-fw-semibold); }
+.ms-auc__who.is-out { opacity: .55; }
+.ms-auc__log { grid-area: log; min-width: 0; }
+.ms-auc__feed { max-height: 168px; overflow-y: auto; gap: 4px; }
+.ms-auc__act { grid-area: act; display: grid; gap: 8px; }
+.ms-auc__act .ms-bid, .ms-auc__act .ms-bid__go { margin-top: 0; }
+.ms-auc__act .ms-bid__hint { margin: 0; }
+.ms-auc__note { margin: 0; }
+.ms-auc__note--lead { color: var(--ms-amber-ink); font-weight: var(--ms-fw-semibold); }
+.ms-auc__ctrl { display: grid; gap: 8px; }
+.ms-auc__pass { width: 100%; justify-content: center; }
+/* Телефон: ставка и кнопки сразу под суммой, карточка улицы — в конце */
+@media (max-width: 600px) {
+  .ms-pop__body.ms-auc { grid-template-columns: minmax(0, 1fr); grid-template-areas: "now" "act" "log" "deed"; gap: 12px; padding: 12px 14px 16px; }
+  .ms-auc__bid { font-size: var(--ms-fs-24); }
+  .ms-auc__lot { display: block; margin-bottom: 4px; }
+  .ms-auc__feed { max-height: 120px; }
+  .ms-auc__act .ms-bid { grid-template-columns: 52px 1fr 52px; }
+  .ms-auc__act .ms-bid__step, .ms-auc__act .ms-bid input { min-height: 48px; }
+}
+.ms-pop--auction .ms-pop__title:focus { outline: none; }
