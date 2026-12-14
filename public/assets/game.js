@@ -1522,32 +1522,9 @@
     dlg.showModal();
   }
 
-  // Итоги партии: график капитала по кругам, лучшие улицы, ключевые моменты, «поделиться».
+  // Итоги партии простыми словами: места, капитал, кто что купил и построил, ключевые моменты, «поделиться». Без графиков.
   function plural(n, a, b, c) {
     return n + ' ' + TP(n, a, b, c);
-  }
-  function summaryChart(s) {
-    var h = s.history || [];
-    if (h.length < 2) return ('<p class="muted small">' + T('Партия была слишком короткой для графика.') + '</p>');
-    var W = 420, H = 180, L = 44, R = 8, PT = 8, Bt = 22; // PT, а не T: T — перевод
-    var max = 1;
-    h.forEach(function (pt) { pt.w.forEach(function (v) { if (v > max) max = v; }); });
-    var r0 = h[0].r, r1 = h[h.length - 1].r || r0 + 1;
-    var x = function (r) { return L + (W - L - R) * (r - r0) / Math.max(1, r1 - r0); };
-    var y = function (v) { return PT + (H - PT - Bt) * (1 - Math.max(0, v) / max); };
-    var svg = '<svg class="ms-summary__chart" viewBox="0 0 ' + W + ' ' + H + T('" role="img" aria-label="Капитал игроков по кругам">');
-    [0, 0.5, 1].forEach(function (f) {
-      var v = Math.round(max * f);
-      svg += '<line class="ms-summary__grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/>' +
-        '<text class="ms-summary__axis" x="' + (L - 4) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + (v >= 1000 ? Math.round(v / 100) / 10 + T('к') : v) + '</text>';
-    });
-    svg += '<text class="ms-summary__axis" x="' + L + '" y="' + (H - 4) + T('">круг ') + r0 + '</text>' +
-      '<text class="ms-summary__axis" x="' + (W - R) + '" y="' + (H - 4) + T('" text-anchor="end">круг ') + r1 + '</text>';
-    s.players.forEach(function (p, i) {
-      var pts = h.map(function (pt) { return x(pt.r).toFixed(1) + ',' + y(pt.w[i] || 0).toFixed(1); }).join(' ');
-      svg += '<polyline fill="none" stroke-width="' + (i === s.me ? 3 : 2) + '" stroke-linejoin="round" stroke="' + playerColor(p) + '" points="' + pts + '"><title>' + esc(p.name) + '</title></polyline>';
-    });
-    return svg + '</svg>';
   }
   function summaryData(s) {
     var cells = s.board.cells;
@@ -1593,13 +1570,13 @@
       ('<button type="submit" class="ms-close" value="close" formnovalidate aria-label="' + T('Закрыть') + '" title="' + T('Закрыть') + '">×</button>') +
       ('<h3>' + T('Итоги партии') + '</h3>') +
       '<p class="muted small">' + plural(rounds, T('круг'), T('круга'), T('кругов')) + ' · ' + plural(mins, T('минута'), T('минуты'), T('минут')) + (place > 0 ? (' ' + T('· ваше место:') + ' <b>') + place + '</b>' : '') + '</p>' +
-      summaryChart(s) +
-      '<ol class="ms-summary__rows">' + d.rows.map(function (r) {
+      '<ol class="ms-summary__rows">' + d.rows.map(function (r, k) {
+        var out = r.p.out_round ? T('выбыл на {n}-м круге').replace('{n}', r.p.out_round) : T('выбыл');
         return '<li class="ms-summary__row' + (r.i === s.me ? ' is-me' : '') + '">' +
-          '<span class="ms-summary__dot" style="background:' + playerColor(r.p) + '"></span>' +
-          '<span class="ms-summary__name">' + esc(r.p.name) + (r.p.out ? (' <span class="muted small">' + T('выбыл') + '</span>') : '') + '</span>' +
-          '<b>' + money(r.worth) + '</b>' +
-          ('<span class="ms-summary__meta muted small">' + T('аренда') + ' ') + money(r.earned) + T(' · покупок ') + r.buys + T(' · построек ') + r.builds + T(' · сделок ') + r.trades +
+          '<span class="ms-summary__place" style="background:' + playerColor(r.p) + '">' + (k + 1) + '</span>' +
+          '<span class="ms-summary__name">' + esc(r.p.name) + (r.i === s.me ? (' <span class="muted small">' + T('(вы)') + '</span>') : '') + '</span>' +
+          '<b>' + (r.p.out ? ('<span class="muted small">' + out + '</span>') : money(r.worth)) + '</b>' +
+          ('<span class="ms-summary__meta muted small">' + T('собрал аренды') + ' ') + money(r.earned) + T(' · купил ') + r.buys + T(' · построил ') + r.builds + T(' · сделок ') + r.trades +
           (r.best ? T(' · лучшая улица «') + esc(s.board.cells[r.best.pos].name) + '»' : '') + '</span></li>';
       }).join('') + '</ol>' +
       (d.moments.length ? '<ul class="ms-summary__moments">' + d.moments.map(function (m) { return '<li>' + m + '</li>'; }).join('') + '</ul>' : '') +
