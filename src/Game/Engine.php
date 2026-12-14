@@ -472,7 +472,7 @@ final class Engine
                 $this->log('afk', '{p} не успел походить — действие выполнено автоматически.', ['p' => $p['name']]);
                 if ($this->s['players'][$actor]['afk'] >= 3) {
                     $this->log('afk', '{p} пропустил три хода подряд и выбывает.', ['p' => $p['name']]);
-                    $this->resign($actor);
+                    $this->resign($actor, 'afk');
                     $this->s['last_action'] = $this->now;
                     return true;
                 }
@@ -1288,12 +1288,13 @@ final class Engine
         }
     }
 
-    private function resign(int $pi): void
+    /** @param string $how как выбыл: resign — сдался сам, afk — пропустил три хода подряд */
+    private function resign(int $pi, string $how = 'resign'): void
     {
         $wasTurn = $this->s['turn'] === $pi;
         $phase = $this->s['phase'];
         $this->log('out', '{p} сдаётся.', ['p' => $this->s['players'][$pi]['name']]);
-        $this->eliminate($pi, null);
+        $this->eliminate($pi, null, $how);
         if ($this->s['phase'] === 'finished') {
             return;
         }
@@ -1319,8 +1320,8 @@ final class Engine
         }
     }
 
-    /** Выбывание: имущество кредитору (или банку), игрок вне игры. */
-    private function eliminate(int $pi, ?int $to): void
+    /** Выбывание: имущество кредитору (или банку), игрок вне игры. Круг и причина — для карточки в «Моих играх». */
+    private function eliminate(int $pi, ?int $to, string $how = 'bankrupt'): void
     {
         $p = &$this->s['players'][$pi];
         $cash = max(0, $p['cash']);
@@ -1343,6 +1344,8 @@ final class Engine
         $p['cash'] = 0;
         $p['jail_cards'] = 0;
         $p['out'] = true;
+        $p['out_round'] = (int) $this->s['round'];
+        $p['out_how'] = $how;
         $name = $p['name'];
         unset($p);
         foreach ($this->s['trades'] as $id => $t) {
