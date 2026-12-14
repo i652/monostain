@@ -388,18 +388,6 @@
     if (S.modal && S.modal.kind === 'log') renderJournal(s);
   }
 
-  /** Последние ставки текущего аукциона — рядом с кнопками ставок. */
-  function auctionFeed() {
-    var out = [];
-    for (var i = S.logAll.length - 1; i >= 0 && out.length < 4; i--) {
-      var l = S.logAll[i];
-      if (l.k !== 'auction') { if (l.k === 'turn') break; continue; }
-      if (/выставляется|уходит на аукцион/.test(l.f || l.m)) break;
-      out.push('<li>' + esc(logText(l)) + '</li>');
-    }
-    return out.length ? '<ul class="ms-bids">' + out.join('') + '</ul>' : '';
-  }
-
   function renderJournal(s) {
     setModalHead(esc(T('Журнал партии')));
     var f = S.logFilter;
@@ -454,6 +442,7 @@
     renderPlayers(s);
     renderLog(s);
     renderAction(s);
+    renderAuction(s);
     renderCellInfo();
     renderModal();
     renderHighlights();
@@ -491,6 +480,8 @@
     els.timer.classList.toggle('is-low', left <= 10);
     var ae = els.action.querySelector('[data-autoend-left]');
     if (ae) ae.textContent = String(left);
+    var al = document.querySelector('[data-auc-left]');
+    if (al) { al.textContent = String(left); al.parentNode.classList.toggle('is-low', left <= 5); }
   }
   setInterval(tickTimer, 500);
 
@@ -713,9 +704,122 @@
     if (!inp || !s || !s.pending) return;
     var v = Number(inp.value) || 0, cur = s.pending.bid;
     S.bidDraft = v; S.bidConfirm = false;
-    var go = els.action.querySelector('.ms-bid__go'), hint = document.getElementById('ms-bid-hint');
+    var go = document.querySelector('.ms-bid__go'), hint = document.getElementById('ms-bid-hint');
     if (go) { go.textContent = bidLabel(v, cur); go.classList.add('ms-btn--primary'); go.classList.remove('ms-btn--amber'); }
     if (hint) hint.textContent = bidHint(v, cur);
+  }
+
+  // ------------------------------------------------------------------ аукцион: попап для всех
+  // Торги открываются у каждого игрока и зрителя сами, чтобы все видели ставки вживую.
+  // Попап можно свернуть — вернуть его можно кнопкой в боковой панели; новый аукцион откроется снова.
+  var AUC = { dlg: null, key: null, hidden: false, sig: null, quiet: false };
+
+  function ensureAuctionDialog() {
+    if (AUC.dlg) return AUC.dlg;
+    var d = document.createElement('dialog');
+    d.className = 'ms-dialog ms-pop ms-pop--auction';
+    d.setAttribute('aria-labelledby', 'ms-auc-title');
+    d.innerHTML = '<div class="ms-pop__head">' +
+      '<h3 class="ms-pop__title" id="ms-auc-title" tabindex="-1"><span class="ms-auc__gavel" aria-hidden="true">⚖</span>' + T('Аукцион') + '</h3>' +
+      '<span class="ms-auc__timer" role="timer">⏱ <b data-auc-left></b>' + T(' с') + '</span>' +
+      '<button type="button" class="ms-close" data-auc-hide aria-label="' + T('Свернуть') + '" title="' + T('Свернуть') + '">×</button></div>' +
+      '<div class="ms-pop__body ms-auc"></div>';
+    root.appendChild(d);
+    d.addEventListener('close', function () { if (!AUC.quiet) AUC.hidden = true; AUC.quiet = false; });
+    AUC.dlg = d;
+    return d;
+  }
+
+  function closeAuction() {
+    if (AUC.dlg && AUC.dlg.open) { AUC.quiet = true; AUC.dlg.close(); }
+  }
+
+  function openAuction() {
+    var d = ensureAuctionDialog();
+    AUC.hidden = false;
+    AUC.sig = null;
+    var s = st();
+    if (s && s.phase === 'auction') renderAuction(s);
+    if (!d.open) { d.showModal(); d.querySelector('.ms-pop__title').focus(); }
+  }
+
+  /** Строка участника торгов: цвет фишки, имя, статус. */
+  function auctionPeople(s, a) {
+    return '<ul class="ms-auc__people">' + s.players.map(function (p, i) {
+      if (p.out) return '';
+      var lead = a.bidder === i, on = (a.active || []).indexOf(i) >= 0;
+      var st0 = lead ? T('лидирует') : on ? T('в торгах') : T('пас');
+      var cls = lead ? ' is-lead' : on ? '' : ' is-out';
+      return '<li class="ms-auc__who' + cls + '"><i class="ms-auc__dot" style="background:' + playerColor(p) + '"></i>' +
+        '<span class="ms-auc__name">' + esc(p.name) + (i === s.me ? ' <span class="muted">' + T('(вы)') + '</span>' : '') + '</span>' +
+        '<span class="ms-auc__state">' + st0 + '</span></li>';
+    }).join('') + '</ul>';
+  }
+
+  /** Все ставки текущего аукциона, свежие сверху. */
+  function auctionBids() {
+    var out = [];
+    for (var i = S.logAll.length - 1; i >= 0 && out.length < 12; i--) {
+      var l = S.logAll[i];
+      if (l.k !== 'auction') { if (l.k === 'turn') break; continue; }
+      if (/выставляется|уходит на аукцион/.test(l.f || l.m)) break;
+      out.push('<li>' + esc(logText(l)) + '</li>');
+    }
+    return out.length ? '<ol class="ms-bids ms-auc__feed">' + out.join('') + '</ol>' : '<p class="muted small">' + T('Ставок пока нет. Стартовая цена — ') + money(10) + '.</p>';
+  }
+
+  function auctionControls(s, a) {
+    var me = s.me, p = me >= 0 ? s.players[me] : null;
+    if (!p) return '<p class="muted small ms-auc__note">' + T('Вы зритель — следите за ставками.') + '</p>';
+    if (p.out) return '<p class="muted small ms-auc__note">' + T('Вы выбыли — можно следить за торгами.') + '</p>';
+    if (!can('bid')) return '<p class="muted small ms-auc__note">' + T('Вы вышли из торгов. Улица достанется последней ставке.') + '</p>';
+    var min = Math.max(10, a.bid + 10);
+    // Ставка — осознанно: по умолчанию минимальный шаг, «−/+» по 10, крупное повышение — со вторым нажатием.
+    if (S.bidFor !== a.bid) { S.bidFor = a.bid; S.bidDraft = null; S.bidConfirm = false; }
+    var val = Math.min(Math.max(min, S.bidDraft || min), p.cash);
+    var lead = a.bidder === me;
+    var out = lead ? '<p class="small ms-auc__note ms-auc__note--lead">' + T('Ваша ставка лидирует. Ждём остальных.') + '</p>' : '';
+    if (min > p.cash) {
+      out += '<p class="muted small ms-auc__note">' + T('Денег на следующую ставку не хватает.') + ' ' + T('На руках') + ' ' + money(p.cash) + '.</p>';
+    } else {
+      out += '<div class="ms-auc__ctrl"><div class="ms-bid">' +
+        ('<button type="button" class="ms-btn ms-bid__step" data-bid-step="-10" aria-label="' + T('Меньше на 10') + '">−</button>') +
+        '<input type="number" id="ms-bid" inputmode="numeric" step="10" min="' + min + '" max="' + p.cash + '" value="' + val + '" aria-label="' + T('Ваша ставка') + '">' +
+        ('<button type="button" class="ms-btn ms-bid__step" data-bid-step="10" aria-label="' + T('Больше на 10') + '">+</button>') + '</div>' +
+        '<button type="button" class="ms-btn ' + (S.bidConfirm ? 'ms-btn--amber' : 'ms-btn--primary') + ' ms-bid__go" data-cmd="bid-custom">' + bidLabel(val, a.bid) + '</button>' +
+        '<p class="muted small ms-bid__hint" id="ms-bid-hint">' + bidHint(val, a.bid) + ' ' + T('На руках') + ' ' + money(p.cash) + '.</p></div>';
+    }
+    if (can('pass')) out += btn(T('Пас'), 'pass', null, 'ms-btn--big ms-auc__pass');
+    return out;
+  }
+
+  function renderAuction(s) {
+    if (s.phase !== 'auction' || !s.pending) { AUC.key = null; AUC.sig = null; closeAuction(); return; }
+    var a = s.pending;
+    var key = s.roll_no + ':' + s.turn + ':' + a.pos;
+    if (AUC.key !== key) { AUC.key = key; AUC.hidden = false; AUC.sig = null; }
+    var d = ensureAuctionDialog();
+    var feed = auctionBids();
+    var me = s.me >= 0 ? s.players[s.me] : null;
+    // Перерисовываем только когда торги изменились, чтобы не сбивать ввод ставки.
+    var sig = [a.bid, a.bidder, (a.active || []).join(','), me ? me.cash : '', (s.actions || []).join(','), feed].join('|');
+    if (sig !== AUC.sig) {
+      AUC.sig = sig;
+      var lead = a.bidder !== null && a.bidder !== undefined ? s.players[a.bidder] : null;
+      d.querySelector('.ms-auc').innerHTML =
+        '<div class="ms-auc__deed">' + deedHtml(a.pos) + '</div>' +
+        '<div class="ms-auc__now" aria-live="polite">' +
+          '<span class="ms-auc__lot">«' + esc(cellOf(a.pos).name) + '» · ' + T('цена') + ' ' + money(cellOf(a.pos).price || 0) + '</span>' +
+          '<span class="ms-auc__label">' + T('Текущая ставка') + '</span>' +
+          '<b class="ms-auc__bid">' + (lead ? money(a.bid) : '—') + '</b>' +
+          '<span class="ms-auc__leader">' + (lead ? '<i class="ms-auc__dot" style="background:' + playerColor(lead) + '"></i>' + esc(lead.name) + (a.bidder === s.me ? ' ' + T('(вы)') : '') : T('ставок пока нет')) + '</span>' +
+          auctionPeople(s, a) +
+        '</div>' +
+        '<section class="ms-auc__log"><h4>' + T('Ход торгов') + '</h4>' + feed + '</section>' +
+        '<section class="ms-auc__act">' + auctionControls(s, a) + '</section>';
+    }
+    // Фокус — на заголовок, а не на кнопку: случайный Enter не должен ставить или сворачивать.
+    if (!AUC.hidden && !d.open) { d.showModal(); d.querySelector('.ms-pop__title').focus(); }
   }
 
   function renderAction(s) {
@@ -741,26 +845,12 @@
     } else if (p.out) {
       out = ('<div class="ms-action__title">' + T('Вы выбыли') + '</div><p class="muted">' + T('Можно досмотреть партию.') + '</p>');
     } else if (s.phase === 'auction') {
+      // Сами торги — в попапе для всех (renderAuction), здесь — сводка и кнопка вернуть попап.
       var a = s.pending;
       var bidder = a.bidder !== null && a.bidder !== undefined ? s.players[a.bidder].name : T('нет');
-      var min = Math.max(10, a.bid + 10);
-      out = ('<div class="ms-action__title">' + T('Аукцион') + '</div>') + deedHtml(a.pos) +
-        ('<div>' + T('Ставка:') + ' <b>') + money(a.bid) + ('</b> ' + T('· лидирует:') + ' <b>') + esc(bidder) + '</b></div>' + auctionFeed();
-      if (can('bid')) {
-        // Ставка — осознанно: по умолчанию минимальный шаг, «−/+» по 10, крупное повышение — со вторым нажатием.
-        if (S.bidFor !== a.bid) { S.bidFor = a.bid; S.bidDraft = null; S.bidConfirm = false; }
-        var val = Math.min(Math.max(min, S.bidDraft || min), p.cash);
-        out += (min > p.cash ? ('<p class="muted small">' + T('Денег на следующую ставку не хватает.') + '</p>') :
-          '<div class="ms-bid">' +
-          ('<button type="button" class="ms-btn ms-bid__step" data-bid-step="-10" aria-label="' + T('Меньше на 10') + '">−</button>') +
-          '<input type="number" id="ms-bid" inputmode="numeric" step="10" min="' + min + '" max="' + p.cash + '" value="' + val + '" aria-label="' + T('Ваша ставка') + '">' +
-          ('<button type="button" class="ms-btn ms-bid__step" data-bid-step="10" aria-label="' + T('Больше на 10') + '">+</button>') + '</div>' +
-          '<button type="button" class="ms-btn ' + (S.bidConfirm ? 'ms-btn--amber' : 'ms-btn--primary') + ' ms-bid__go" data-cmd="bid-custom">' + bidLabel(val, a.bid) + '</button>' +
-          '<p class="muted small ms-bid__hint" id="ms-bid-hint">' + bidHint(val, a.bid) + '</p>');
-        if (can('pass')) out += btn(T('Пас'), 'pass', null, 'ms-btn--big');
-      } else {
-        out += ('<p class="muted small">' + T('Вы не участвуете в этом аукционе.') + '</p>');
-      }
+      out = ('<div class="ms-action__title">' + T('Аукцион') + '</div>') +
+        '<p class="small">«' + esc(cellOf(a.pos).name) + '» · ' + T('Ставка:') + ' <b>' + money(a.bid) + ('</b> ' + T('· лидирует:') + ' <b>') + esc(bidder) + '</b></p>' +
+        '<button type="button" class="ms-btn ' + (can('bid') ? 'ms-btn--primary' : '') + ' ms-btn--big" data-auc-open>' + (can('bid') ? T('Открыть торги') : T('Следить за торгами')) + '</button>';
     } else if (s.phase === 'debt') {
       var d = s.pending;
       var debtor = s.players[d.debtor];
@@ -827,6 +917,7 @@
         (can('repay') ? btn(T('Погасить ') + money(Math.min(p.loan || 0, p.cash)), 'repay', { amount: Math.min(p.loan || 0, p.cash) }, 'ms-btn--sm') : '') +
         (p.loan ? ('<span class="small muted">' + T('долг банку') + ' ') + money(p.loan) + '</span>' : '') + '</div>';
     }
+    if (s.phase === 'auction' && (!p || p.out)) out += '<button type="button" class="ms-btn" data-auc-open>' + T('Следить за торгами') + '</button>';
     out = drawnCardHtml(s) + out + incomingHtml(s) + coachHtml(s);
     els.action.innerHTML = out;
     markAdvised();
@@ -1612,6 +1703,8 @@
     }
     var tw = ev.target.closest('[data-trade-with]');
     if (tw) { startDeal(Number(tw.getAttribute('data-trade-with'))); return; }
+    if (ev.target.closest('[data-auc-open]')) { openAuction(); return; }
+    if (ev.target.closest('[data-auc-hide]')) { if (AUC.dlg) AUC.dlg.close(); return; }
     var t = ev.target.closest('[data-cmd],[data-act],[data-tab],[data-close-cell],[data-trade-for],[data-bid-step]');
     if (!t || !root.contains(t)) return;
     if (t.hasAttribute('data-tab')) {
@@ -1702,12 +1795,17 @@
 
   // Горячие клавиши: пробел — главное действие, 1/2/3 — маршрут на развилке.
   document.addEventListener('keydown', function (ev) {
+    if (ev.target.id === 'ms-bid' && ev.key === 'Enter') {
+      var go = document.querySelector('.ms-bid__go');
+      if (go) { ev.preventDefault(); go.click(); }
+      return;
+    }
     if (ev.target.closest('input,textarea,select,[data-player]')) return;
-    if (dlg && dlg.open) return; // в попапе клавиши работают как обычно
+    if ((dlg && dlg.open) || (AUC.dlg && AUC.dlg.open)) return; // в попапе клавиши работают как обычно
     var s = st();
     if (!s) return;
     if (ev.key === ' ' || ev.key === 'Enter') {
-      var main = els.action.querySelector('.ms-btn--big[data-cmd]');
+      var main = els.action.querySelector('.ms-btn--big[data-cmd],.ms-btn--big[data-auc-open]');
       if (main) { ev.preventDefault(); main.click(); }
     } else if (/^[1-4]$/.test(ev.key) && s.phase === 'branch') {
       var r = els.action.querySelector('[data-route="' + (Number(ev.key) - 1) + '"]');
