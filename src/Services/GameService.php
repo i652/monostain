@@ -1038,7 +1038,12 @@ final class GameService
             'place' => null,
             'won' => false,
             'worth' => null,
-            'curve' => [],
+            'peak' => 0,
+            'buys' => 0,
+            'out_round' => null,
+            'out_how' => null,
+            'winner' => null,
+            'standings' => [],
             'date' => (string) (($g['finished_at'] ?? null) ?: (($g['started_at'] ?? null) ?: ($g['created_at'] ?? ''))),
         ];
         $theme = (string) ($g['board_theme'] ?? '');
@@ -1076,8 +1081,20 @@ final class GameService
         $card['count'] = count($state['players']);
         if ($me >= 0) {
             $card['worth'] = $e->netWorth($me);
+            $card['buys'] = (int) ($state['players'][$me]['stats']['buys'] ?? 0);
             foreach ($state['history'] ?? [] as $pt) {
-                $card['curve'][] = (int) ($pt['w'][$me] ?? 0);
+                $w = (int) ($pt['w'][$me] ?? 0);
+                $card['peak'] = max($card['peak'], $w);
+                if ($w > 0) {
+                    $card['out_round'] = max(1, (int) $pt['r']);
+                }
+            }
+            if (!empty($state['players'][$me]['out'])) {
+                // Новые партии хранят круг и причину выбывания; для старых — по графику капитала и журналу.
+                $card['out_round'] = (int) ($state['players'][$me]['out_round'] ?? 0) ?: ($card['out_round'] ?? 1);
+                $card['out_how'] = $state['players'][$me]['out_how'] ?? self::outReason($state, $me);
+            } else {
+                $card['out_round'] = null;
             }
         }
         if ($status === 'active' && ($state['phase'] ?? '') !== 'finished') {
@@ -1089,11 +1106,42 @@ final class GameService
         }
         if (($status === 'finished' || ($state['phase'] ?? '') === 'finished') && $me >= 0) {
             $card['status'] = 'finished';
-            $place = array_search($me, Engine::placings($state), true);
+            $order = Engine::placings($state);
+            $place = array_search($me, $order, true);
             $card['place'] = $place === false ? null : $place + 1;
             $card['won'] = $card['place'] === 1;
+            foreach ($order as $k => $i) {
+                $p = $state['players'][$i];
+                $card['standings'][] = ['place' => $k + 1, 'name' => (string) $p['name'], 'color' => (int) ($p['color'] ?? $i),
+                    'bot' => (bool) ($p['bot'] ?? false), 'me' => $i === $me];
+            }
+            $winner = $state['winner'] ?? null;
+            if ($winner !== null && $winner !== $me && isset($state['players'][$winner])) {
+                $card['winner'] = (string) $state['players'][$winner]['name'];
+            }
         }
         return $card;
+    }
+
+    /**
+     * Как игрок выбыл, по журналу партии: сдался, пропустил три хода или обанкротился.
+     * Журнал хранит последние записи, поэтому для давних выбываний ответ может быть неизвестен (null).
+     */
+    private static function outReason(array $state, int $pi): ?string
+    {
+        $log = array_values($state['log'] ?? []);
+        foreach ($log as $k => $entry) {
+            if (($entry['k'] ?? '') !== 'out' || (int) ($entry['x']['pi'] ?? -1) !== $pi) {
+                continue;
+            }
+            $prev = $log[$k - 1] ?? null;
+            if ($prev !== null && ($prev['k'] ?? '') === 'out' && !isset($prev['x'])) {
+                $before = $log[$k - 2] ?? null;
+                return $before !== null && ($before['k'] ?? '') === 'afk' && str_contains((string) ($before['m'] ?? ''), 'три хода') ? 'afk' : 'resign';
+            }
+            return 'bankrupt';
+        }
+        return null;
     }
 
     public function adminGamesDashboard(array $actor): array

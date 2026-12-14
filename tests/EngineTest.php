@@ -179,6 +179,7 @@ final class EngineTest
         $e->apply(104, ['action' => 'resign']);
         $s = $e->state();
         self::assertTrue($s['phase'] === 'finished' && $s['winner_team'] === 0, 'побеждает команда А');
+        self::assertTrue($s['players'][3]['out_how'] === 'resign' && $s['players'][3]['out_round'] === (int) $s['round'], 'сдавшийся помнит круг и причину выбывания');
         self::assertTrue(\Stain\Services\GameService::isWinner($s, 2) && !\Stain\Services\GameService::isWinner($s, 1), 'союзник победителя тоже победил');
         // Боты доигрывают командную партию.
         $done = 0;
@@ -478,6 +479,7 @@ final class EngineTest
         $e->apply(101, ['action' => 'bankrupt']);
         $s = $e->state();
         self::assertTrue($s['phase'] === 'finished' && $s['winner'] === 1, 'второй игрок победил');
+        self::assertTrue($s['players'][0]['out_how'] === 'bankrupt', 'причина выбывания — банкротство');
     }
 
     private static function testTradeNeedsTargetConsent(): void

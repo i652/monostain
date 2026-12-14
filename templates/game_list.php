@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-/* «Мои игры»: текущие партии крупно (чей ход, соперники), ниже — итоги завершённых с графиком капитала. */
+/* «Мои игры»: текущие партии крупно (чей ход, соперники), ниже — итоги завершённых простыми фактами: место, победитель, чем кончилось. */
 $canonical = rtrim(\Stain\Config::get('APP_URL', 'http://localhost:8080'), '/') . '/game';
 $pageStyles = ['/assets/game.css'];
 $live = $page['live'] ?? [];
@@ -36,20 +36,20 @@ $avatars = static function (array $players) use ($h): string {
     }
     return $out . '</ul>';
 };
-/** Мини-график капитала по кругам. */
-$curve = static function (array $pts): string {
-    if (count($pts) < 2) {
-        return '';
+/** Склонение по-русски: 1 круг, 2 круга, 5 кругов. */
+$plural = static fn (int $n, string $one, string $few, string $many): string => \Stain\I18n::plural($n, __($one), __($few), __($many));
+/** Чем партия кончилась для игрока — одной фразой. */
+$outcome = static function (array $g) use ($money): string {
+    if ($g['out_round'] === null) {
+        return __('капитал {n}', ['n' => $money((int) $g['worth'])]);
     }
-    $w = 240; $hgt = 56; $max = max(1, max($pts)); $n = count($pts) - 1;
-    $xy = [];
-    foreach ($pts as $i => $v) {
-        $xy[] = round($i * $w / $n, 1) . ',' . round($hgt - 4 - max(0, $v) * ($hgt - 8) / $max, 1);
-    }
-    $line = implode(' ', $xy);
-    return '<svg class="ms-mg-curve" viewBox="0 0 ' . $w . ' ' . $hgt . '" preserveAspectRatio="none" aria-hidden="true">'
-        . '<polygon class="ms-mg-curve__area" points="0,' . $hgt . ' ' . $line . ' ' . $w . ',' . $hgt . '"/>'
-        . '<polyline class="ms-mg-curve__line" points="' . $line . '"/></svg>';
+    $r = ['n' => (int) $g['out_round']];
+    return match ($g['out_how']) {
+        'resign' => __('сдались на {n}-м круге', $r),
+        'afk' => __('выбыли на {n}-м круге: пропустили три хода', $r),
+        'bankrupt' => __('банкротство на {n}-м круге', $r),
+        default => __('выбыли на {n}-м круге', $r),
+    };
 };
 $art = static function (array $g) use ($h): string {
     if ($g['art'] !== null) {
@@ -63,7 +63,7 @@ ob_start();
   <header class="ms-mg-head">
     <div>
       <h1 class="ms-mg-title"><?= __h('Мои игры') ?></h1>
-      <p class="ms-section-lead"><?= __h('Текущие партии, ваши победы и как рос капитал.') ?></p>
+      <p class="ms-section-lead"><?= __h('Текущие партии и итоги сыгранных.') ?></p>
     </div>
     <a class="ms-btn ms-btn--amber ms-btn--xl" href="/game/new"><?= \Stain\Util\Icon::svg('ui-dice') ?><?= __h('Новая партия') ?></a>
   </header>
@@ -131,18 +131,36 @@ ob_start();
         <div class="ms-mg-result__head">
           <span class="ms-mg-place ms-mg-place--<?= $pl !== null && $pl <= 3 ? (int) $pl : 'x' ?>" aria-hidden="true"><?= $pl !== null ? (int) $pl : '–' ?></span>
           <div>
-            <p class="ms-mg-result__verdict"><?= $g['won'] ? __h('Победа!') : ($pl !== null ? __h('{n}-е место', ['n' => $pl]) : __h('Партия завершена')) ?></p>
-            <p class="ms-mg-card__meta"><?= $pl !== null ? __h('из') . ' ' . (int) $g['count'] . ' · ' : '' ?><?= $h($formatDate($g['date'])) ?></p>
+            <p class="ms-mg-result__verdict"><?= $g['won'] ? __h('Победа!') : ($pl !== null ? __h('{n}-е место', ['n' => $pl]) : __h('Партия завершена')) ?><?php if ($pl !== null): ?> <span class="ms-mg-result__of"><?= __h('из') ?> <?= (int) $g['count'] ?></span><?php endif; ?></p>
+            <p class="ms-mg-card__meta"><?= $h(__($g['board'])) ?> · <?= $h(__($g['mode_title'])) ?></p>
           </div>
         </div>
-        <p class="ms-mg-result__board"><?= $h(__($g['board'])) ?> · <span class="muted"><?= $h(__($g['mode_title'])) ?></span></p>
-        <?php if (count($g['curve']) >= 2): ?>
-        <div class="ms-mg-result__chart">
-          <?= $curve($g['curve']) ?>
-          <span class="ms-mg-result__worth"><?= __h('капитал') ?> <b><?= $money((int) $g['worth']) ?></b></span>
-        </div>
-        <?php endif; ?>
+        <dl class="ms-mg-facts">
+          <?php if ($g['winner'] !== null): ?>
+          <div><dt><?= __h('Победил') ?></dt><dd><?= $h($g['winner']) ?></dd></div>
+          <?php endif; ?>
+          <?php if ($g['worth'] !== null): ?>
+          <div><dt><?= __h('Ваш итог') ?></dt><dd><?= $h($outcome($g)) ?></dd></div>
+          <?php endif; ?>
+          <?php if ($g['round'] > 0): ?>
+          <div><dt><?= __h('Длилась') ?></dt><dd><?= (int) $g['round'] ?> <?= $h($plural((int) $g['round'], 'круг', 'круга', 'кругов')) ?></dd></div>
+          <?php endif; ?>
+          <?php if ($g['buys'] > 0): ?>
+          <div><dt><?= __h('Вы купили') ?></dt><dd><?= (int) $g['buys'] ?> <?= $h($plural((int) $g['buys'], 'участок', 'участка', 'участков')) ?></dd></div>
+          <?php endif; ?>
+          <?php if ($g['date'] !== ''): ?>
+          <div><dt><?= __h('Сыграна') ?></dt><dd><?= $h($formatDate($g['date'])) ?></dd></div>
+          <?php endif; ?>
+        </dl>
+        <?php if ($g['standings'] !== []): ?>
+        <ol class="ms-mg-standings" aria-label="<?= __h('Места') ?>">
+          <?php foreach ($g['standings'] as $s): ?>
+          <li class="<?= $s['me'] ? 'is-me' : '' ?>" style="--p: var(--ms-player-<?= ($s['color'] % 8) + 1 ?>)"<?= $s['bot'] ? ' title="' . __h('бот') . '"' : '' ?>><span class="ms-mg-standings__n"><?= (int) $s['place'] ?></span><?= $s['me'] ? __h('Вы') : $h($s['name']) ?></li>
+          <?php endforeach; ?>
+        </ol>
+        <?php else: ?>
         <?= $avatars($g['players']) ?>
+        <?php endif; ?>
         <div class="ms-mg-result__actions">
           <a class="ms-btn ms-btn--soft" href="<?= $href ?>"><?= __h('Итоги') ?></a>
           <a class="ms-btn ms-btn--primary" href="/game/new"><?= __h('Ещё партию') ?></a>

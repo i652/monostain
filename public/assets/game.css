@@ -1042,16 +1042,15 @@ ol.ms-leaders > li::before { counter-increment: ms-lead; content: counter(ms-lea
 .ms-mg-place--2 { background: var(--ms-indigo-bg); color: var(--ms-indigo-text); }
 .ms-mg-place--3 { background: var(--ms-teal-bg); color: var(--ms-teal); }
 .ms-mg-result__verdict { font: var(--ms-fw-black) var(--ms-fs-20)/1.15 var(--ms-font-display); }
-.ms-mg-result__board { margin: 0; font-weight: var(--ms-fw-semibold); }
-.ms-mg-result__chart { display: flex; flex-direction: column; gap: var(--ms-space-1); }
-.ms-mg-curve { display: block; width: 100%; height: 56px; overflow: visible; }
-.ms-mg-curve__area { fill: var(--ms-indigo-bg); }
-.ms-mg-curve__line { fill: none; stroke: var(--ms-indigo); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.is-win .ms-mg-curve__area { fill: var(--ms-amber-bg); }
-.is-win .ms-mg-curve__line { stroke: var(--ms-amber-ink); }
-.ms-mg-result__worth { order: -1; font-size: var(--ms-fs-13); color: var(--ms-text-3); }
-.ms-mg .ms-pill { font-size: var(--ms-fs-13); padding: var(--ms-space-1) var(--ms-space-3); }
-.ms-mg-result__worth b { color: var(--ms-text); }
+.ms-mg-result__of { font: var(--ms-fw-semibold) var(--ms-fs-16)/1 var(--ms-font-ui); color: var(--ms-text-3); }
+.ms-mg-facts { display: grid; gap: var(--ms-space-2); margin: 0; padding: var(--ms-space-3) 0; border-block: 1px solid var(--ms-line); }
+.ms-mg-facts > div { display: flex; justify-content: space-between; gap: var(--ms-space-3); font-size: var(--ms-fs-14); }
+.ms-mg-facts dt { color: var(--ms-text-3); }
+.ms-mg-facts dd { margin: 0; font-weight: var(--ms-fw-semibold); text-align: right; }
+.ms-mg-standings { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--ms-space-2) var(--ms-space-3); font-size: var(--ms-fs-14); color: var(--ms-text-2); }
+.ms-mg-standings li { display: inline-flex; align-items: center; gap: 6px; }
+.ms-mg-standings li.is-me { color: var(--ms-text); font-weight: var(--ms-fw-bold); }
+.ms-mg-standings__n { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--ms-radius-pill); background: var(--p); color: var(--ms-on-accent); font: var(--ms-fw-bold) var(--ms-fs-12)/1 var(--ms-font-display); }
 .ms-mg-result__actions { display: flex; gap: var(--ms-space-2); margin-top: auto; padding-top: var(--ms-space-2); }
 .ms-mg-result__actions .ms-btn { flex: 1; min-height: var(--ms-control-lg); border-radius: var(--ms-radius-pill); }
 
